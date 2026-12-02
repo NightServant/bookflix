@@ -26,6 +26,8 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -96,6 +98,10 @@ class AppServiceProvider extends ServiceProvider
         });
         Event::listen(Lockout::class, fn (Lockout $event) => SecurityLog::lockout($event->request, $event->request->input('email')));
         Event::listen(TwoFactorAuthenticationFailed::class, fn (TwoFactorAuthenticationFailed $event) => SecurityLog::failedTwoFactor(request(), $event->user->getAuthIdentifier()));
+
+        // The security log ships to Loki in one push per request or queued job: send what was buffered once the response is out or the job has run.
+        $this->app->terminating(fn () => SecurityLog::flush());
+        Event::listen([JobProcessed::class, JobFailed::class], fn () => SecurityLog::flush());
 
         Gate::define('access-admin', fn (User $user): bool => $user->is_admin);
 
