@@ -47,6 +47,9 @@ return [
             'report' => false,
         ],
 
+        // The private bucket for reader files, comic archives, exports and (optionally) Livewire temporary uploads: Supabase Storage through its S3 API, or any S3-compatible store.
+        // Point a disk setting at it (BOOKFLIX_READER_DISK=s3, BOOKFLIX_EXPORT_DISK=s3, LIVEWIRE_TEMPORARY_UPLOAD_DISK=s3). Files are private: the app hands out presigned links of a few
+        // minutes only after its own checks. Supabase wants path-style addressing and its own endpoint (https://<project>.storage.supabase.co/storage/v1/s3) and region.
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
@@ -55,8 +58,9 @@ return [
             'bucket' => env('AWS_BUCKET'),
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
-            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', true),
+            'visibility' => 'private',
+            'throw' => true,
             'report' => false,
         ],
 
