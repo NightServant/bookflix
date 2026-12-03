@@ -70,7 +70,7 @@ test('only a change to deactivated_at queues anything, and only for the stories 
 
 test('purging a deactivated account leaves the stories it rated without its scores', function () {
     [$reader, [$story]] = ratedByTwo(1);
-    DB::table('users')->where('id', $reader->id)->update(['deactivated_at' => now()->subDays(31)]);
+    DB::table('users')->where('id', $reader->id)->update(['deactivated_at' => now()->subDays(31), 'deletion_notice_sent_at' => now()->subDay()]);
     DB::table('media_metrics')->where('media_id', $story->id)->update(['value' => DB::raw('value + 1')]); // an aggregate that went stale before deactivation was wired
 
     $this->artisan('bookflix:purge-deactivated-accounts')->assertSuccessful();

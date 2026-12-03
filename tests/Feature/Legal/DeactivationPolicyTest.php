@@ -18,7 +18,7 @@ test('the policy, the modal, the settings card and the purge use one number of d
     $this->artisan('bookflix:purge-deactivated-accounts')->assertSuccessful();
     expect($user->fresh())->not->toBeNull();
 
-    $user->forceFill(['deactivated_at' => now()->subDays(46)])->save();
+    $user->forceFill(['deactivated_at' => now()->subDays(46), 'deletion_notice_sent_at' => now()->subDay()])->save();
     $this->artisan('bookflix:purge-deactivated-accounts')->assertSuccessful();
     expect($user->fresh())->toBeNull();
 });
@@ -33,7 +33,7 @@ test('the policy lists what deactivation does', function () {
 });
 
 test('what the purge leaves behind is exactly what the policy says it leaves', function () {
-    $user = User::factory()->create(['deactivated_at' => now()->subDays(31)]);
+    $user = User::factory()->create(['deactivated_at' => now()->subDays(31), 'deletion_notice_sent_at' => now()->subDay()]);
     ContentSource::factory()->create(['access_type' => AccessType::UserOwned, 'owner_user_id' => $user->id]);
     DB::table('search_queries')->insert(['user_id' => $user->id, 'session_hash' => str_repeat('a', 64), 'query' => 'dune', 'normalized' => 'dune', 'results_count' => 1, 'created_at' => now()]);
     DB::table('ai_usage')->insert(['user_id' => $user->id, 'feature' => 'assistant', 'model' => 'm', 'input_tokens' => 1, 'output_tokens' => 1, 'cached_input_tokens' => 0, 'created_at' => now()]);

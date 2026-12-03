@@ -290,7 +290,7 @@ test('a guest is sent to sign in', function () {
 });
 
 test('deleting a chat removes its messages, and purging an account removes all its chats', function () {
-    $user = User::factory()->create(['deactivated_at' => now()->subDays(31)]);
+    $user = User::factory()->create(['deactivated_at' => now()->subDays(31), 'deletion_notice_sent_at' => now()->subDay()]);
     $chat = AssistantConversation::factory()->for($user)->create();
     $chat->messages()->create(['role' => 'user', 'text' => 'hello']);
     $kept = AssistantConversation::factory()->for($this->user)->create();

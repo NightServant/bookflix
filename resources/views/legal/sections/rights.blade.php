@@ -36,7 +36,7 @@
     </p>
     <p>
         <span class="text-ink">{{ __('To have it deleted or blocked.') }}</span>
-        {{ __('You can delete an Ask conversation or a review yourself. When you deactivate your account, everything listed under Deactivating your account is deleted after :days days. To have something deleted sooner, or one thing deleted while you keep your account, write to us.', ['days' => config('bookflix.privacy.deactivated_retention_days')]) }}
+        {{ __('You can delete an Ask conversation or a review yourself, and unused Ask chats are archived and later deleted on their own (see What Bookflix keeps). When you deactivate your account, everything listed under Deactivating your account is deleted after :days days. To have something deleted sooner, or one thing deleted while you keep your account, write to us.', ['days' => config('bookflix.privacy.deactivated_retention_days')]) }}
     </p>
     <p>
         <span class="text-ink">{{ __('To be compensated.') }}</span>

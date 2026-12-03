@@ -39,6 +39,10 @@
 
     <nav aria-label="{{ $showArchived ? __('Archived chats') : __('Saved chats') }}" class="mt-5 -mx-1 min-h-0 flex-1 overflow-y-auto px-1">
         @if ($showArchived)
+            {{-- P3-R25: what bookflix:prune-chats does, with its days from config. --}}
+            <p class="mb-4 px-3 text-meta text-ink-subtle text-pretty" data-chat-retention>
+                {{ __('Chats you have not used for :archive days move here. An archived chat is deleted :delete days after it was archived. Restore it to keep it.', ['archive' => config('bookflix.privacy.chat_archive_days'), 'delete' => config('bookflix.privacy.chat_delete_days')]) }}
+            </p>
             @if ($archived->isEmpty())
                 <p class="px-3 text-meta text-ink-subtle">{{ __('Nothing archived.') }}</p>
             @else

@@ -351,7 +351,7 @@ test('only the owner can delete an upload', function () {
 });
 
 test('purging a deactivated account deletes its uploaded files', function () {
-    $gone = User::factory()->create(['deactivated_at' => now()->subDays(31)]);
+    $gone = User::factory()->create(['deactivated_at' => now()->subDays(31), 'deletion_notice_sent_at' => now()->subDay()]);
     $kept = User::factory()->create();
     $mine = ContentSource::factory()->userOwned($gone)->ready()->create();
     $theirs = ContentSource::factory()->userOwned($kept)->ready()->create();
