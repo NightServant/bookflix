@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [LandingController::class, 'show'])->name('landing');
 
+// The privacy policy and the terms: public, on the landing layout (resources/views/legal).
+Route::view('privacy', 'legal.privacy')->name('legal.privacy');
+Route::view('terms', 'legal.terms')->name('legal.terms');
+
 // Public on purpose: the landing page's three.js book textures a cover for guests too, and every MangaDex cover on a page comes through
 // here (see Media::coverUrl), hence the roomy limit. Still not an open proxy (see the controller).
 Route::get('covers/{media}', [CoverController::class, 'show'])->middleware('throttle:600,1')->name('covers.show');

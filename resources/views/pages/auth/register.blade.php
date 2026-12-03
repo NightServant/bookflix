@@ -54,6 +54,14 @@
                 viewable
             />
 
+            {{-- Links, not "you agree": acceptance wording is a legal commitment the owner has not asked for (P3-R9). TODO(owner): acceptance wording if counsel wants one. --}}
+            <p class="text-center text-meta text-ink-subtle text-pretty">
+                {{ __('Read the') }}
+                <a href="{{ route('legal.terms') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Terms of Use') }}</a>
+                {{ __('and the') }}
+                <a href="{{ route('legal.privacy') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Privacy Policy') }}</a>.
+            </p>
+
             <div class="flex items-center justify-end">
                 <x-cta type="submit" icon="user-plus" icon:variant="outline" class="w-full" data-test="register-user-button">
                     {{ __('Create account') }}

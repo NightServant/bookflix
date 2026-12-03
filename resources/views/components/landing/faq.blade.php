@@ -11,7 +11,8 @@
         [__('What kinds of stories can I find?'), __('Manga, manhwa and manhua, comics and graphic novels, light novels and novels, nonfiction, webcomics and picture books. Every story has its own page with a cover, a description, who made it, what it is about and what to read next, and the most popular ones are easy to find.')],
         [__('What does “Dewey-inspired” mean?'), __('Libraries file books by class, and so does Bookflix. A story sits in a class from broad ones such as Literature (800) or Arts & Play (700) down to narrow ones such as Japanese Comics (741.52). You can walk the shelf by subject, or search and filter by genre and theme.')],
         [__('Where does the catalog come from, and what counts as popular?'), __('From open catalogs and community databases such as AniList, MangaDex, MangaUpdates and Open Library, and every story keeps its source. Popularity blends their signals, such as ratings and follows, ranking each against its own source so a large site never drowns a small one. The Top 10 is simply the highest scores.')],
-        [__('Is my reading private?'), __('Yes, by default. Your profile and your library start out private, and you choose in your settings whether anyone else can see them. Suggestions that learn from what you read can be switched off at any time.')],
+        // An optional third element is a link shown after the answer (only the privacy answer has one).
+        [__('Is my reading private?'), __('Yes, by default. Your profile and your library start out private, and you choose in your settings whether anyone else can see them. Suggestions that learn from what you read can be switched off at any time.'), route('legal.privacy')],
     ];
 @endphp
 
@@ -50,6 +51,9 @@
                     >
                         <div>
                             <p>{{ $answer }}</p>
+                            @if (filled($faqs[$index][2] ?? null))
+                                <div class="-mt-2 px-6 pb-6 text-[clamp(1.0625rem,2vw,1.375rem)]"><a href="{{ $faqs[$index][2] }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Read the privacy policy') }}</a></div>
+                            @endif
                         </div>
                     </div>
                 </div>

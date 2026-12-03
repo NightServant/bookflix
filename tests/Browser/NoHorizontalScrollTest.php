@@ -195,6 +195,8 @@ dataset('nhs pages', [
     'guest login' => ['guest', '/login'],
     'guest register' => ['guest', '/register'],
     'guest forgot password' => ['guest', '/forgot-password'],
+    'guest privacy policy' => ['guest', '/privacy'],
+    'guest terms' => ['guest', '/terms'],
 
     'reader home' => ['reader', '/home'],
     'reader discover' => ['reader', '/discover'],

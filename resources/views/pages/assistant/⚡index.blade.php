@@ -3,6 +3,7 @@
 use App\Ai\Assistant\AssistantMode;
 use App\Ai\Assistant\AssistantRunner;
 use App\Ai\Assistant\Attachment;
+use App\Ai\Safety\SafetyCheck;
 use App\Models\AssistantConversation;
 use App\Models\AssistantMessage;
 use App\Models\Media;
@@ -280,10 +281,15 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
             return;
         }
 
-        $this->validate(
-            ['message' => ['max:'.AssistantRunner::MAX_MESSAGE]],
-            ['message.max' => AssistantRunner::TOO_LONG],
-        );
+        // A message about self-harm is answered whatever its length (the runner keeps it cut to the limit), and its chat is not named after it.
+        $crisis = app(SafetyCheck::class)->assess($text)->isCrisis();
+
+        if (! $crisis) {
+            $this->validate(
+                ['message' => ['max:'.AssistantRunner::MAX_MESSAGE]],
+                ['message.max' => AssistantRunner::TOO_LONG],
+            );
+        }
 
         $this->resetErrorBag('attachments');
         $attachments = $this->attachmentsToSend();
@@ -301,7 +307,7 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
 
         try {
             $chat = $isNew
-                ? $this->ownChats()->create(['title' => AssistantConversation::titleFor($text), 'use_library' => $useLibrary, 'last_message_at' => now()])
+                ? $this->ownChats()->create(['title' => AssistantConversation::titleFor($crisis ? '' : $text), 'use_library' => $useLibrary, 'last_message_at' => now()])
                 : $this->openChat();
 
             $reply = app(AssistantRunner::class)->reply(auth()->user(), $chat, $text, $this->task.':'.$this->depth, $attachments);
@@ -592,7 +598,12 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                                 @else
                                     @php($stories = collect($entry->story_ids)->map(fn ($id) => $cards->get($id))->filter())
                                     <div wire:key="entry-{{ $entry->id }}" @if ($entry->id === $lastAnswer) data-latest-answer @endif class="scroll-mt-20">
-                                        <p class="max-w-[70ch] whitespace-pre-line break-words text-body text-ink text-pretty"><span class="sr-only">{{ __('Bookflix:') }} </span>{{ $entry->text }}</p>
+                                        @if ($entry->mode === 'safety')
+                                            {{-- Bookflix's own reply to a message about self-harm: the helplines' pages are links (escaped first, then only https URLs linked). --}}
+                                            <p class="max-w-[70ch] whitespace-pre-line break-words text-body text-ink text-pretty" data-safety-reply><span class="sr-only">{{ __('Bookflix:') }} </span>{!! preg_replace('~https://[^\s()<>"]+~', '<a href="$0" target="_blank" rel="noopener noreferrer" class="focus-ring rounded-control underline underline-offset-4">$0</a>', e($entry->text)) !!}</p>
+                                        @else
+                                            <p class="max-w-[70ch] whitespace-pre-line break-words text-body text-ink text-pretty"><span class="sr-only">{{ __('Bookflix:') }} </span>{{ $entry->text }}</p>
+                                        @endif
 
                                         @if ($stories->isNotEmpty())
                                             <ul class="-mx-1 mt-4 flex gap-3 overflow-x-auto p-1 sm:flex-wrap sm:overflow-visible" aria-label="{{ __('Stories from this answer') }}">
@@ -602,7 +613,7 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                                             </ul>
                                         @endif
 
-                                        @if ($entry->fixed)
+                                        @if ($entry->fixed && $entry->mode !== 'safety')
                                             <p class="mt-3"><a href="{{ route('search') }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-control text-meta text-ink underline underline-offset-4">
                                                 <flux:icon name="magnifying-glass" variant="micro" class="size-4" />{{ __('Go to Search') }}
                                             </a></p>

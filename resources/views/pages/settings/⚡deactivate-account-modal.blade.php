@@ -40,11 +40,15 @@ new class extends Component {
             <flux:subheading>
                 {{ __('You will be signed out everywhere and will not be able to log in again. Your account and all of its data will be permanently deleted after :days days. Please enter your password to confirm.', ['days' => config('bookflix.privacy.deactivated_retention_days')]) }}
             </flux:subheading>
+
+            <p class="mt-3 text-meta">
+                <a href="{{ route('legal.privacy') }}#deactivation" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('What happens to my data') }}</a>
+            </p>
         </div>
 
         <flux:input wire:model="password" :label="__('Password')" type="password" viewable />
 
-        <div class="flex justify-end space-x-2 rtl:space-x-reverse">
+        <div class="flex flex-wrap justify-end gap-2">
             <flux:modal.close>
                 <x-cta variant="secondary" icon="x-mark" icon:variant="outline">{{ __('Cancel') }}</x-cta>
             </flux:modal.close>
