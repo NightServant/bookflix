@@ -65,7 +65,8 @@ jobs:
   # which requires a successful `browser` run on every pull request. Flakiness is fixed at the root (Phase 6 policy), never by letting the gate pass.
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # 60, not 45: the suite is about 550 tests (Phase 2 added the sideways-scroll test, 34 pages at 7 widths), and runs took 42-45 minutes on a slow runner.
+    timeout-minutes: 60
 
     env:
       DB_CONNECTION: pgsql

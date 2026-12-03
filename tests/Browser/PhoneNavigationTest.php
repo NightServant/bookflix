@@ -113,12 +113,19 @@ test('the admin drawer locks the page, closes after navigating, and Escape gives
 
     $focused = $page->script(browserUntil('document.activeElement && document.activeElement.getAttribute("aria-label") === "Open menu"'));
 
-    expect($focused)->toBeTrue(sprintf(
-        'Escape did not give focus back to the menu button. Key press took %d ms, drawer shut after %d ms more. Page: %s',
+    $evidence = sprintf(
+        'Key press took %d ms, drawer shut after %d ms more. Page: %s',
         (int) (($pressed - $started) * 1000),
         (int) (($shut - $pressed) * 1000),
         (string) $page->script(NAV_EVIDENCE),
-    ));
+    );
+
+    // Written at once as well, so it reaches the CI log even if the job is cut off before the failure summary (as happened at e71062f).
+    if ($focused !== true || $shut - $pressed > 1) {
+        fwrite(STDERR, PHP_EOL."[drawer-escape {$width}px] {$evidence}".PHP_EOL);
+    }
+
+    expect($focused)->toBeTrue('Escape did not give focus back to the menu button. '.$evidence);
 
     $page->click($toggle)->assertScript(browserUntil($this->drawerOpen), true)
         ->click('[data-flux-sidebar] a[href$="/admin/providers"]')->assertScript(browserUntil('location.pathname === "/admin/providers"'), true)
