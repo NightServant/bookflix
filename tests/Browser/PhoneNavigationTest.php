@@ -13,6 +13,27 @@ use Illuminate\Support\Facades\Http;
  * window: a fixed bar can push a control off the screen without widening the page (the lesson of the landing menu).
  */
 
+/** Records key presses, focus moves and the admin drawer's state changes, with page-time stamps, into window.__nav. */
+const NAV_RECORDER = '(() => {
+    const log = (entry) => window.__nav.push(Math.round(performance.now()) + " " + entry);
+    const name = (el) => el ? el.tagName.toLowerCase() + (el.getAttribute("aria-label") ? "[" + el.getAttribute("aria-label") + "]" : "") : "none";
+    const sidebar = document.querySelector("[data-flux-sidebar]");
+    window.__nav = [];
+    log("start active=" + name(document.activeElement));
+    window.addEventListener("keydown", (e) => log("keydown " + e.key + " target=" + name(e.target) + " defaultPrevented=" + e.defaultPrevented), true);
+    document.addEventListener("focusin", (e) => log("focusin " + name(e.target)), true);
+    document.addEventListener("focusout", (e) => log("focusout " + name(e.target) + " to=" + name(e.relatedTarget)), true);
+    new MutationObserver(() => log("sidebar on-mobile=" + sidebar.hasAttribute("data-flux-sidebar-on-mobile") + " collapsed-mobile=" + sidebar.hasAttribute("data-flux-sidebar-collapsed-mobile"))).observe(sidebar, { attributes: true, attributeFilter: ["data-flux-sidebar-on-mobile", "data-flux-sidebar-collapsed-mobile"] });
+    return true;
+})()';
+
+/** The recorded timeline plus the menu toggles and the focused element as they are now, as JSON. */
+const NAV_EVIDENCE = 'JSON.stringify({
+    log: window.__nav || [],
+    active: document.activeElement ? document.activeElement.outerHTML.slice(0, 160) : null,
+    toggles: Array.from(document.querySelectorAll("[data-flux-sidebar-toggle]")).map((t) => ({ label: t.getAttribute("aria-label"), visible: t.offsetParent !== null, inert: !! t.closest("[inert]"), disabled: !! t.disabled, rect: JSON.stringify(t.getBoundingClientRect()) })),
+})';
+
 beforeEach(function () {
     $this->ready = 'document.readyState === "complete" && !! window.Livewire';
     $this->menuOpen = 'Array.from(document.querySelectorAll("ui-menu a, ui-menu button")).some((el) => el.offsetParent !== null)';
@@ -76,11 +97,28 @@ test('the admin drawer locks the page, closes after navigating, and Escape gives
         ->assertScript('document.querySelector("[data-flux-sidebar]").getBoundingClientRect().left >= 0', true)
         ->assertScript(($this->inside)('[data-flux-sidebar-collapse] button'), 'ok')
         // The page behind it cannot scroll: the root or the body is locked while the drawer is open (and not before or after).
-        ->assertScript('getComputedStyle(document.documentElement).overflow === "hidden" || getComputedStyle(document.body).overflow === "hidden"', true)
-        ->keys(':root', 'Escape')->assertScript(browserUntil($this->drawerShut), true)
-        ->assertScript($closed, true)
-        ->assertScript('getComputedStyle(document.documentElement).overflow !== "hidden" && getComputedStyle(document.body).overflow !== "hidden"', true)
-        ->assertScript('document.activeElement.getAttribute("aria-label")', 'Open menu');
+        ->assertScript('getComputedStyle(document.documentElement).overflow === "hidden" || getComputedStyle(document.body).overflow === "hidden"', true);
+
+    // Evidence for a CI-only failure (focus not given back after Escape, the case taking about 10 s; never seen locally): a timeline of keys, focus moves
+    // and drawer states, reported only if the assertion below fails. It observes and changes nothing.
+    $page->script(NAV_RECORDER);
+    $started = microtime(true);
+    $page->keys(':root', 'Escape');
+    $pressed = microtime(true);
+    $page->assertScript(browserUntil($this->drawerShut), true);
+    $shut = microtime(true);
+
+    $page->assertScript($closed, true)
+        ->assertScript('getComputedStyle(document.documentElement).overflow !== "hidden" && getComputedStyle(document.body).overflow !== "hidden"', true);
+
+    $focused = $page->script(browserUntil('document.activeElement && document.activeElement.getAttribute("aria-label") === "Open menu"'));
+
+    expect($focused)->toBeTrue(sprintf(
+        'Escape did not give focus back to the menu button. Key press took %d ms, drawer shut after %d ms more. Page: %s',
+        (int) (($pressed - $started) * 1000),
+        (int) (($shut - $pressed) * 1000),
+        (string) $page->script(NAV_EVIDENCE),
+    ));
 
     $page->click($toggle)->assertScript(browserUntil($this->drawerOpen), true)
         ->click('[data-flux-sidebar] a[href$="/admin/providers"]')->assertScript(browserUntil('location.pathname === "/admin/providers"'), true)
