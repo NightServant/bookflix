@@ -54,12 +54,13 @@
                 viewable
             />
 
-            {{-- Links, not "you agree": acceptance wording is a legal commitment the owner has not asked for (P3-R9). TODO(owner): acceptance wording if counsel wants one. --}}
+            {{-- Agreeing to the terms only; the policy informs and asks no consent, so no consent is bundled with signing up (P3-R23). --}}
             <p class="text-center text-meta text-ink-subtle text-pretty">
-                {{ __('Read the') }}
-                <a href="{{ route('legal.terms') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Terms of Use') }}</a>
-                {{ __('and the') }}
-                <a href="{{ route('legal.privacy') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Privacy Policy') }}</a>.
+                {{ __('By creating an account, you agree to the') }}
+                <a href="{{ route('legal.terms') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Terms of Use') }}</a>.
+                {{ __('The') }}
+                <a href="{{ route('legal.privacy') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Privacy Policy') }}</a>
+                {{ __('says what Bookflix keeps and why.') }}
             </p>
 
             <div class="flex items-center justify-end">

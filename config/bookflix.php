@@ -236,9 +236,11 @@ return [
     */
 
     'legal' => [
-        // An empty value in .env (`BOOKFLIX_LEGAL_OPERATOR=`, as .env.example ships it) means unset.
+        // An empty value in .env (`BOOKFLIX_LEGAL_OPERATOR=`, as .env.example ships it) means unset. The contact address falls back to
+        // the address the owner published for Bookflix (P3-R20); the policy and the terms show it, and the law the pages follow is
+        // Philippine law (P3-R21).
         'operator_name' => env('BOOKFLIX_LEGAL_OPERATOR') ?: null,
-        'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL') ?: null,
+        'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL') ?: 'bookflixadmin@gmail.com',
         'hosting_provider' => env('BOOKFLIX_LEGAL_HOSTING') ?: null,
         'updated_at' => '2026-12-03',
 
