@@ -603,7 +603,7 @@ test('purging an account deletes its exports with it', function () {
     (new ExportUserData($user->id))->handle();
     $survivor = User::factory()->create();
     (new ExportUserData($survivor->id))->handle();
-    DB::table('users')->where('id', $user->id)->update(['deactivated_at' => now()->subDays(31)]);
+    DB::table('users')->where('id', $user->id)->update(['deactivated_at' => now()->subDays(31), 'deletion_notice_sent_at' => now()->subDay()]);
 
     $this->artisan('bookflix:purge-deactivated-accounts')->assertSuccessful();
 

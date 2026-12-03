@@ -83,6 +83,8 @@ test('with AI off the policy says no message leaves for an AI service', function
 });
 
 test('operator and contact appear when configured, and nothing placeholder-like shows when they are not', function () {
+    config(['bookflix.legal.contact_email' => null]);
+
     foreach (['legal.privacy', 'legal.terms'] as $route) {
         $html = legalMain($this->get(route($route))->getContent());
 
@@ -119,6 +121,43 @@ test('the policy says what is kept on the device and in cookies', function () {
 
     expect($html)->toContain('laravel_session')->toContain('XSRF-TOKEN')->toContain('remember_web')
         ->toContain('flux.appearance')->toContain('bookflix.reader.settings');
+});
+
+test('both pages give the published contact address by default', function (string $route) {
+    $this->get(route($route))->assertSee('mailto:bookflixadmin@gmail.com', false);
+})->with(['legal.privacy', 'legal.terms']);
+
+test('the terms are under Philippine law, with the age rule and a liability limit the law allows', function () {
+    $html = legalMain($this->get(route('legal.terms'))->getContent());
+
+    expect(htmlQuery($html, '//*[@id="law"]')->length)->toBe(1)
+        ->and($html)->toContain('laws of the Republic of the Philippines')->toContain('proper courts of the Philippines')
+        ->toContain('Data Privacy Act of 2012')->toContain('Intellectual Property Code of the Philippines')
+        ->toContain('18 or older')->toContain('parent or guardian')
+        ->toContain('fraud, bad faith or gross negligence')
+        ->toContain('you agree to them when you create an account');
+});
+
+test('the policy follows the Data Privacy Act: reasons, safety, data abroad, every right and the regulator', function () {
+    config(['bookflix.privacy.deactivated_retention_days' => 41]);
+
+    $html = legalMain($this->get(route('legal.privacy'))->getContent());
+
+    foreach (['basis', 'security', 'rights'] as $id) {
+        expect(htmlQuery($html, '//*[@id="'.$id.'"]')->length)->toBe(1);
+    }
+
+    expect($html)->toContain('Data Privacy Act of 2012')->toContain('Republic Act No. 10173')->toContain('National Privacy Commission')
+        ->toContain('sensitive personal information')->toContain('within 72 hours')->toContain('outside the Philippines')
+        ->toContain('href="https://privacy.gov.ph/"')->toContain('heirs or assigns');
+
+    $rights = htmlQuery($html, '//*[@id="rights"]')->item(0)?->textContent ?? '';
+
+    foreach (['To be told.', 'To get a copy.', 'To correct it.', 'To object.', 'To have it deleted or blocked.', 'To be compensated.', 'To complain.'] as $right) {
+        expect($rights)->toContain($right);
+    }
+
+    expect($rights)->toContain('after 41 days')->toContain('bookflixadmin@gmail.com');
 });
 
 test('the terms say what may be uploaded, that AI answers can be wrong, and nothing about prices', function () {

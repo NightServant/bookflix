@@ -13,8 +13,6 @@
             {{ __('If you believe a file on Bookflix infringes your rights, write to') }}
             <a href="mailto:{{ config('bookflix.legal.contact_email') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ config('bookflix.legal.contact_email') }}</a>.
         </p>
-    @else
-        {{-- TODO(owner): takedown contact address (BOOKFLIX_LEGAL_CONTACT_EMAIL). --}}
     @endif
 
     {{-- Phase 7 adds the jurisdiction and DRM lines here. --}}

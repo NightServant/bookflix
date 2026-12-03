@@ -17,12 +17,14 @@ test('the legal pages carry the same footer links', function (string $route) {
         ->and(htmlQuery($html, '//footer//a[@href="'.route('legal.terms').'"]')->length)->toBe(1);
 })->with(['legal.privacy', 'legal.terms']);
 
-test('the register form links both pages and never says you agree', function () {
+test('the register form links both pages, and signing up agrees to the terms but bundles no privacy consent', function () {
     $html = $this->get(route('register'))->assertOk()->getContent();
+    $text = preg_replace('/\s+/', ' ', strip_tags($html));
 
     expect(htmlQuery($html, '//form//a[@href="'.route('legal.privacy').'"]')->length)->toBe(1)
         ->and(htmlQuery($html, '//form//a[@href="'.route('legal.terms').'"]')->length)->toBe(1)
-        ->and(strtolower($html))->not->toContain('you agree');
+        ->and($text)->toContain('By creating an account, you agree to the Terms of Use.')
+        ->and(strtolower($text))->not->toContain('consent')->not->toContain('agree to the privacy policy');
 });
 
 test('Settings privacy links the policy', function () {

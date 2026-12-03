@@ -215,6 +215,30 @@ return [
 
         'deactivated_retention_days' => (int) env('BOOKFLIX_DEACTIVATED_RETENTION_DAYS', 30),
 
+        /*
+        | Days before that deletion the reader is emailed that it is coming: with 30 and 1, on day 29 (P3-R24). The purge waits for the email,
+        | so an account is never deleted without it.
+        */
+
+        'deletion_notice_days' => 1,
+
+        /*
+        | Ask chats (P3-R25): a chat not used for `chat_archive_days` is archived, and an archived chat, archived by the reader or by this rule,
+        | is deleted `chat_delete_days` after it was archived unless the reader restores it. `bookflix:prune-chats` runs both daily.
+        */
+
+        'chat_archive_days' => 90,
+        'chat_delete_days' => 30,
+
+        /*
+        | Logs that only grow (P3-R26): `model:prune` deletes rows older than these each day. Search history and AI token counts are short;
+        | activity events feed recommendations, so they are kept for a year.
+        */
+
+        'search_days' => 90,
+        'ai_usage_days' => 90,
+        'interaction_days' => 365,
+
     ],
 
     /*
@@ -236,9 +260,11 @@ return [
     */
 
     'legal' => [
-        // An empty value in .env (`BOOKFLIX_LEGAL_OPERATOR=`, as .env.example ships it) means unset.
+        // An empty value in .env (`BOOKFLIX_LEGAL_OPERATOR=`, as .env.example ships it) means unset. The contact address falls back to
+        // the address the owner published for Bookflix (P3-R20); the policy and the terms show it, and the law the pages follow is
+        // Philippine law (P3-R21).
         'operator_name' => env('BOOKFLIX_LEGAL_OPERATOR') ?: null,
-        'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL') ?: null,
+        'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL') ?: 'bookflixadmin@gmail.com',
         'hosting_provider' => env('BOOKFLIX_LEGAL_HOSTING') ?: null,
         'updated_at' => '2026-12-03',
 
@@ -248,7 +274,7 @@ return [
                 'title' => 'Your account',
                 'what' => 'Your name, email address and password (stored only as a one-way hash), your two-factor and passkey details if you set them up, and whether the account is deactivated.',
                 'why' => 'To sign you in, keep the account secure and send the emails you ask for, such as verifying your address or resetting your password.',
-                'kept' => 'Until the account is deleted, :purge_days days after you deactivate it. A password reset link stops working after :reset_minutes minutes.',
+                'kept' => 'Until the account is deleted, :purge_days days after you deactivate it. On day :notice_day you get an email saying the deletion is about to happen. A password reset link stops working after :reset_minutes minutes.',
                 'tables' => ['users', 'password_reset_tokens', 'passkeys'],
             ],
             [
@@ -280,7 +306,7 @@ return [
                 'title' => 'Reading activity',
                 'what' => 'Where you are in each book, your reading sessions (when, for how long, how far), and with Personalization on, the stories you open and save.',
                 'why' => 'To take you back to your page, show your reading history and, with Personalization on, suggest what to read next.',
-                'kept' => 'Until the account is deleted. Turning Personalization off stops new activity from being recorded.',
+                'kept' => 'Reading progress and history stay until the account is deleted. Activity is deleted after :interaction_days days. Turning Personalization off stops new activity from being recorded.',
                 'tables' => ['reading_progress', 'reading_history', 'user_interactions'],
             ],
             [
@@ -288,7 +314,7 @@ return [
                 'title' => 'Searches',
                 'what' => 'The words you search for, the filters, how many results came back, and a keyed code for the browsing session. With Personalization off, a search is saved without your account.',
                 'why' => 'To make search better and to spot searches that find nothing.',
-                'kept' => 'There is no deletion schedule yet. When the account is deleted, these rows stay without any link to you.',
+                'kept' => 'Deleted after :search_days days. If the account is deleted first, they stay until then without any link to you.',
                 'tables' => ['search_queries'],
             ],
             [
@@ -312,7 +338,7 @@ return [
                 'title' => 'Ask conversations',
                 'what' => 'Your messages to Ask, its replies, and the names of files you attach. The attached files themselves are deleted within an hour.',
                 'why' => 'So you can go back to a conversation.',
-                'kept' => 'Until you delete the conversation or the account is deleted.',
+                'kept' => 'A chat you have not used for :chat_archive_days days is archived. An archived chat is deleted :chat_delete_days days after it was archived, unless you restore it first. You can delete a chat yourself at any time, and all of them go when the account is deleted.',
                 'tables' => ['assistant_conversations', 'assistant_messages'],
             ],
             [
@@ -328,7 +354,7 @@ return [
                 'title' => 'AI usage counts',
                 'what' => 'Which AI feature you used, the model, and how many tokens it took. No text.',
                 'why' => 'To keep each reader within the daily AI limit and to watch the cost.',
-                'kept' => 'There is no deletion schedule yet. When the account is deleted, these counts stay without any link to you.',
+                'kept' => 'Deleted after :ai_usage_days days. If the account is deleted first, they stay until then without any link to you.',
                 'tables' => ['ai_usage'],
             ],
             [

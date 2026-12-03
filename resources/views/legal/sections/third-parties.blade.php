@@ -25,6 +25,7 @@
     </div>
 
     <p>{{ __('Bookflix serves its own fonts, so your browser contacts no font service. Bookflix uses no analytics, advertising or error-tracking service.') }}</p>
+    <p>{{ __('Some of these services keep or handle data on servers outside the Philippines. Bookflix stays responsible for your data when one of them handles it, as the Data Privacy Act requires.') }}</p>
 
     @if (filled(config('bookflix.legal.hosting_provider')))
         <p>{{ __('Bookflix and its database are hosted by :provider.', ['provider' => config('bookflix.legal.hosting_provider')]) }}</p>

@@ -38,7 +38,7 @@ new class extends Component {
             <flux:heading size="lg">{{ __('Are you sure you want to deactivate your account?') }}</flux:heading>
 
             <flux:subheading>
-                {{ __('You will be signed out everywhere and will not be able to log in again. Your account and all of its data will be permanently deleted after :days days. Please enter your password to confirm.', ['days' => config('bookflix.privacy.deactivated_retention_days')]) }}
+                {{ __('You will be signed out everywhere and will not be able to log in again. Your account and all of its data will be permanently deleted after :days days, and we will email you on day :notice_day before that happens. Please enter your password to confirm.', ['days' => config('bookflix.privacy.deactivated_retention_days'), 'notice_day' => config('bookflix.privacy.deactivated_retention_days') - config('bookflix.privacy.deletion_notice_days')]) }}
             </flux:subheading>
 
             <p class="mt-3 text-meta">

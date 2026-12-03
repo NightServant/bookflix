@@ -61,7 +61,7 @@ test('a deactivated user with a live session is logged out on the next request',
 });
 
 test('purge deletes only accounts past the retention window', function () {
-    $expired = User::factory()->create(['deactivated_at' => now()->subDays(31)]);
+    $expired = User::factory()->create(['deactivated_at' => now()->subDays(31), 'deletion_notice_sent_at' => now()->subDay()]);
     $recent = User::factory()->create(['deactivated_at' => now()->subDays(29)]);
     $active = User::factory()->create();
 
@@ -74,7 +74,7 @@ test('purge deletes only accounts past the retention window', function () {
 
 test('purge also deletes the avatar file', function () {
     $disk = Storage::fake(config('bookflix.avatar_disk'));
-    $user = User::factory()->create(['deactivated_at' => now()->subDays(31)]);
+    $user = User::factory()->create(['deactivated_at' => now()->subDays(31), 'deletion_notice_sent_at' => now()->subDay()]);
     $user->profile()->updateOrCreate([], ['avatar_path' => 'avatars/1/a.jpg']);
     $disk->put('avatars/1/a.jpg', 'x');
 
@@ -98,7 +98,7 @@ test('logging in rehashes a password hashed with fewer rounds', function () {
 
 test('purge deletes every uploaded source of an account, however many there are', function () {
     Storage::fake(ContentSource::disk());
-    $gone = User::factory()->create(['deactivated_at' => now()->subDays(31)]);
+    $gone = User::factory()->create(['deactivated_at' => now()->subDays(31), 'deletion_notice_sent_at' => now()->subDay()]);
     $media = Media::factory()->create();
     $now = now();
 

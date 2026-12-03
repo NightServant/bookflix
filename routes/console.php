@@ -12,13 +12,18 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// The notice goes out on day 29 of 30 (P3-R24); the purge takes an account only once its notice is 12 hours old, so the two never race.
+Schedule::command('bookflix:send-deletion-notices')->daily();
 Schedule::command('bookflix:purge-deactivated-accounts')->daily();
+// Ask chats: archive the unused ones, delete the long-archived ones (P3-R25).
+Schedule::command('bookflix:prune-chats')->daily();
 Schedule::command('bookflix:prune-covers')->weekly();
 Schedule::command('bookflix:prune-exports')->daily();
 // Temporary uploads (assistant attachments) normally go right after the reply; this catches the ones a closed tab left behind (P11-R26).
 Schedule::command('bookflix:prune-uploads')->hourly();
 Schedule::command('bookflix:score-popularity')->daily();
 Schedule::command('bookflix:sync-signals')->daily();
+// Recommendations, and the logs that only age: searches, AI token counts and activity (P3-R26).
 Schedule::command('model:prune')->daily();
 // At :20, clear of the minutes the ML pipelines take; the shelf order reads only what this writes.
 Schedule::command('bookflix:refresh-shelf-stats')->hourlyAt(20);

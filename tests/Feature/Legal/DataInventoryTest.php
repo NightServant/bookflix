@@ -37,8 +37,8 @@ test('each inventory group says what, why and how long, in plain words', functio
     expect(collect(config('bookflix.legal.collected'))->pluck('key')->duplicates()->all())->toBe([]);
 });
 
-test('the operator, contact and hosting values default to unset and are never invented', function () {
+test('the operator and hosting values default to unset and are never invented, and the contact is the owner\'s published address', function () {
     expect(config('bookflix.legal.operator_name'))->toBeNull()
-        ->and(config('bookflix.legal.contact_email'))->toBeNull()
-        ->and(config('bookflix.legal.hosting_provider'))->toBeNull();
+        ->and(config('bookflix.legal.hosting_provider'))->toBeNull()
+        ->and(config('bookflix.legal.contact_email'))->toBe('bookflixadmin@gmail.com');
 });

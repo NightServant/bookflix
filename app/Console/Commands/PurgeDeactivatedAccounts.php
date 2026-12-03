@@ -24,8 +24,12 @@ class PurgeDeactivatedAccounts extends Command
         $cutoff = now()->subDays(config('bookflix.privacy.deactivated_retention_days'));
         $purged = 0;
 
+        // Only once the reader was told (P3-R24): the notice for this deactivation went out at least NOTICE_HOURS ago. An account whose notice
+        // has not gone out yet waits for `bookflix:send-deletion-notices`, and is deleted on a later run.
         User::query()
             ->where('deactivated_at', '<', $cutoff)
+            ->whereColumn('deletion_notice_sent_at', '>', 'deactivated_at')
+            ->where('deletion_notice_sent_at', '<=', now()->subHours(SendDeletionNotices::NOTICE_HOURS))
             ->lazyById()
             ->each(function (User $user) use ($ratings, $exports, &$purged) {
                 if ($user->profile->avatar_path) {

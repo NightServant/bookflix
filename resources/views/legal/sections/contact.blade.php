@@ -6,11 +6,11 @@
 
     @if (filled(config('bookflix.legal.contact_email')))
         <p>
-            {{ __('For questions about this page or your data, write to') }}
+            {{ __('For questions about this page or your data, or to use your rights, write to') }}
             <a href="mailto:{{ config('bookflix.legal.contact_email') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ config('bookflix.legal.contact_email') }}</a>.
+            {{ __('This address reaches the person responsible for data protection at Bookflix.') }}
         </p>
     @else
-        {{-- TODO(owner): operator name and contact address (BOOKFLIX_LEGAL_OPERATOR, BOOKFLIX_LEGAL_CONTACT_EMAIL). --}}
         <p>{{ __('A contact address for this Bookflix has not been published yet.') }}</p>
     @endif
 
