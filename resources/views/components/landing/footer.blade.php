@@ -16,6 +16,10 @@
             [route('register'), __('Create an account')],
             [route('login'), __('Sign in')],
         ],
+        __('Legal') => [
+            [route('legal.privacy'), __('Privacy Policy')],
+            [route('legal.terms'), __('Terms of Use')],
+        ],
         __('Data from') => [
             ['https://anilist.co', 'AniList'],
             ['https://mangadex.org', 'MangaDex'],
@@ -32,7 +36,7 @@
             <p class="mt-6 max-w-md text-[clamp(1.5rem,2.6vw,2.25rem)] leading-[1.12] font-bold tracking-tight text-balance text-ink">{{ __('Every story you mean to read, on one calm shelf.') }}</p>
         </div>
 
-        <nav aria-label="{{ __('Footer') }}" class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3">
+        <nav aria-label="{{ __('Footer') }}" class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4">
             @foreach ($columns as $heading => $links)
                 <div>
                     <h2 class="text-legal font-medium tracking-[0.18em] text-ink-subtle uppercase">{{ $heading }}</h2>

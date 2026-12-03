@@ -132,3 +132,15 @@ test('the terms say what may be uploaded, that AI answers can be wrong, and noth
 test('legal pages carry no red', function (string $route) {
     expect(legalMain($this->get(route($route))->getContent()))->not->toContain('bg-brand')->not->toContain('text-brand');
 })->with(['legal.privacy', 'legal.terms']);
+
+test('the policy lists exactly the files the export job writes', function () {
+    $source = (string) file_get_contents(app_path('Jobs/ExportUserData.php'));
+    preg_match_all("/'([a-z-]+)\\.json'/", $source, $files);
+
+    expect(collect($files[1])->unique()->sort()->values()->all())->toBe(collect([
+        'profile', 'preferences', 'library', 'collections', 'ratings', 'progress', 'history', 'interactions', 'searches', 'reviews', 'reports', 'assistant-chats',
+    ])->sort()->values()->all());
+
+    expect(legalMain($this->get(route('legal.privacy'))->getContent()))
+        ->toContain('your profile, preferences, library, collections, ratings, reading progress and history, activity, searches, reviews, reports and Ask conversations');
+});

@@ -2,7 +2,7 @@
 <x-legal.section id="rights" :title="__('Your choices')">
     <p>
         <span class="text-ink">{{ __('Take a copy.') }}</span>
-        {{ __('Export my data puts everything Bookflix holds about you into one zip of JSON files. We email you a link that works for :hours hours, and the file is deleted after :days days. You find it in', ['hours' => config('bookflix.exports.link_hours'), 'days' => config('bookflix.exports.retention_days')]) }}
+        {{ __('Export my data puts your profile, preferences, library, collections, ratings, reading progress and history, activity, searches, reviews, reports and Ask conversations into one zip of JSON files. We email you a link that works for :hours hours, and the file is deleted after :days days. You find it in', ['hours' => config('bookflix.exports.link_hours'), 'days' => config('bookflix.exports.retention_days')]) }}
         <a href="{{ route('privacy.edit') }}#export" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Settings › Privacy') }}</a>.
     </p>
     <p>

@@ -300,3 +300,17 @@ test('the header links and the skip link reach the sections and the sign-in page
         ->assertScript('document.getElementById("faq").getBoundingClientRect().top < 200', true)
         ->click('header a[href$="/login"]')->assertPathIs('/login');
 });
+
+test('the footer links the privacy policy on a phone and a desktop: visible, a full touch target, and it opens the policy', function (array $options) {
+    $page = visit($this->landing, $options)->wait(1);
+
+    $page->assertScript('(() => { const link = document.querySelector(\'footer a[href$="/privacy"]\'); link.scrollIntoView(); const box = link.getBoundingClientRect(); return box.height >= 44 && box.width > 0 && box.top >= 0 && box.bottom <= window.innerHeight && getComputedStyle(link).visibility === "visible"; })()', true)
+        ->click('footer a[href$="/privacy"]')
+        ->wait(1)
+        ->assertPathIs('/privacy')
+        ->assertSee('Privacy Policy')
+        ->assertNoJavaScriptErrors();
+})->with([
+    'phone' => [['viewport' => ['width' => 375, 'height' => 667]]],
+    'desktop' => [['viewport' => ['width' => 1280, 'height' => 800]]],
+]);

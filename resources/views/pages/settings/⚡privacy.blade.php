@@ -171,6 +171,11 @@ new #[Title('Privacy settings')] class extends Component {
                 {{ __('Save') }}
             </x-cta>
         </form>
+
+        <p class="mt-6 max-w-prose text-meta text-ink-subtle text-pretty">
+            {{ __('What Bookflix keeps about you, and for how long, is in the') }}
+            <a href="{{ route('legal.privacy') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Privacy Policy') }}</a>.
+        </p>
         </x-settings-card>
 
         @if (config('bookflix.ai.enabled'))
@@ -218,7 +223,7 @@ new #[Title('Privacy settings')] class extends Component {
 
         @php($export = $this->export)
 
-        <x-settings-card id="export" :title="__('Export Your Data')" :description="__('Take a copy of what Bookflix holds about you: your profile, preferences, library, collections, ratings, reading progress, history, searches and activity, as JSON files in one zip. We email you a link when it is ready. It works for :hours hours, and the file is deleted after :days days.', ['hours' => config('bookflix.exports.link_hours'), 'days' => config('bookflix.exports.retention_days')])">
+        <x-settings-card id="export" :title="__('Export Your Data')" :description="__('Take a copy of what Bookflix holds about you: your profile, preferences, library, collections, ratings, reading progress, history, activity, searches, reviews, reports and Ask conversations, as JSON files in one zip. We email you a link when it is ready. It works for :hours hours, and the file is deleted after :days days.', ['hours' => config('bookflix.exports.link_hours'), 'days' => config('bookflix.exports.retention_days')])">
             <div class="space-y-4">
                 <x-cta variant="secondary" icon="arrow-down-tray" icon:variant="outline" wire:click="exportData" :disabled="$export['wait'] > 0" data-test="export-data-button">
                     {{ __('Export my data') }}
@@ -248,6 +253,11 @@ new #[Title('Privacy settings')] class extends Component {
                         <p>{{ __('You can ask for another in :wait.', ['wait' => $export['waitText']]) }}</p>
                     @endif
                 </div>
+
+                <p class="max-w-prose text-meta text-ink-subtle text-pretty">
+                    {{ __('Everything else Bookflix keeps, and for how long, is in the') }}
+                    <a href="{{ route('legal.privacy') }}#collected" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Privacy Policy') }}</a>.
+                </p>
             </div>
         </x-settings-card>
     </x-pages::settings.layout>
