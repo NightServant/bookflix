@@ -339,6 +339,13 @@ return [
                 'tables' => ['duplicate_candidates', 'external_reviews', 'media_dewey_classes'],
             ],
         ],
+
+        'ai_sends' => [
+            ['feature' => 'Ask:', 'sends' => 'your message and the stories it finds. Titles from your library go along only when you turn on Use my library.'],
+            ['feature' => 'Search:', 'sends' => 'while Bookflix AI is on, the words you search for go to the AI service so it can understand the query. This applies to every signed-in reader and has no separate switch.'],
+            ['feature' => 'Summaries:', 'sends' => 'a story\'s public description.'],
+            ['feature' => 'Explanations:', 'sends' => 'the public details of the two stories and why one was suggested.'],
+        ],
     ],
 
     /*

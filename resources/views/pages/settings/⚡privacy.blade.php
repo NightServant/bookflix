@@ -189,14 +189,7 @@ new #[Title('Privacy settings')] class extends Component {
                 </form>
 
                 <div class="mt-8 max-w-prose space-y-3 border-t border-hairline pt-6 text-meta text-ink-subtle text-pretty">
-                    <h3 class="text-body font-medium text-ink">{{ __('What we send') }}</h3>
-                    <ul class="list-disc space-y-2 ps-5">
-                        <li><span class="text-ink">{{ __('Ask:') }}</span> {{ __('your message and the stories it finds. Titles from your library go along only when you turn on Use my library.') }}</li>
-                        <li><span class="text-ink">{{ __('Search:') }}</span> {{ __('while Bookflix AI is on, the words you search for go to the AI service so it can understand the query. This applies to every signed-in reader and has no separate switch.') }}</li>
-                        <li><span class="text-ink">{{ __('Summaries:') }}</span> {{ __('a story\'s public description.') }}</li>
-                        <li><span class="text-ink">{{ __('Explanations:') }}</span> {{ __('the public details of the two stories and why one was suggested.') }}</li>
-                    </ul>
-                    <p>{{ __('We never send your name or email.') }}</p>
+                    @include('legal.sections.ai-what-we-send')
                 </div>
             </x-settings-card>
         @endif

@@ -90,3 +90,18 @@ test('the privacy page offers the mature titles setting with the confirmation', 
 
     expect($html)->toContain('Show mature and adult titles')->toContain('I confirm that I am 18 years of age or older.');
 });
+
+test('the What we send panel lists exactly the configured AI items', function () {
+    config(['bookflix.ai.enabled' => true]);
+    $this->actingAs(User::factory()->create());
+
+    $page = Livewire::test('pages::settings.privacy');
+
+    expect(config('bookflix.legal.ai_sends'))->toHaveCount(4);
+
+    foreach (config('bookflix.legal.ai_sends') as $item) {
+        $page->assertSee(__($item['feature']))->assertSee(__($item['sends']));
+    }
+
+    $page->assertSee('We never send your name or email.');
+});
