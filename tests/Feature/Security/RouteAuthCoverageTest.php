@@ -18,6 +18,8 @@ function authCoveragePublic(): array
 {
     return [
         ['name', 'landing', 'the public landing page'],
+        ['name', 'legal.privacy', 'the privacy policy: static text from config, public by law and linked from sign-up'],
+        ['name', 'legal.terms', 'the terms of use: static text from config, linked from sign-up'],
         ['uri', 'up', 'the framework health check'],
         ['name', 'well-known.passkeys', 'the passkey discovery document; public by specification'],
         ['name', 'covers.show', 'the cover proxy: allow-listed public images, rate limited, nothing user-specific'],

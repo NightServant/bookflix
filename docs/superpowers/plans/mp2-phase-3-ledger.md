@@ -162,3 +162,9 @@ Regions left out: every other region falls back to `default`. None was tried and
 | 3.5 Deactivation | `d23713a` | Section filled from the purge; dialog link; dialog overflow fix (P3-R19). |
 | 3.6 SafetyCheck | `b7b2fca` | 9 first-person patterns; 17 crisis and 18 non-crisis dataset rows. |
 | 3.7 Crisis reply | `76db612` | Runs first in `answer()`; saved as `mode = 'safety'`, links in the page, no Search nudge, chat titled "New chat" (P3-R16, P3-R17). |
+
+## Phase exit
+
+- `composer test` on `bookflix_test_main`: Pint and PHPStan clean; 3,596 passed, 3 failed, all in `RouteAuthCoverageTest` (the Phase 1 guard: `/privacy` and `/terms` are public and were not on its list). Listed with their reasons; the file passes (4).
+- Browser: `LandingTest` 46, `PrivacyPageTest` 5, `AssistantTest` 10, `LegalPagesTest` 4, `NoHorizontalScrollTest` rows for `/privacy` and `/terms` 2: all pass.
+- Self-review: the crisis check is the first branch of `AssistantRunner::answer()` and the only other caller is the page's length gate (`grep -rn "assess(" app resources/views`); the reply's links are built from escaped text and match `https://` only; no real name, email or phone number in the diff besides the crisis services' published contacts.
