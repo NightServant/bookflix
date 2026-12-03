@@ -236,9 +236,10 @@ return [
     */
 
     'legal' => [
-        'operator_name' => env('BOOKFLIX_LEGAL_OPERATOR'),
-        'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL'),
-        'hosting_provider' => env('BOOKFLIX_LEGAL_HOSTING'),
+        // An empty value in .env (`BOOKFLIX_LEGAL_OPERATOR=`, as .env.example ships it) means unset.
+        'operator_name' => env('BOOKFLIX_LEGAL_OPERATOR') ?: null,
+        'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL') ?: null,
+        'hosting_provider' => env('BOOKFLIX_LEGAL_HOSTING') ?: null,
         'updated_at' => '2026-12-03',
 
         'collected' => [
