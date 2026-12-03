@@ -250,10 +250,24 @@ test('no page scrolls sideways', function (string $role, string $path) {
 
     $page = visit($path, ['viewport' => ['width' => $width, 'height' => $height], 'reducedMotion' => 'reduce']);
 
+    // Second piece of stall evidence (it recurred in CI at e7f5e1b and f9147f9): if the first load is still not done after 20 s (a normal one takes under
+    // 10 s even on a slow runner), print where PHP is at that moment. The app is served in this same process, so a request stuck in a blocking call
+    // (network, DNS, database) shows up in this trace; an idle event loop instead points at the browser. Printed at once (stderr), nothing else changes.
+    $watchdog = function_exists('pcntl_alarm') && function_exists('pcntl_signal');
+
+    if ($watchdog) {
+        pcntl_async_signals(true);
+        pcntl_signal(SIGALRM, function () use ($path, $width): void {
+            fwrite(STDERR, PHP_EOL."[stall-trace {$path} at {$width}px, 20 s into the first load]".PHP_EOL.(new Exception)->getTraceAsString().PHP_EOL);
+        });
+        pcntl_alarm(20);
+    }
+
     try {
         $page->wait(1.5);
     } catch (Throwable $stall) {
-        // Evidence for an intermittent browser-side stall (a first page load that times out while the server answers in milliseconds); see the Phase 2 ledger.
+        // Evidence for a stalled first load. The one seen in CI was server-side after all (the search page's subject query took 17 s with stale table
+        // statistics; fixed in SubjectLeg, see the Phase 2 ledger); this stays as a safety net.
         // It only adds to the failure message: nothing is retried, the timeout is untouched and the test still fails exactly as before.
         try {
             $evidence = (string) $page->script('JSON.stringify({ readyState: document.readyState, url: location.href, pending: performance.getEntriesByType("resource").filter((entry) => entry.responseEnd === 0).map((entry) => entry.name), slowest: performance.getEntriesByType("resource").sort((a, b) => b.duration - a.duration).slice(0, 5).map((entry) => entry.name.slice(-80) + " " + Math.round(entry.duration) + "ms") })');
@@ -262,6 +276,11 @@ test('no page scrolls sideways', function (string $role, string $path) {
         }
 
         throw new RuntimeException($stall->getMessage()." | stall evidence for {$path}: {$evidence}", 0, $stall);
+    } finally {
+        if ($watchdog) {
+            pcntl_alarm(0);
+            pcntl_signal(SIGALRM, SIG_DFL);
+        }
     }
 
     $failures = [];

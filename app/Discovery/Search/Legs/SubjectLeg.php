@@ -7,7 +7,6 @@ use App\Discovery\Search\SearchLeg;
 use App\Models\DeweyClass;
 use App\Models\Media;
 use App\Models\MediaDeweyClass;
-use Illuminate\Database\Query\JoinClause;
 
 class SubjectLeg implements SearchLeg
 {
@@ -22,13 +21,28 @@ class SubjectLeg implements SearchLeg
      */
     public function ids(string $query, SearchFilters $filters, int $limit = 100): array
     {
-        $classIds = DeweyClass::query()
-            ->from('dewey_classes as klass')
-            ->join('dewey_classes as target', fn (JoinClause $join) => $join->whereRaw("klass.path = target.path or klass.path like target.path || '/%'"))
+        // The matching classes first, as their own small query, then every class at or below them. One query with a self-join let the planner pair
+        // every class with every other one before filtering by name when table statistics were stale (about a million unaccent and to_tsvector
+        // calls: 17 s for one search in a browser test run), so the name match must run before the join, never after it.
+        $paths = DeweyClass::query()
             ->where(fn ($match) => $match
-                ->whereRaw("to_tsvector('simple', immutable_unaccent(target.name)) @@ plainto_tsquery('simple', immutable_unaccent(?))", [$query])
-                ->orWhere('target.code', $query))
-            ->select('klass.id');
+                ->whereRaw("to_tsvector('simple', immutable_unaccent(name)) @@ plainto_tsquery('simple', immutable_unaccent(?))", [$query])
+                ->orWhere('code', $query))
+            ->pluck('path')
+            ->unique()
+            ->values();
+
+        if ($paths->isEmpty()) {
+            return [];
+        }
+
+        $classIds = DeweyClass::query()
+            ->where(function ($tree) use ($paths) {
+                foreach ($paths as $path) {
+                    $tree->orWhere('path', $path)->orWhere('path', 'like', addcslashes((string) $path, '\\%_').'/%');
+                }
+            })
+            ->select('id');
 
         $ids = $filters->apply(Media::query()->unmerged())
             ->whereIn('media.id', MediaDeweyClass::query()->publicPrimary()->whereIn('dewey_class_id', $classIds)->select('media_id'))

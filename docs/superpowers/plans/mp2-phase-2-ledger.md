@@ -130,3 +130,14 @@ Not retried and no timeout raised; the diagnostic stays so the next occurrence (
 Fix (8cf1ec5, `R/layouts/admin.blade.php`): both focus moves wait for the next animation frame instead of `$nextTick` and re-check the drawer's state; after Escape, for up to 10 frames, focus that is still inside the closed drawer (or nowhere) goes to the menu button. Focus the person moved elsewhere is left alone. CI at 8cf1ec5: 551/551 browser tests, all checks green.
 
 Also: the browser job's limit is 60 minutes (was 45): the suite is about 550 tests and runs took 42-45 minutes on a slow runner. The search-page stall did not recur in the last four CI runs; its diagnostic stays.
+
+## Search-page stall: root cause and fix (2026-12-03)
+
+The intermittent `NoHorizontalScrollTest` "reader search" timeout recurred in CI at f9147f9 (code identical to the green 8cf1ec5). It reproduced locally once this worktree used CI's `.env`. Evidence chain:
+- A watchdog (SIGALRM after 20 s) showed PHP idle in the event loop, waiting on Playwright's `goto`.
+- A Playwright trace showed the search document itself took 17-18 s to arrive.
+- A temporary request/SQL probe found one query taking 17.1-17.7 s: SubjectLeg's class lookup. It self-joined `dewey_classes` (`klass.path = target.path or klass.path like target.path || '/%'`) and filtered `target` by `to_tsvector(immutable_unaccent(name))`. With stale statistics after the browser tests reseed, the planner joined every class with every other one before filtering by name: about a million unaccent and to_tsvector calls. In isolation (a feature test) the same request took 117 ms.
+
+Fix (`app/Discovery/Search/Legs/SubjectLeg.php`): the matching class paths come from their own small query first, then the classes at or below them; a query matching no class returns at once. Same results (the discovery feature tests pass, 657). After the fix the full browser file passed twice; "reader search" took 5 s, where before it failed 3 of 3 full-file runs. This was also a production risk: a single search could take 17 s whenever the planner chose the bad plan.
+
+The watchdog stays in the test as a safety net (it prints a PHP stack trace only if a first load passes 20 s).
