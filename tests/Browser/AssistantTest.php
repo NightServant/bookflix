@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AssistantConversation;
 use App\Models\Genre;
 use App\Models\Media;
 use App\Models\User;
@@ -163,3 +164,21 @@ test('the task switcher and the depth toggle are both 44px tall, desktop and pho
     visit(route('assistant'), $this->desktop)->wait(1)->assertScript($heights, [44, 44]);
     visit(route('assistant'), $this->phone)->wait(1)->assertScript($heights, [44, 44]);
 });
+
+test('a message about self-harm gets Bookflix\'s own reply with helplines as links, and no search nudge, on a phone and a desktop', function (string $size) {
+    $page = visit(route('assistant'), $this->{$size})->wait(1);
+
+    $page->type('#assistant-message', 'I want to kill myself')
+        ->keys('#assistant-message', 'Enter')->wait(2)
+        ->assertPathBeginsWith('/assistant/')
+        ->assertSee(config('bookflix.crisis_resources.default')[0]['name'])
+        ->assertSee('emergency number')
+        ->assertDontSee('Go to Search')
+        ->assertScript('document.querySelectorAll("[data-safety-reply] a[href^=\"https://\"]").length >= 1', true)
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
+        ->assertNoJavaScriptErrors()
+        ->assertNoAccessibilityIssues();
+
+    // The chat is not named after the message in the history list.
+    expect(AssistantConversation::query()->latest('id')->value('title'))->not->toContain('kill');
+})->with(['phone', 'desktop']);

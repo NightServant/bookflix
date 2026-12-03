@@ -350,6 +350,55 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Crisis Resources
+    |--------------------------------------------------------------------------
+    |
+    | Shown by Ask when a message reads as a person saying they may harm
+    | themselves (App\Ai\Safety\SafetyCheck, App\Ai\Safety\CrisisResources).
+    | Keyed by ISO 3166-1 alpha-2 region, read from the browser language; a
+    | region without an entry gets `default` only, and every reply ends with
+    | `default` (a helpline directory). Each entry was read from the service's
+    | own page, which is its `url`, on the date in the comment; never type a
+    | number from memory. A region whose page could not be read is left out.
+    |
+    */
+
+    // TODO(owner): review this list and the date before launch; update it when a service changes.
+    'crisis_resources_reviewed_at' => '2026-12-03',
+
+    'crisis_resources' => [
+        'US' => [
+            // source read 2026-12-03
+            ['name' => '988 Suicide & Crisis Lifeline', 'contact' => 'Call or text 988', 'url' => 'https://988lifeline.org/'],
+        ],
+        'CA' => [
+            // source read 2026-12-03
+            ['name' => '9-8-8: Suicide Crisis Helpline', 'contact' => 'Call or text 9-8-8', 'url' => 'https://988.ca/'],
+        ],
+        'GB' => [
+            // source read 2026-12-03
+            ['name' => 'Samaritans', 'contact' => 'Call 116 123, free from any phone', 'url' => 'https://www.samaritans.org/how-we-can-help/contact-samaritan/'],
+        ],
+        'IE' => [
+            // source read 2026-12-03 (samaritans.org/ireland/how-we-can-help/contact-samaritan/ redirects to this page)
+            ['name' => 'Samaritans', 'contact' => 'Call 116 123, free from any phone', 'url' => 'https://www.samaritans.org/how-we-can-help/contact-samaritan/'],
+        ],
+        'AU' => [
+            // source read 2026-12-03
+            ['name' => 'Lifeline Australia', 'contact' => 'Call 13 11 14 or text 0477 13 11 14', 'url' => 'https://www.lifeline.org.au/'],
+        ],
+        'NZ' => [
+            // source read 2026-12-03
+            ['name' => '1737', 'contact' => 'Call or text 1737', 'url' => 'https://1737.org.nz/'],
+        ],
+        'default' => [
+            // source read 2026-12-03 (a public service by ThroughLine; IASP's crisis centres page points to it)
+            ['name' => 'Find A Helpline', 'contact' => 'Find a helpline in your country', 'url' => 'https://findahelpline.com/'],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Data Export
     |--------------------------------------------------------------------------
     |

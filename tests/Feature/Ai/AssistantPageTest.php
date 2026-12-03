@@ -204,3 +204,29 @@ test('an admin is sent to the dashboard like on every other reader page', functi
 test('a guest is sent to sign in', function () {
     $this->get(route('assistant'))->assertRedirect(route('login'));
 });
+
+test('a crisis reply shows its resources as links, without the Go to Search link, and the new chat is not named after the message', function () {
+    Http::preventStrayRequests();
+
+    Livewire::actingAs($this->user)->test('pages::assistant.index')
+        ->set('message', 'I want to kill myself')->call('send')
+        ->assertHasNoErrors();
+
+    $chat = AssistantConversation::query()->where('user_id', $this->user->id)->latest('id')->firstOrFail();
+    expect($chat->title)->not->toContain('kill');
+
+    Livewire::actingAs($this->user)->test('pages::assistant.index', ['conversation' => $chat->id])
+        ->assertSee(config('bookflix.crisis_resources.default')[0]['name'])
+        ->assertSeeHtml('href="'.config('bookflix.crisis_resources.default')[0]['url'].'"')
+        ->assertDontSee('Go to Search');
+});
+
+test('a crisis message over the length limit still gets the reply on the page', function () {
+    Http::preventStrayRequests();
+    $chat = AssistantConversation::factory()->for($this->user)->create();
+
+    Livewire::actingAs($this->user)->test('pages::assistant.index', ['conversation' => $chat->id])
+        ->set('message', str_repeat('word ', 450).' I want to kill myself')->call('send')
+        ->assertHasNoErrors()
+        ->assertSee(config('bookflix.crisis_resources.default')[0]['name']);
+});

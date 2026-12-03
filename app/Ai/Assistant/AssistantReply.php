@@ -20,5 +20,6 @@ final readonly class AssistantReply
         public bool $usedLibrary = false,
         public bool $fallback = false,
         public bool $fixed = false,
+        public bool $crisis = false,
     ) {}
 }

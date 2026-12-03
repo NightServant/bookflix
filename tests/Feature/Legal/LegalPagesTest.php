@@ -70,7 +70,7 @@ test('the AI section shows exactly the items the Settings panel shows', function
         expect($html)->toContain(e($item['feature']))->toContain(e($item['sends']));
     }
 
-    expect($html)->toContain('llm.example.test');
+    expect($html)->toContain('llm.example.test')->toContain('answered by Bookflix itself, with a list of helplines');
 });
 
 test('with AI off the policy says no message leaves for an AI service', function () {

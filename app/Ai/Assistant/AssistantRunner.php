@@ -6,6 +6,8 @@ use App\Ai\LlmClient;
 use App\Ai\LlmRequest;
 use App\Ai\LlmResponse;
 use App\Ai\LlmUnavailable;
+use App\Ai\Safety\CrisisResources;
+use App\Ai\Safety\SafetyCheck;
 use App\Ai\TitleVerifier;
 use App\Catalog\Ingestion\ProhibitedContent;
 use App\Enums\ModelKind;
@@ -58,6 +60,7 @@ class AssistantRunner
         private LlmClient $llm,
         private AssistantTools $tools,
         private TitleVerifier $verifier,
+        private SafetyCheck $safety,
     ) {}
 
     /**
@@ -75,7 +78,10 @@ class AssistantRunner
 
         // Nothing is written for the "not available" line (the limit or an outage): it is shown to the reader, not saved (P11-R23).
         if (! $reply->fallback && $message !== '' && mb_strlen($message) <= self::MAX_MESSAGE) {
-            $conversation->record($message, $reply, $mode->key(), array_map(fn (Attachment $attachment): string => $attachment->name, $attachments));
+            $conversation->record($message, $reply, $reply->crisis ? 'safety' : $mode->key(), array_map(fn (Attachment $attachment): string => $attachment->name, $attachments));
+        } elseif ($reply->crisis) {
+            // A crisis reply is always kept, so the reader can find the helplines again; an over-long message is kept cut to the limit.
+            $conversation->record(mb_substr($message, 0, self::MAX_MESSAGE), $reply, 'safety', array_map(fn (Attachment $attachment): string => $attachment->name, $attachments));
         }
 
         return $reply;
@@ -88,6 +94,12 @@ class AssistantRunner
     {
         if ($message === '') {
             return new AssistantReply(self::UNAVAILABLE, new Collection, fallback: true, fixed: true);
+        }
+
+        // A person who may harm themselves gets Bookflix's own reply with helplines (D2-19), before the limit, the length cap, the kill switch, the
+        // refusal and any model or tool call, so it never fails silently. Fixed: the exchange never goes back to the model, and nothing is logged.
+        if ($this->safety->assess($message)->isCrisis()) {
+            return new AssistantReply(CrisisResources::reply(CrisisResources::regionFor()), new Collection, fixed: true, crisis: true);
         }
 
         // Every message counts, refusals and over-long ones included, so the limit also bounds what is written (P11-R23).
