@@ -289,3 +289,8 @@ Queue: 1.9 (running) → 1.11 database role → 1.12 private bucket → 1.13 off
 | 1.10 Row-level security | paused | — | Audit recorded above; waits on the owner's choice |
 
 From 2026-12-03 the owner asked for no subagents: the coordinator implements and reviews directly. A CI test failure in 2dbde5a's parent (a zip built twice across a 2-second boundary) was fixed in 2dbde5a.
+
+### Owner decisions, third round (2026-12-03)
+
+- Item 7 (row-level security): **later**. Not built in this phase; the design audit above is the starting point when it is picked up (it also depends on where background jobs run on Vercel).
+- The live checks (role script, bucket, log shipping): run against local stand-ins on the development server (owner request); results go here when done. HSTS preload submission needs a public domain and stays the owner's step.
