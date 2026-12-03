@@ -3,7 +3,10 @@
 namespace App\Support;
 
 use Illuminate\Http\Request;
+use Illuminate\Log\Logger as LaravelLogger;
 use Illuminate\Support\Facades\Log;
+use Monolog\Handler\BufferHandler;
+use Monolog\Logger;
 use Throwable;
 
 /**
@@ -46,6 +49,29 @@ class SecurityLog
     public static function forbidden(Request $request): void
     {
         self::write('forbidden', $request, ['status' => 403, 'user_id' => $request->user()?->getAuthIdentifier()]);
+    }
+
+    /**
+     * Sends what the request logged to Loki, if the channel buffers for it. Called when a request or a queued job ends (AppServiceProvider); a buffered handler
+     * also flushes itself at PHP shutdown, so this only makes the push happen at a known moment. Never throws.
+     */
+    public static function flush(): void
+    {
+        try {
+            $channel = Log::channel('security');
+
+            if (! $channel instanceof LaravelLogger || ! $channel->getLogger() instanceof Logger) {
+                return;
+            }
+
+            foreach ($channel->getLogger()->getHandlers() as $handler) {
+                if ($handler instanceof BufferHandler) {
+                    $handler->flush();
+                }
+            }
+        } catch (Throwable) {
+            // The log must never break the request.
+        }
     }
 
     /** The first 12 hex characters of the SHA-256 of the lower-cased email: enough to tell attempts on one address apart, not to read it. */
