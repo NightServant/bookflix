@@ -6,12 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\ContentSource;
 use App\Reader\ByteRangeResponse;
 use App\Reader\ContentAccessGate;
+use App\Reader\PresignedRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Streams a reader's file. The address is signed and short-lived (see ContentUrl), but a signature alone is not trusted: the signed `user` must be the
+ * Streams a reader's file (or, from a private bucket, redirects to its short-lived presigned link). The address is signed and short-lived (see ContentUrl), but a signature alone is not trusted: the signed `user` must be the
  * person signed in, and the access gate is asked again now, so a source unverified after the address was issued stops at once. The path comes
  * from the source row, never from the request.
  */
@@ -28,6 +29,11 @@ class StreamContentController extends Controller
             return response('This file is no longer available.', 404, ['Content-Type' => 'text/plain; charset=UTF-8']);
         }
 
-        return ByteRangeResponse::make($request, $source);
+        // A private bucket serves the file itself (ranges included) through a short-lived presigned link; a disk that cannot is streamed from here.
+        return PresignedRedirect::to(ContentSource::disk(), (string) $source->storage_path, [
+            'ResponseContentType' => $source->format->mimeType(),
+            'ResponseContentDisposition' => 'inline',
+            'ResponseCacheControl' => 'private, no-store',
+        ]) ?? ByteRangeResponse::make($request, $source);
     }
 }

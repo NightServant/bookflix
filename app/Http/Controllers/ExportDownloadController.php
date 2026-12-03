@@ -3,8 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Library\ExportStorage;
+use App\Reader\PresignedRedirect;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Hands a reader their own data export. The route is signed (so it expires), needs a signed-in reader, and the reader must be the one the export
@@ -13,7 +14,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ExportDownloadController extends Controller
 {
-    public function show(Request $request, ExportStorage $exports, string $user, string $file): StreamedResponse
+    public function show(Request $request, ExportStorage $exports, string $user, string $file): Response
     {
         abort_unless($request->user()->id === (int) $user, 403);
 
@@ -22,7 +23,16 @@ class ExportDownloadController extends Controller
 
         abort_unless($disk->exists($path), 404);
 
-        return $disk->download($path, 'bookflix-export-'.now()->format('Y-m-d').'.zip', [
+        $name = 'bookflix-export-'.now()->format('Y-m-d').'.zip';
+
+        // A private bucket hands the zip over itself, as an attachment, through a short-lived presigned link.
+        $presigned = PresignedRedirect::to((string) config('bookflix.exports.disk'), $path, [
+            'ResponseContentType' => 'application/zip',
+            'ResponseContentDisposition' => 'attachment; filename="'.$name.'"',
+            'ResponseCacheControl' => 'private, no-store',
+        ]);
+
+        return $presigned ?? $disk->download($path, $name, [
             'Content-Type' => 'application/zip',
             'Cache-Control' => 'private, no-store',
         ]);

@@ -129,12 +129,12 @@ return [
     */
 
     'temporary_file_upload' => [
-        'disk' => 'local',                                    // The private disk, never a public one (see LivewireConfigTest)
+        'disk' => env('LIVEWIRE_TEMPORARY_UPLOAD_DISK', 'local'),   // The private disk (`s3` for direct-to-bucket uploads), never a public one (see LivewireConfigTest)
         'rules' => ['required', 'file', 'max:'.(500 * 1024)],  // The largest own-file cap (500 MB, P9-R18); the real checks are in UploadContentSource
         'directory' => null,                                  // Example: 'tmp'                     | Default: 'livewire-tmp'
         'middleware' => null,                                 // Example: 'throttle:5,1'            | Default: 'throttle:60,1'
         'preview_mimes' => [                                  // Supported file types for temporary pre-signed file URLs...
-            'png', 'gif', 'bmp', 'svg', 'wav', 'mp4',
+            'png', 'gif', 'bmp', 'wav', 'mp4',
             'mov', 'avi', 'wmv', 'mp3', 'm4a',
             'jpg', 'jpeg', 'mpga', 'webp', 'wma',
         ],

@@ -49,13 +49,17 @@ class SetContentSecurityPolicy
         // The reader page's images are the book's own (a blob from the EPUB, or the signed page route): a remote image in a book must not reach another host.
         $images = $reader ? "'self' data: blob:" : "'self' data: blob: https:";
 
+        // The reader page alone may fetch book files from the private bucket (the stream route redirects there), and only when one is configured.
+        $bucketOrigin = config('bookflix.storage.bucket_origin');
+        $bucket = $reader && is_string($bucketOrigin) && $bucketOrigin !== '' ? " {$bucketOrigin}" : '';
+
         return implode('; ', [
             "default-src 'self'",
             "script-src {$script}",
             "style-src 'self' 'unsafe-inline'{$blob}".$dev['http'],
             "img-src {$images}".$dev['http'],
             "font-src 'self' data:{$blob}".$dev['http'],
-            "connect-src 'self'".$dev['http'].$dev['socket'],
+            "connect-src 'self'".$bucket.$dev['http'].$dev['socket'],
             "media-src 'self'",
             "worker-src 'self' blob:",
             "frame-src 'self' blob:",

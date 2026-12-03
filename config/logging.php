@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Logging\SecurityChannel;
 use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
@@ -64,6 +65,23 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
+        ],
+
+        // Failed sign-ins, failed two-factor codes, 429s and 403s (see App\Support\SecurityLog). Kept apart from the application log so it can be read, shipped or alerted on alone.
+        // The driver is a setting so the test suite can swap it for a null handler (phpunit.xml): a suite run would otherwise write hundreds of lines to the real file.
+        // `daily` (the default outside production) writes the file below. `custom` (the default in production, where a host such as Vercel has no writable log
+        // file) sends every line to stderr and, when LOG_SECURITY_LOKI_URL is set, to Loki as well (App\Support\Logging\SecurityChannel).
+        'security' => [
+            'driver' => env('LOG_SECURITY_CHANNEL_DRIVER', env('APP_ENV') === 'production' ? 'custom' : 'daily'),
+            'via' => SecurityChannel::class,
+            'handler' => NullHandler::class,
+            'path' => storage_path('logs/security.log'),
+            'level' => 'info',
+            'days' => (int) env('LOG_SECURITY_DAYS', 30),
+            'replace_placeholders' => true,
+            'url' => env('LOG_SECURITY_LOKI_URL'),
+            'user' => env('LOG_SECURITY_LOKI_USER'),
+            'token' => env('LOG_SECURITY_LOKI_TOKEN'),
         ],
 
         'daily' => [

@@ -10,6 +10,12 @@ use App\Catalog\Providers\Metron\MetronProvider;
 use App\Catalog\Providers\OpenLibrary\OpenLibraryProvider;
 use App\Catalog\Providers\StandardEbooks\StandardEbooksProvider;
 
+// The origin (scheme, host, port) of the S3 endpoint, when the reader or export disk is the bucket.
+$bucketParts = in_array('s3', [env('BOOKFLIX_READER_DISK', 'local'), env('BOOKFLIX_EXPORT_DISK', 'local')], true) ? parse_url((string) env('AWS_ENDPOINT')) : false;
+$bucketOrigin = is_array($bucketParts) && isset($bucketParts['scheme'], $bucketParts['host'])
+    ? $bucketParts['scheme'].'://'.$bucketParts['host'].(isset($bucketParts['port']) ? ':'.$bucketParts['port'] : '')
+    : null;
+
 return [
 
     /*
@@ -117,6 +123,14 @@ return [
     | belongs to the same reading session (one history row, one signal).
     |
     */
+
+    'storage' => [
+        // How long a presigned link to a file in the private bucket lives (the signed route that issues it has already checked who is asking).
+        'link_minutes' => (int) env('BOOKFLIX_STORAGE_LINK_MINUTES', 5),
+        // The origin of the bucket when files are served from one: the reader page may fetch book files from there, and from nowhere else (see SetContentSecurityPolicy).
+        // Null when the reader and export disks are local, so the policy is unchanged.
+        'bucket_origin' => $bucketOrigin,
+    ],
 
     'reader' => [
         'disk' => env('BOOKFLIX_READER_DISK', 'local'),

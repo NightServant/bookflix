@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -54,7 +55,23 @@ class UploadContentSource
 
         $this->countAttempt($user);
 
-        $path = (string) $file->getRealPath();
+        // The file's path on this machine. A Livewire temporary upload on a bucket has none: it is copied to a temporary file first, and every check below runs on that copy.
+        [$path, $copy] = $this->localPath($file);
+
+        try {
+            return $this->store($user, $media, $file, $path);
+        } finally {
+            if ($copy) {
+                @unlink($path);
+            }
+        }
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    private function store(User $user, Media $media, UploadedFile $file, string $path): ContentSource
+    {
         $size = (int) filesize($path);
 
         if ($size === 0) {
@@ -118,6 +135,39 @@ class UploadContentSource
         }
 
         return $source;
+    }
+
+    /**
+     * Where the uploaded file can be read as a plain file: its own path, or, when its disk gives none (a bucket), a copy streamed into a temporary file.
+     *
+     * @return array{string, bool} the path, and whether it is a copy the caller must remove
+     *
+     * @throws ValidationException
+     */
+    private function localPath(UploadedFile $file): array
+    {
+        try {
+            return [(string) $file->getRealPath(), false];
+        } catch (RuntimeException $e) {
+            if (! method_exists($file, 'readStream')) {
+                throw $e;
+            }
+        }
+
+        $temp = (string) tempnam(sys_get_temp_dir(), 'bookflix-upload-');
+        $source = $file->readStream();
+        $target = fopen($temp, 'wb');
+
+        if (! is_resource($source) || $target === false || stream_copy_to_stream($source, $target) === false) {
+            @unlink($temp);
+
+            throw $this->refuse(__('This file could not be read.'));
+        }
+
+        fclose($source);
+        fclose($target);
+
+        return [$temp, true];
     }
 
     private function countAttempt(User $user): void
