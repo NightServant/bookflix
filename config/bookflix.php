@@ -219,6 +219,130 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Legal
+    |--------------------------------------------------------------------------
+    |
+    | What the privacy policy (/privacy) and the terms (/terms) say, written from
+    | the data inventory in docs/superpowers/plans/mp2-phase-3-ledger.md. The
+    | operator, contact address and hosting provider are the owner's to set:
+    | they stay null until then and the pages leave them out. `collected` is
+    | the inventory, one group per kind of data, with the tables it covers
+    | (tests/Feature/Legal/DataInventoryTest.php fails when a table that points
+    | at an account is in no group). `kept` takes placeholders the pages fill
+    | from config, so a number of days is written in one place only. The text
+    | is English source text, translated where it is shown. `ai_sends` is what
+    | the AI service receives, shown in Settings and in the policy.
+    |
+    */
+
+    'legal' => [
+        'operator_name' => env('BOOKFLIX_LEGAL_OPERATOR'),
+        'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL'),
+        'hosting_provider' => env('BOOKFLIX_LEGAL_HOSTING'),
+        'updated_at' => '2026-12-03',
+
+        'collected' => [
+            [
+                'key' => 'account',
+                'title' => 'Your account',
+                'what' => 'Your name, email address and password (stored only as a one-way hash), your two-factor and passkey details if you set them up, and whether the account is deactivated.',
+                'why' => 'To sign you in, keep the account secure and send the emails you ask for, such as verifying your address or resetting your password.',
+                'kept' => 'Until the account is deleted, :purge_days days after you deactivate it. A password reset link stops working after :reset_minutes minutes.',
+                'tables' => ['users', 'password_reset_tokens', 'passkeys'],
+            ],
+            [
+                'key' => 'sessions',
+                'title' => 'Sign-in sessions',
+                'what' => 'For each device you are signed in on: its IP address and browser (user agent).',
+                'why' => 'To keep you signed in and to protect the account.',
+                'kept' => 'A session ends :session_minutes minutes after your last visit. All of them end when you deactivate the account.',
+                'tables' => ['sessions'],
+            ],
+            [
+                'key' => 'profile',
+                'title' => 'Profile and preferences',
+                'what' => 'Your avatar, headline, bio, reading languages and length, the genres and themes you pick, your privacy and AI switches, and whether you confirmed you are an adult to see mature titles.',
+                'why' => 'To show your profile and to shape the catalog and suggestions to what you asked for.',
+                'kept' => 'Until you change it or the account is deleted.',
+                'tables' => ['profiles', 'user_preferences'],
+            ],
+            [
+                'key' => 'library',
+                'title' => 'Library, collections and ratings',
+                'what' => 'The stories on your shelves, your collections and the scores you give.',
+                'why' => 'So your library is there when you come back. Ratings also count toward each story\'s score.',
+                'kept' => 'Until you remove them or the account is deleted.',
+                'tables' => ['user_library', 'collections', 'collection_items', 'ratings'],
+            ],
+            [
+                'key' => 'reading',
+                'title' => 'Reading activity',
+                'what' => 'Where you are in each book, your reading sessions (when, for how long, how far), and with Personalization on, the stories you open and save.',
+                'why' => 'To take you back to your page, show your reading history and, with Personalization on, suggest what to read next.',
+                'kept' => 'Until the account is deleted. Turning Personalization off stops new activity from being recorded.',
+                'tables' => ['reading_progress', 'reading_history', 'user_interactions'],
+            ],
+            [
+                'key' => 'searches',
+                'title' => 'Searches',
+                'what' => 'The words you search for, the filters, how many results came back, and a keyed code for the browsing session. With Personalization off, a search is saved without your account.',
+                'why' => 'To make search better and to spot searches that find nothing.',
+                'kept' => 'There is no deletion schedule yet. When the account is deleted, these rows stay without any link to you.',
+                'tables' => ['search_queries'],
+            ],
+            [
+                'key' => 'recommendations',
+                'title' => 'Recommendations',
+                'what' => 'The suggestions made for you, whether you opened them, and the rows used to rank them.',
+                'why' => 'To suggest stories and to learn which suggestions help.',
+                'kept' => 'Suggestions are deleted after :recommendation_days days. The ranking rows stay until the account is deleted.',
+                'tables' => ['recommendations', 'recommendation_events', 'ltr_candidates', 'ltr_scores'],
+            ],
+            [
+                'key' => 'community',
+                'title' => 'Reviews and reports',
+                'what' => 'Reviews you write and reports you send about a story or review.',
+                'why' => 'To show your reviews to other readers and to act on reports.',
+                'kept' => 'Until you delete them or the account is deleted.',
+                'tables' => ['reviews', 'reports'],
+            ],
+            [
+                'key' => 'assistant',
+                'title' => 'Ask conversations',
+                'what' => 'Your messages to Ask, its replies, and the names of files you attach. The attached files themselves are deleted within an hour.',
+                'why' => 'So you can go back to a conversation.',
+                'kept' => 'Until you delete the conversation or the account is deleted.',
+                'tables' => ['assistant_conversations', 'assistant_messages'],
+            ],
+            [
+                'key' => 'uploads',
+                'title' => 'Uploaded books',
+                'what' => 'The files you upload to read, with their title and format.',
+                'why' => 'So you can read your own files in Bookflix. Only you can open them.',
+                'kept' => 'Until you delete them or the account is deleted.',
+                'tables' => ['content_sources'],
+            ],
+            [
+                'key' => 'ai_usage',
+                'title' => 'AI usage counts',
+                'what' => 'Which AI feature you used, the model, and how many tokens it took. No text.',
+                'why' => 'To keep each reader within the daily AI limit and to watch the cost.',
+                'kept' => 'There is no deletion schedule yet. When the account is deleted, these counts stay without any link to you.',
+                'tables' => ['ai_usage'],
+            ],
+            [
+                'key' => 'admin',
+                'title' => 'Admin actions',
+                'what' => 'For admin accounts only: which admin verified a file, merged a duplicate, hid an outside review, checked a classification or handled a report.',
+                'why' => 'So catalog and moderation decisions can be traced.',
+                'kept' => 'With the catalog record. The link to the admin is removed when that account is deleted.',
+                'tables' => ['duplicate_candidates', 'external_reviews', 'media_dewey_classes'],
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Data Export
     |--------------------------------------------------------------------------
     |
