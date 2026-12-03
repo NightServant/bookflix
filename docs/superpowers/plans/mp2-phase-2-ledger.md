@@ -120,3 +120,13 @@ Suggested report statuses (from the review): broken links Fixed; buttons Already
 - On the real dev server, `/search?q=Supercalifragilisticexpialidocious` at 320 loaded 20/20 times in under 3 s.
 - A diagnostic added to the test caught one stall: the page could not be read at all (no execution context), so either the navigation never committed in the browser or the plugin's in-process server stalled before sending the document. The server-side request log never captured a failing run, so which side is unknown.
 Not retried and no timeout raised; the diagnostic stays so the next occurrence (in CI too) reports the browser's state. Next step if it recurs: log request start/end in the in-process server during a failing run, and listen for the page `crash` event.
+
+## CI-only admin drawer focus failure (fixed 2026-12-03)
+
+`PhoneNavigationTest` "Escape gives focus back" failed in 3 of 4 CI runs (both widths) and never locally, even on a loaded CPU or with CI's `.env`. A timeline recorded in the test (keys, focus moves, drawer attributes; printed to stderr at once, because a run cut off by the 45-minute limit never printed its failure summary) showed the cause:
+- in CI the "focus the first link" call from opening, scheduled with Alpine's `$nextTick`, was held and only ran after Escape had closed the drawer, pulling focus back inside;
+- something can also move focus back to the link it left for a frame or two after closing.
+
+Fix (8cf1ec5, `R/layouts/admin.blade.php`): both focus moves wait for the next animation frame instead of `$nextTick` and re-check the drawer's state; after Escape, for up to 10 frames, focus that is still inside the closed drawer (or nowhere) goes to the menu button. Focus the person moved elsewhere is left alone. CI at 8cf1ec5: 551/551 browser tests, all checks green.
+
+Also: the browser job's limit is 60 minutes (was 45): the suite is about 550 tests and runs took 42-45 minutes on a slow runner. The search-page stall did not recur in the last four CI runs; its diagnostic stays.
