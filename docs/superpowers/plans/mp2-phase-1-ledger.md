@@ -276,3 +276,16 @@ Status: paused before any code. Scope and the roles (item 1) are back with the o
 | P1-R18 | (1.13) Security events go off the host to a Loki push endpoint: Grafana Cloud's free plan (Loki is open source; 50 GB/month, 14-day retention), or a self-hosted Loki later with the same settings. Delivery is batched per request, has a short timeout, and is never fatal. A copy goes to stderr, which shows in Vercel's runtime logs. The daily file stays for local development. Credentials live in env only. No new package: a small Monolog handler uses Laravel's HTTP client. | 14-day retention on the free plan; longer retention means a paid plan or a self-hosted Loki. |
 
 Queue: 1.9 (running) → 1.11 database role → 1.12 private bucket → 1.13 off-host security log. Each gets a review, and the phase-exit gates run again before #42 is marked ready.
+
+### Task log (owner decisions, 2026-11-28 to 2026-12-03)
+
+| Task | Status | Commits | Notes |
+|---|---|---|---|
+| 1.8 Trusted proxies, secure cookie default, HSTS preload | done, reviewed | da5c3e7, 3b18881 (fix) | Review found reset-link host poisoning through a trusted `X-Forwarded-Host`; only For/Proto/Port are trusted now |
+| 1.9 Dependency upgrades, audits in CI | done, reviewed | 38300cf, 7538c02 (fix) | composer and npm audits clean; review found a failing audit skipped the secret scan; the three checks are now independent |
+| 1.11 Least-privilege app role | done | 7a029d0 | `ALTER ROLE ... NOSUPERUSER` removed before commit (Neon's owner is not a superuser); DB_OWNER_URL needed when DB_URL is used |
+| 1.12 Private bucket (Supabase over S3) | done | 01b95ce | Presigned 5-minute links after every existing check; comic pages still streamed (an entry inside a zip); needs a live Supabase check: S3 writes with `ACL: private`, response-header overrides, CORS (expose `Content-Range`), direct uploads |
+| 1.13 Security log to Loki | done | 314e849 | One push per request after the response; stderr copy; never fatal |
+| 1.10 Row-level security | paused | — | Audit recorded above; waits on the owner's choice |
+
+From 2026-12-03 the owner asked for no subagents: the coordinator implements and reviews directly. A CI test failure in 2dbde5a's parent (a zip built twice across a 2-second boundary) was fixed in 2dbde5a.
