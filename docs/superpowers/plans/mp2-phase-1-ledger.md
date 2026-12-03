@@ -294,3 +294,24 @@ From 2026-12-03 the owner asked for no subagents: the coordinator implements and
 
 - Item 7 (row-level security): **later**. Not built in this phase; the design audit above is the starting point when it is picked up (it also depends on where background jobs run on Vercel).
 - The live checks (role script, bucket, log shipping): run against local stand-ins on the development server (owner request); results go here when done. HSTS preload submission needs a public domain and stays the owner's step.
+
+### Live checks on the local server (2026-12-03, owner request)
+
+Run against local stand-ins. The real services (Neon, Supabase, Grafana Cloud) were not reachable from the sandbox.
+- **App role (Neon-like):**
+  - Setup: a non-superuser owner (`LOGIN CREATEROLE CREATEDB`) owns a fresh database.
+  - All migrations ran as it through `pgsql_owner`. Only `vector` needed a superuser locally: pgvector is not a trusted extension here, while Neon lets its owner create it.
+  - `database/sql/app-role.sql` ran as that owner twice without error, and the owner could set `bookflix_app`'s password.
+  - Running as `bookflix_app`: reader and admin pages answered 200 (home, discover, search, library, settings, history, admin dashboard, users, media, reports, models). A library add wrote a row and showed on the library page. `REFRESH MATERIALIZED VIEW CONCURRENTLY media_popularity` worked. `CREATE TABLE` and `DELETE FROM migrations` were refused.
+- **Bucket (S3 API, local S3 server with CORS):**
+  - Setup: a local S3 server (moto) with the documented CORS rules (the site's origin, `Range` allowed, `Content-Range` exposed).
+  - EPUB: a 302 from `reader/stream/{id}` to a presigned bucket URL, then 200, and the book rendered.
+  - PDF: the same 302, then a cross-origin range request answered 206 with a readable `Content-Range`, and the page rendered.
+  - Comic: pages were served by the app from the archive in the bucket.
+  - Policy and access: the reader page's `connect-src` included the bucket origin. A guest, unsigned or with a forged signature, got a redirect to sign-in and no bucket URL.
+  - Not covered (cannot be checked locally): Supabase-specific behaviour, and direct-to-bucket Livewire uploads.
+- **Security log (Loki):**
+  - Setup: a local receiver standing in for Loki's push API.
+  - A failed sign-in and a reader's 403 on `/admin` each arrived as one push: basic auth, labels `app/channel/env/event/level`, 19-digit timestamps, and lines carrying route, method, IP, user id and the email hash. No email, password or token was in any body. Each event also went to stderr.
+  - With the receiver stopped, the same two requests behaved exactly as before (the sign-in error shown; 403), with one `ConnectionException` note in the error log and no token in the output.
+- **HSTS preload:** needs a public domain; the submission stays the owner's step.
