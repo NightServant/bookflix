@@ -248,3 +248,14 @@ test('the closing section has an id, and one sentinel stands right before the FA
         ->and(htmlQuery($html, '//div[@data-faq-sentinel]')->length)->toBe(1)
         ->and(htmlQuery($html, '//div[@data-faq-sentinel]/following-sibling::*[1][self::section and @data-section="faq"]')->length)->toBe(1);
 });
+
+test('a guest gets one sticky Get started outside the header, and only the landing page draws under the safe areas (C4, P4-R10)', function () {
+    $html = $this->get(route('landing'))->getContent();
+
+    expect(htmlQuery($html, '//*[@data-test="sticky-cta"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//div[@data-test="sticky-cta"][not(ancestor::header)][not(ancestor::main)][not(ancestor::footer)]//a[@href="'.route('register').'"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-test="sticky-cta"]//a')->length)->toBe(1)
+        ->and(htmlQuery($html, '//meta[@name="viewport"]/@content')->item(0)->value)->toContain('viewport-fit=cover');
+
+    expect(htmlQuery($this->get(route('login'))->getContent(), '//meta[@name="viewport"]/@content')->item(0)->value)->not->toContain('viewport-fit');
+});

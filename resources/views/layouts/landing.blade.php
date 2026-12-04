@@ -2,12 +2,13 @@
 
 {{--
     The public landing page's own layout: no app header or bottom nav, a skip link, one `main` landmark and the landing footer.
-    Dark-only like the rest of the app. Anchors scroll smoothly unless the reader asked for less motion.
+    Dark-only like the rest of the app. Anchors scroll smoothly unless the reader asked for less motion. A guest on a phone also gets the
+    sticky Get started (C4), which is why this layout alone draws under the safe areas (`viewport-fit=cover`, P4-R10).
 --}}
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark scroll-smooth motion-reduce:scroll-auto">
     <head>
-        @include('partials.head', ['title' => $title])
+        @include('partials.head', ['title' => $title, 'viewportFit' => true])
 
         @if ($description)
             <meta name="description" content="{{ $description }}">
@@ -30,6 +31,10 @@
         </main>
 
         <x-landing.footer :has-top-ten="$hasTopTen" />
+
+        @guest
+            <x-landing.sticky-cta />
+        @endguest
 
         @livewireScriptConfig
     </body>
