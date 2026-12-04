@@ -65,20 +65,20 @@ test('an admin replaying a reader page snapshot is refused', function () use ($s
     $replay(User::factory()->admin()->create(), $snapshot)->assertForbidden();
 });
 
-test('a lapsed password confirmation stops a replayed security update, for a JSON client and for a browser', function (array $headers, int $status) use ($snapshotOf, $call) {
+test('a lapsed password confirmation stops a replayed security update, for a JSON client and for a browser', function (array $headers) use ($snapshotOf, $call) {
+    // The security section sits on the settings page, which is not behind password.confirm: the action itself asks for a recent confirmation
+    // (RequiresRecentPassword), does nothing without one, and tells the browser to ask for the password.
     $reader = User::factory()->withTwoFactor()->create();
-    $snapshot = $snapshotOf($reader, 'security.edit', 'pages::settings.security', ['auth.password_confirmed_at' => time()]);
+    $snapshot = $snapshotOf($reader, 'settings.edit', 'pages::settings.security', ['auth.password_confirmed_at' => time()]);
 
     $response = $call($reader, $snapshot, 'disable', $headers, ['auth.password_confirmed_at' => time() - 20000]);
 
-    $response->assertStatus($status);
-    if ($status === 302) {
-        $response->assertRedirect(route('password.confirm'));
-    }
-    expect($reader->fresh()->two_factor_secret)->not->toBeNull();
+    $response->assertOk();
+    expect(json_encode($response->json('components.0.effects.dispatches')))->toContain('password-confirmation-required')
+        ->and($reader->fresh()->two_factor_secret)->not->toBeNull();
 })->with([
-    'JSON client' => [['Accept' => 'application/json'], 423],
-    'browser' => [['Accept' => 'text/html'], 302],
+    'JSON client' => [['Accept' => 'application/json']],
+    'browser' => [['Accept' => 'text/html']],
 ]);
 
 test('a reader who has not onboarded replaying a Home snapshot is sent to onboarding', function () use ($snapshotOf, $call) {

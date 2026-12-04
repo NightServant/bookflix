@@ -23,7 +23,7 @@
         </div>
         <flux:menu.separator />
         <flux:menu.radio.group>
-            <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate class="min-h-11!">
+            <flux:menu.item :href="route('settings.edit')" icon="cog" wire:navigate class="min-h-11!">
                 {{ __('Settings') }}
             </flux:menu.item>
             @can('access-admin')

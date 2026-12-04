@@ -9,6 +9,6 @@
     <p class="mt-2 text-body text-ink-subtle">{{ __('Stories appear here once the catalog has been synced, which an administrator does. Until then there is nothing to browse. You can set up your reading profile now, so your shelves start personal.') }}</p>
 
     <div class="mt-6">
-        <x-cta variant="secondary" icon="user" :href="route('profile.edit')" wire:navigate>{{ __('Set up your reading profile') }}</x-cta>
+        <x-cta variant="secondary" icon="user" :href="route('settings.edit').'#reading'" wire:navigate>{{ __('Set up your reading profile') }}</x-cta>
     </div>
 </x-empty-state>

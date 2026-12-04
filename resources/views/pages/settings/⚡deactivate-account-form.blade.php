@@ -1,13 +1,21 @@
 <?php
 
+use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
-new class extends Component {}; ?>
+/*
+ * Settings › Account: deactivation, in its dashed danger box, behind the password dialog (pages::settings.deactivate-account-modal). Needs a
+ * verified email, checked on every request.
+ */
+new class extends Component {
+    public function boot(): void
+    {
+        abort_unless(Auth::user()->hasVerifiedEmail(), 403);
+    }
+}; ?>
 
-<div class="space-y-3 pt-6">
-    <h2 class="text-meta font-medium text-ink-subtle">{{ __('Danger Zone') }}</h2>
-
-    <x-settings-card danger :title="__('Deactivate account')" :description="__('Deactivate your account and sign out everywhere. Its data is permanently deleted after :days days.', ['days' => config('bookflix.privacy.deactivated_retention_days')])">
+<div>
+    <x-settings.group danger :title="__('Deactivate account')" :description="__('Deactivate your account and sign out everywhere. Its data is permanently deleted after :days days.', ['days' => config('bookflix.privacy.deactivated_retention_days')])">
         <flux:modal.trigger name="confirm-account-deactivation">
             <x-cta variant="danger" icon="trash" icon:variant="outline" data-test="deactivate-account-button">
                 {{ __('Deactivate account') }}
@@ -15,5 +23,5 @@ new class extends Component {}; ?>
         </flux:modal.trigger>
 
         <livewire:pages::settings.deactivate-account-modal />
-    </x-settings-card>
+    </x-settings.group>
 </div>

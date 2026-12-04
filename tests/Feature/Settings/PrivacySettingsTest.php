@@ -4,8 +4,8 @@ use App\Access\MatureAccess;
 use App\Models\User;
 use Livewire\Livewire;
 
-test('privacy page is displayed', function () {
-    $this->actingAs(User::factory()->create())->get(route('privacy.edit'))->assertOk();
+test('the privacy section is on the settings page', function () {
+    $this->actingAs(User::factory()->create())->get(route('settings.edit'))->assertOk()->assertSee('id="privacy"', false);
 });
 
 test('personalization is on by default', function () {
@@ -85,8 +85,8 @@ test('the switch alone is not access: a profile without the confirmation stays g
     expect(MatureAccess::allows($user->refresh()))->toBeFalse();
 });
 
-test('the privacy page offers the mature titles setting with the confirmation', function () {
-    $html = $this->actingAs(User::factory()->create())->get(route('privacy.edit'))->assertOk()->getContent();
+test('the privacy section offers the mature titles setting with the confirmation', function () {
+    $html = $this->actingAs(User::factory()->create())->get(route('settings.edit'))->assertOk()->getContent();
 
     expect($html)->toContain('Show mature and adult titles')->toContain('I confirm that I am 18 years of age or older.');
 });

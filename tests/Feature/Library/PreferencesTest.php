@@ -86,19 +86,21 @@ test('the user_preferences migration marks every existing profile onboarded, and
 
 // --- Settings, Preferences ---------------------------------------------------------------------------------------------------------------
 
-test('the preferences page is a settings page that guides the reader and links to retake onboarding', function () {
+test('the reading section of the settings page guides the reader and links to retake onboarding', function () {
     preferenceTaxonomy();
 
-    $html = $this->actingAs(User::factory()->create())->get(route('preferences.edit'))->assertOk()->getContent();
+    $html = $this->actingAs(User::factory()->create())->get(route('settings.edit'))->assertOk()->getContent();
 
-    expect(trim(htmlQuery($html, '//h1')->item(0)->textContent))->toBe('Preferences')
-        ->and(trim(htmlQuery($html, '(//h1)[1]/following::p[1]')->item(0)->textContent))->not->toBe('')
-        ->and(htmlQuery($html, '//a[@href="'.route('onboarding').'"]')->length)->toBe(1)
-        ->and(htmlQuery($html, '//nav[@aria-label="Settings"]//a[@href="'.route('preferences.edit').'"][@aria-current="page"]')->length)->toBe(1);
+    // The nav marks the section in view in the browser (settingsNav), so here the link only has to exist.
+    expect(trim(htmlQuery($html, '//section[@id="reading"]//h2')->item(0)->textContent))->toBe('Reading')
+        ->and(trim(htmlQuery($html, '//section[@id="reading"]/header/p')->item(0)->textContent))->not->toBe('')
+        ->and(htmlQuery($html, '//section[@id="reading"]//a[@href="'.route('onboarding').'"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//nav[@aria-label="Settings"]//a[@href="#reading"]')->length)->toBe(1);
 });
 
 test('a guest is sent to sign in and an unverified reader to verification', function () {
     $this->get(route('preferences.edit'))->assertRedirect(route('login'));
+    $this->get(route('settings.edit'))->assertRedirect(route('login'));
     $this->actingAs(User::factory()->unverified()->create())->get(route('preferences.edit'))->assertRedirect('/email/verify');
 });
 

@@ -51,7 +51,7 @@
                 <div class="min-w-0 flex-1">
                     <p class="truncate text-meta font-medium text-ink">{{ $admin->name }}</p>
                     <div class="flex items-center gap-1 text-legal text-ink-subtle">
-                        <a href="{{ route('profile.edit') }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control px-1 hover:text-ink">{{ __('Account') }}</a>
+                        <a href="{{ route('settings.edit') }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control px-1 hover:text-ink">{{ __('Account') }}</a>
                         <span aria-hidden="true">·</span>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
@@ -66,7 +66,7 @@
             <flux:sidebar.toggle class="focus-ring min-h-11 min-w-11 lg:hidden" icon="bars-2" inset="left" :aria-label="__('Open menu')" />
             <x-app-logo :href="route('admin.index')" wire:navigate class="ms-2" data-test="logo" />
             <flux:spacer />
-            <a href="{{ route('profile.edit') }}" wire:navigate class="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-control" aria-label="{{ __('Account') }}">
+            <a href="{{ route('settings.edit') }}" wire:navigate class="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-control" aria-label="{{ __('Account') }}">
                 <flux:avatar size="sm" :name="$admin->name" :initials="$admin->initials()" :src="$admin->avatarUrl()" />
             </a>
         </flux:header>

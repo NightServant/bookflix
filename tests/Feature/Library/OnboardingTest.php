@@ -99,7 +99,7 @@ test('the onboarding page itself never redirects, whoever opens it', function ()
 test('a reader who has not onboarded still reaches settings, logout, admin, verification and the rest of the app', function () {
     $this->actingAs($user = User::factory()->notOnboarded()->create());
 
-    foreach (['profile.edit', 'privacy.edit', 'preferences.edit', 'discover', 'search', 'library.index', 'collections.index', 'history.index'] as $name) {
+    foreach (['settings.edit', 'discover', 'search', 'library.index', 'collections.index', 'history.index'] as $name) {
         $this->get(route($name))->assertOk();
     }
 
@@ -121,6 +121,7 @@ test('the middleware lets onboarding, settings, logout, admin and verification t
     expect($response->getContent())->toBe('through');
 })->with([
     ['GET', 'onboarding'],
+    ['GET', 'settings.edit'],
     ['GET', 'profile.edit'],
     ['GET', 'privacy.edit'],
     ['GET', 'security.edit'],

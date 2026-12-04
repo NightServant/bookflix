@@ -1,20 +1,25 @@
 <?php
 
 use App\Concerns\PasswordValidationRules;
+use App\Livewire\Concerns\RequiresRecentPassword;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
-use Livewire\Attributes\Title;
 use Livewire\Component;
 use Laravel\Passkeys\Actions\DeletePasskey;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 
-new #[Title('Security settings')] class extends Component {
-    use PasswordValidationRules;
+/*
+ * Settings › Security, a section of the settings page (pages::settings.index): the password, two-factor sign-in and passkeys. Needs a verified
+ * email, checked on every request (the route now carries only `auth`); an admin keeps this section. The page is no longer behind
+ * password.confirm, so every action that weakens sign-in first asks for a recent password confirmation (RequiresRecentPassword).
+ */
+new class extends Component {
+    use PasswordValidationRules, RequiresRecentPassword;
 
     public string $current_password = '';
     public string $password = '';
@@ -39,6 +44,11 @@ new #[Title('Security settings')] class extends Component {
 
     #[Locked]
     public string $deletingPasskeyName = '';
+
+    public function boot(): void
+    {
+        abort_unless(Auth::user()->hasVerifiedEmail(), 403);
+    }
 
     /**
      * Mount the component.
@@ -124,7 +134,7 @@ new #[Title('Security settings')] class extends Component {
      */
     public function deletePasskey(DeletePasskey $deletePasskey): void
     {
-        if (! $this->deletingPasskeyId) {
+        if (! $this->deletingPasskeyId || ! $this->requirePassword()) {
             return;
         }
 
@@ -160,152 +170,150 @@ new #[Title('Security settings')] class extends Component {
      */
     public function disable(DisableTwoFactorAuthentication $disableTwoFactorAuthentication): void
     {
+        if (! $this->requirePassword()) {
+            return;
+        }
+
         $disableTwoFactorAuthentication(auth()->user());
 
         $this->twoFactorEnabled = false;
     }
 }; ?>
 
-<section class="w-full">
-    @include('partials.settings-heading', ['title' => __('Security'), 'description' => __('Keep your account safe with a strong password, two-factor authentication and passkeys. Change what you need and save.')])
+<div>
+    <x-settings.group :title="__('Password')" :description="__('Use a long, random password that you do not use anywhere else.')">
+    <form method="POST" wire:submit="updatePassword" class="space-y-6">
+        <flux:input
+            wire:model="current_password"
+            :label="__('Current password')"
+            type="password"
+            required
+            autocomplete="current-password"
+            viewable
+        />
+        <flux:input
+            wire:model="password"
+            :label="__('New password')"
+            type="password"
+            required
+            autocomplete="new-password"
+            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
+            viewable
+        />
+        <flux:input
+            wire:model="password_confirmation"
+            :label="__('Confirm password')"
+            type="password"
+            required
+            autocomplete="new-password"
+            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
+            viewable
+        />
 
-    <flux:heading level="2" class="sr-only">{{ __('Security settings') }}</flux:heading>
+        <x-cta variant="secondary" type="submit" icon="check" icon:variant="outline" data-test="update-password-button">
+            {{ __('Save') }}
+        </x-cta>
+    </form>
+    </x-settings.group>
 
-    <x-pages::settings.layout>
-        <x-settings-card :title="__('Password')" :description="__('Use a long, random password that you do not use anywhere else.')">
-        <form method="POST" wire:submit="updatePassword" class="space-y-6">
-            <flux:input
-                wire:model="current_password"
-                :label="__('Current password')"
-                type="password"
-                required
-                autocomplete="current-password"
-                viewable
-            />
-            <flux:input
-                wire:model="password"
-                :label="__('New password')"
-                type="password"
-                required
-                autocomplete="new-password"
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                viewable
-            />
-            <flux:input
-                wire:model="password_confirmation"
-                :label="__('Confirm password')"
-                type="password"
-                required
-                autocomplete="new-password"
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                viewable
-            />
+    @if ($canManageTwoFactor)
+        <x-settings.group :title="__('Two-Factor Authentication')" :description="__('Ask for a code from your phone as well as your password when you log in.')">
+            <div class="flex w-full flex-col space-y-6 text-sm" wire:cloak>
+                @if ($twoFactorEnabled)
+                    <div class="space-y-4">
+                        <flux:text>
+                            {{ __('You will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.') }}
+                        </flux:text>
 
-            <x-cta variant="secondary" type="submit" icon="check" icon:variant="outline" data-test="update-password-button">
-                {{ __('Save') }}
-            </x-cta>
-        </form>
-        </x-settings-card>
-
-        @if ($canManageTwoFactor)
-            <x-settings-card :title="__('Two-Factor Authentication')" :description="__('Ask for a code from your phone as well as your password when you log in.')">
-                <div class="flex w-full flex-col space-y-6 text-sm" wire:cloak>
-                    @if ($twoFactorEnabled)
-                        <div class="space-y-4">
-                            <flux:text>
-                                {{ __('You will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.') }}
-                            </flux:text>
-
-                            <div class="flex justify-start">
-                                <x-cta
-                                    variant="danger"
-                                    icon="shield-exclamation"
-                                    icon:variant="outline"
-                                    wire:click="disable"
-                                >
-                                    {{ __('Disable 2FA') }}
-                                </x-cta>
-                            </div>
-
-                            <livewire:pages::settings.two-factor.recovery-codes :$requiresConfirmation />
+                        <div class="flex justify-start">
+                            <x-cta
+                                variant="danger"
+                                icon="shield-exclamation"
+                                icon:variant="outline"
+                                wire:click="disable"
+                            >
+                                {{ __('Disable 2FA') }}
+                            </x-cta>
                         </div>
-                    @else
-                        <div class="space-y-4">
-                            <flux:text variant="subtle">
-                                {{ __('When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.') }}
-                            </flux:text>
 
-                            <flux:modal.trigger name="two-factor-setup-modal">
-                                <x-cta
-                                    variant="secondary"
-                                    icon="shield-check"
-                                    icon:variant="outline"
-                                    wire:click="$dispatch('start-two-factor-setup')"
-                                >
-                                    {{ __('Enable 2FA') }}
-                                </x-cta>
-                            </flux:modal.trigger>
-
-                            <livewire:pages::settings.two-factor-setup-modal :requires-confirmation="$requiresConfirmation" />
-                        </div>
-                    @endif
-                </div>
-            </x-settings-card>
-        @endif
-
-        @if ($canManagePasskeys)
-            <x-settings-card :title="__('Passkeys')" :description="__('Sign in with your fingerprint, face or device PIN instead of a password.')">
-                <div class="flex w-full flex-col space-y-6 text-sm" wire:cloak>
-                    <div class="overflow-hidden rounded-card border border-hairline">
-                        @forelse ($passkeys as $passkey)
-                            <div class="flex items-center justify-between p-4 {{ ! $loop->last ? 'border-b border-hairline' : '' }}">
-                                <div class="flex items-center gap-4">
-                                    <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-input">
-                                        <flux:icon.key class="size-5 text-ink-subtle" />
-                                    </div>
-                                    <div class="space-y-1">
-                                        <div class="flex items-center gap-2.5">
-                                            <p class="font-medium tracking-tight">{{ $passkey['name'] }}</p>
-                                            @if ($passkey['authenticator'])
-                                                <flux:badge size="sm">{{ $passkey['authenticator'] }}</flux:badge>
-                                            @endif
-                                        </div>
-                                        <p class="text-ink-subtle text-xs">
-                                            {{ __('Added :time', ['time' => $passkey['created_at_diff']]) }}
-                                            @if ($passkey['last_used_at_diff'])
-                                                <span class="opacity-50 mx-1">/</span>
-                                                {{ __('Last used :time', ['time' => $passkey['last_used_at_diff']]) }}
-                                            @endif
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <flux:button
-                                    variant="ghost"
-                                    size="sm"
-                                    icon="trash"
-                                    icon:variant="outline"
-                                    aria-label="{{ __('Remove passkey :name', ['name' => $passkey['name']]) }}"
-                                    wire:click="confirmDelete({{ $passkey['id'] }})"
-                                    class="min-h-11 min-w-11 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50"
-                                />
-                            </div>
-                        @empty
-                            <div class="p-8 text-center">
-                                <div class="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-surface-input">
-                                    <flux:icon.key class="size-7 text-ink-subtle" />
-                                </div>
-                                <p class="font-medium">{{ __('No passkeys yet') }}</p>
-                                <flux:text class="mt-1">{{ __('Add a passkey to sign in without a password') }}</flux:text>
-                            </div>
-                        @endforelse
+                        <livewire:pages::settings.two-factor.recovery-codes :$requiresConfirmation />
                     </div>
+                @else
+                    <div class="space-y-4">
+                        <flux:text variant="subtle">
+                            {{ __('When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.') }}
+                        </flux:text>
 
-                    <x-passkey-registration />
+                        <flux:modal.trigger name="two-factor-setup-modal">
+                            <x-cta
+                                variant="secondary"
+                                icon="shield-check"
+                                icon:variant="outline"
+                                wire:click="$dispatch('start-two-factor-setup')"
+                            >
+                                {{ __('Enable 2FA') }}
+                            </x-cta>
+                        </flux:modal.trigger>
+
+                        <livewire:pages::settings.two-factor-setup-modal :requires-confirmation="$requiresConfirmation" />
+                    </div>
+                @endif
+            </div>
+        </x-settings.group>
+    @endif
+
+    @if ($canManagePasskeys)
+        <x-settings.group :title="__('Passkeys')" :description="__('Sign in with your fingerprint, face or device PIN instead of a password.')">
+            <div class="flex w-full flex-col space-y-6 text-sm" wire:cloak>
+                <div class="overflow-hidden rounded-card border border-hairline">
+                    @forelse ($passkeys as $passkey)
+                        <div class="flex items-center justify-between p-4 {{ ! $loop->last ? 'border-b border-hairline' : '' }}">
+                            <div class="flex items-center gap-4">
+                                <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-input">
+                                    <flux:icon.key class="size-5 text-ink-subtle" />
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2.5">
+                                        <p class="font-medium tracking-tight">{{ $passkey['name'] }}</p>
+                                        @if ($passkey['authenticator'])
+                                            <flux:badge size="sm">{{ $passkey['authenticator'] }}</flux:badge>
+                                        @endif
+                                    </div>
+                                    <p class="text-ink-subtle text-xs">
+                                        {{ __('Added :time', ['time' => $passkey['created_at_diff']]) }}
+                                        @if ($passkey['last_used_at_diff'])
+                                            <span class="opacity-50 mx-1">/</span>
+                                            {{ __('Last used :time', ['time' => $passkey['last_used_at_diff']]) }}
+                                        @endif
+                                    </p>
+                                </div>
+                            </div>
+
+                            <flux:button
+                                variant="ghost"
+                                size="sm"
+                                icon="trash"
+                                icon:variant="outline"
+                                aria-label="{{ __('Remove passkey :name', ['name' => $passkey['name']]) }}"
+                                wire:click="confirmDelete({{ $passkey['id'] }})"
+                                class="min-h-11 min-w-11 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50"
+                            />
+                        </div>
+                    @empty
+                        <div class="p-8 text-center">
+                            <div class="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-surface-input">
+                                <flux:icon.key class="size-7 text-ink-subtle" />
+                            </div>
+                            <p class="font-medium">{{ __('No passkeys yet') }}</p>
+                            <flux:text class="mt-1">{{ __('Add a passkey to sign in without a password') }}</flux:text>
+                        </div>
+                    @endforelse
                 </div>
-            </x-settings-card>
-        @endif
-    </x-pages::settings.layout>
+
+                <x-passkey-registration />
+            </div>
+        </x-settings.group>
+    @endif
 
     <flux:modal
         name="delete-passkey-modal"
@@ -340,4 +348,4 @@ new #[Title('Security settings')] class extends Component {
             </div>
         </div>
     </flux:modal>
-</section>
+</div>

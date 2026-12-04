@@ -748,7 +748,7 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
 
                     <p id="assistant-note" @class(['mt-3 text-legal', 'text-ink/80' => $entries->isEmpty(), 'text-ink-subtle' => $entries->isNotEmpty()])>
                         {{ __('Answers come from an outside AI service.') }}
-                        <a href="{{ route('privacy.edit') }}#ai" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control px-1 text-ink underline underline-offset-4">{{ __('What we send') }}</a>
+                        <a href="{{ route('settings.edit') }}#ai" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control px-1 text-ink underline underline-offset-4">{{ __('What we send') }}</a>
                     </p>
                   </div>
                 </div>

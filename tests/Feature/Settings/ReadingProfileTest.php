@@ -16,24 +16,45 @@ test('reading profile can be updated', function () {
 
     Livewire::test('pages::settings.profile')
         ->set('bio', 'I read everything.')
-        ->set('preferredLanguages', ['en', 'ja'])
-        ->set('readingLength', 'short')
         ->call('updateReadingProfile')
         ->assertHasNoErrors();
 
-    $profile = $user->refresh()->profile;
-    expect($profile->bio)->toBe('I read everything.')
-        ->and($profile->preferred_languages)->toBe(['en', 'ja'])
-        ->and($profile->reading_length)->toBe(ReadingLength::Short);
+    expect($user->refresh()->profile->bio)->toBe('I read everything.');
 });
 
-test('unsupported languages are rejected', function () {
+test('languages and reading length are saved from the Reading section (P4-R2)', function () {
+    $this->actingAs($user = User::factory()->create());
+
+    Livewire::test('pages::settings.preferences')
+        ->assertSet('readingLength', $user->profile->reading_length->value)
+        ->set('preferredLanguages', ['en', 'ja'])
+        ->set('readingLength', 'short')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $profile = $user->refresh()->profile;
+    expect($profile->preferred_languages)->toBe(['en', 'ja'])
+        ->and($profile->reading_length)->toBe(ReadingLength::Short);
+
+    Livewire::test('pages::settings.preferences')->assertSet('preferredLanguages', ['en', 'ja'])->assertSet('readingLength', 'short');
+});
+
+test('unsupported languages and lengths are rejected', function () {
+    $this->actingAs($user = User::factory()->create());
+
+    Livewire::test('pages::settings.preferences')
+        ->set('preferredLanguages', ['xx'])
+        ->set('readingLength', 'endless')
+        ->call('save')
+        ->assertHasErrors(['preferredLanguages.0', 'readingLength']);
+
+    expect($user->refresh()->profile->preferred_languages)->not->toContain('xx');
+});
+
+test('the profile section no longer saves languages or reading length', function () {
     $this->actingAs(User::factory()->create());
 
-    Livewire::test('pages::settings.profile')
-        ->set('preferredLanguages', ['xx'])
-        ->call('updateReadingProfile')
-        ->assertHasErrors(['preferredLanguages.0']);
+    expect(fn () => Livewire::test('pages::settings.profile')->set('preferredLanguages', ['ja']))->toThrow(Exception::class);
 });
 
 test('bio is limited to 1000 characters', function () {
@@ -73,8 +94,10 @@ test('the headline field is labelled and explained on the page', function () {
 
     Livewire::test('pages::settings.profile')->assertSee('Headline (optional)')
         ->assertSee('Shown under your name on your profile and next to reviews you post. Up to 120 characters.')
-        ->assertSee('What your own profile page shows. Only you can see it.')
         ->assertSee('Shown on your profile and next to reviews you post.');
+
+    // The section's own line is on the settings page, above the component.
+    $this->get(route('settings.edit'))->assertSee('What your own profile page shows. Only you can see it.');
 });
 
 test('a new avatar replaces the previous file', function () {

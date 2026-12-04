@@ -49,9 +49,9 @@ test('the header shows the reader with a reminder that the page is private', fun
         ->assertSee('Reader since March 2025')
         ->assertSee('Reads in English and Japanese')
         ->assertSee('Only you can see this page')
-        ->assertSee('href="'.route('profile.edit').'"', false)
-        ->assertSee('href="'.route('privacy.edit').'"', false)
-        ->assertSee('href="'.route('privacy.edit').'#export"', false);
+        ->assertSee('href="'.route('settings.edit').'#profile"', false)
+        ->assertSee('href="'.route('settings.edit').'#privacy"', false)
+        ->assertSee('href="'.route('settings.edit').'#export"', false);
 });
 
 test('there is no profile page for anyone else', function () {

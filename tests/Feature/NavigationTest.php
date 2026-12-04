@@ -20,7 +20,7 @@ test('the profile item opens the profile page and is current on it and on every 
         ->and($navs['bottom'])
         ->toMatch('#<a\s+href="'.$profile.'"[^>]*aria-current="page"#')
         ->not->toMatch('#<a\s+href="'.$home.'"[^>]*aria-current="page"#');
-})->with(['profile.show', 'profile.edit', 'security.edit', 'privacy.edit', 'preferences.edit']);
+})->with(['profile.show', 'settings.edit']);
 
 test('the discover item is current on every explore page', function (string $routeName, array $parameters) {
     $this->seed(DeweySeeder::class);
@@ -58,7 +58,7 @@ test('non admins do not see the admin link in the user menu', function () {
 test('pages sit in the shared gutter container, and home runs its bands edge to edge', function () {
     $this->actingAs(User::factory()->create());
 
-    $settings = $this->get(route('profile.edit'))->getContent();
+    $settings = $this->get(route('settings.edit'))->getContent();
     $home = $this->get(route('home'))->getContent();
 
     expect(htmlQuery($settings, '//main/div[contains(@class,"px-gutter")]')->length)->toBe(1)

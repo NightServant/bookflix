@@ -72,34 +72,29 @@ test('the sidebar names the signed-in admin, links to the account page and signs
 
     $this->actingAs($admin)->get(route('admin.index'))->assertOk()
         ->assertSee('Ada Admin')
-        ->assertSee('href="'.route('profile.edit').'"', false)
+        ->assertSee('href="'.route('settings.edit').'"', false)
         ->assertSee('action="'.route('logout').'"', false)
         ->assertSee('Sign out');
 });
 
-test('an admin sees the admin shell on the profile and security pages, a reader does not', function () {
-    $this->actingAs($admin = User::factory()->admin()->create());
-    $this->withSession(['auth.password_confirmed_at' => time()]);
+test('an admin sees the admin shell on the settings page, a reader does not', function () {
+    $this->actingAs(User::factory()->admin()->create());
 
-    foreach (['profile.edit', 'security.edit'] as $name) {
-        $html = $this->get(route($name))->assertOk()->getContent();
+    $html = $this->get(route('settings.edit'))->assertOk()->getContent();
 
-        expect(adminNav($html))->toHaveCount(10)
-            ->and($html)->not->toContain(route('preferences.edit'))
-            ->and($html)->not->toContain(route('privacy.edit'))
-            ->and(primaryNavs($html)['header'])->toBe('');
-    }
+    expect(adminNav($html))->toHaveCount(10)
+        ->and($html)->not->toContain('href="#reading"')
+        ->and($html)->not->toContain('href="#privacy"')
+        ->and($html)->toContain('href="#security"')
+        ->and(primaryNavs($html)['header'])->toBe('');
 
     $this->actingAs(User::factory()->create());
-    $this->withSession(['auth.password_confirmed_at' => time()]);
 
-    foreach (['profile.edit', 'security.edit'] as $name) {
-        $html = $this->get(route($name))->assertOk()->getContent();
+    $html = $this->get(route('settings.edit'))->assertOk()->getContent();
 
-        expect(adminNav($html))->toBe([])
-            ->and(primaryNavs($html)['header'])->not->toBe('')
-            ->and($html)->toContain(route('preferences.edit'));
-    }
+    expect(adminNav($html))->toBe([])
+        ->and(primaryNavs($html)['header'])->not->toBe('')
+        ->and($html)->toContain('href="#reading"');
 });
 
 test('reader pages never render the admin navigation', function () {

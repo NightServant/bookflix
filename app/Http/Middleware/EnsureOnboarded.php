@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureOnboarded
 {
     /** Route names that are always reachable. */
-    private const EXEMPT = ['onboarding', 'profile.edit', 'privacy.edit', 'security.edit', 'preferences.edit', 'logout', 'admin.*', 'verification.*', 'password.*', 'two-factor.*'];
+    private const EXEMPT = ['onboarding', 'settings.edit', 'profile.edit', 'privacy.edit', 'security.edit', 'preferences.edit', 'logout', 'admin.*', 'verification.*', 'password.*', 'two-factor.*'];
 
     public function handle(Request $request, Closure $next): Response
     {

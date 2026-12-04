@@ -21,7 +21,7 @@ test('authenticated users can visit home', function () {
     }
 });
 
-test('home empty state links to the reading profile', function () {
+test('home empty state links to the reading section of settings', function () {
     Livewire::test('pages::home.index')
-        ->assertSeeHtml('href="'.route('profile.edit').'"');
+        ->assertSeeHtml('href="'.route('settings.edit').'#reading"');
 });

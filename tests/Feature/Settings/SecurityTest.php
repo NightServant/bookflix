@@ -17,38 +17,32 @@ beforeEach(function () {
     ]);
 });
 
-test('security settings page can be rendered', function () {
+test('the security section is on the settings page', function () {
     $user = User::factory()->create();
 
-    $response = $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get(route('security.edit'));
+    $response = $this->actingAs($user)->get(route('settings.edit'));
 
     $response->assertOk();
 
+    $response->assertSee('id="security"', false);
     $response->assertSee('Passkeys');
     $response->assertSee('No passkeys yet');
     $response->assertSee('Two-Factor Authentication');
     $response->assertSee('Enable 2FA');
 });
 
-test('security settings page requires password confirmation when enabled', function () {
-    $user = User::factory()->create();
-
-    $response = $this->actingAs($user)
-        ->get(route('security.edit'));
-
-    $response->assertRedirect(route('password.confirm'));
+test('the settings page no longer demands the password to load: the security actions ask for it instead', function () {
+    $this->actingAs(User::factory()->create())->get(route('settings.edit'))->assertOk();
+    $this->get(route('security.edit'))->assertRedirect('/settings#security');
 });
 
-test('security settings page renders without two factor when feature is disabled', function () {
+test('the security section renders without two factor when the feature is disabled', function () {
     config(['fortify.features' => []]);
 
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get(route('security.edit'))
+        ->get(route('settings.edit'))
         ->assertOk()
         ->assertSee('Use a long, random password')
         ->assertDontSee('Sign in with your fingerprint, face or device PIN')

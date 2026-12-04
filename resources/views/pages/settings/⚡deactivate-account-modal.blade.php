@@ -11,6 +11,11 @@ new class extends Component {
 
     public string $password = '';
 
+    public function boot(): void
+    {
+        abort_unless(Auth::user()->hasVerifiedEmail(), 403);
+    }
+
     /**
      * Deactivate the currently authenticated user and sign them out everywhere.
      */

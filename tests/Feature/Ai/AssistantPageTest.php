@@ -192,9 +192,9 @@ test('the library switch is saved with the chat and a new chat starts with it of
 test('the "What we send" link goes to the AI section of the privacy settings', function () {
     $this->actingAs($this->user)->get(route('assistant'))
         ->assertSee('Answers come from an outside AI service.')
-        ->assertSee('href="'.route('privacy.edit').'#ai"', false);
+        ->assertSee('href="'.route('settings.edit').'#ai"', false);
 
-    expect(route('privacy.edit'))->toEndWith('/settings/privacy');
+    expect(route('settings.edit'))->toEndWith('/settings');
 });
 
 test('an admin is sent to the dashboard like on every other reader page', function () {

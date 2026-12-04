@@ -225,7 +225,7 @@ test('a direct link to a gated story answers with a page that says so and shows 
     foreach (['adult', 'erotic'] as $key) {
         $response = $this->get(route('stories.show', $catalog[$key]->slug))->assertForbidden();
 
-        $response->assertSee('This title is for adult readers')->assertSee(route('privacy.edit'), false)
+        $response->assertSee('This title is for adult readers')->assertSee(route('settings.edit').'#privacy', false)
             ->assertDontSee($catalog[$key]->title)->assertDontSee($catalog[$key]->description ?? 'no description');
     }
 

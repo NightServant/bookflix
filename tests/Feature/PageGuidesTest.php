@@ -22,9 +22,7 @@ dataset('signed in pages', [
     'search' => fn () => route('search'),
     'library' => fn () => route('library.index'),
     'history' => fn () => route('history.index'),
-    'profile settings' => fn () => route('profile.edit'),
-    'privacy settings' => fn () => route('privacy.edit'),
-    'preferences settings' => fn () => route('preferences.edit'),
+    'settings' => fn () => route('settings.edit'),
     'onboarding' => fn () => route('onboarding'),
 ]);
 

@@ -24,7 +24,7 @@ test('the legal pages pass the audit and their contents links land below the hea
 test('the deactivate dialog fits a phone screen and links what happens to the data', function (int $width) {
     $this->actingAs(User::factory()->create());
 
-    $page = visit(route('profile.edit'), ['viewport' => ['width' => $width, 'height' => 667], 'reducedMotion' => 'reduce'])->wait(1);
+    $page = visit(route('settings.edit'), ['viewport' => ['width' => $width, 'height' => 667], 'reducedMotion' => 'reduce'])->wait(1);
 
     $page->click('[data-test=deactivate-account-button]')
         ->wait(0.8)
