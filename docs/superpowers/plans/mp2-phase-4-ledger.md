@@ -21,6 +21,7 @@ Plan: `mp2-phase-4-landing-settings.md`. Branch `mp2-phase-4-landing-settings` f
 - Then (2026-12-04): "Some of the setting sections must retain the one column layout." Applied as P4-R18.
 - Then (2026-12-04, after PR #46 opened): "I want profile and security section to have one card only. Save buttons should stay white. Remove the change password section in settings. We will use it WITH auth logic flow." And: "Do not merge profile and security. I want both profile and security to have one card." P4-R3 is confirmed (white Save buttons); P4-R19 and P4-R20 apply the rest. D2-18 (the password dialog flow) is still unanswered.
 - Then (2026-12-04): "Password dialog flow is confirmed." D2-18 is answered: the default flow (P4-R9) stays as built. Nothing in Phase 4 waits on the owner now.
+- Then (2026-12-04): "Remove the background color and border for the profile card." Applied as P4-R21 to the Profile section's card on the settings page; the summary's "Your account" card keeps its surface.
 
 ## Rulings
 
@@ -34,6 +35,7 @@ Plan: `mp2-phase-4-landing-settings.md`. Branch `mp2-phase-4-landing-settings` f
 - **P4-R18 Reading, Privacy and Account keep one column; Profile and Security are two to a row.** The owner named no section, so the split follows what each holds. Profile and Security are short cards of fields and buttons, where two to a row keeps fields a standard width. Reading is one form with one Save over long lists (languages, genre families that open into subgenres, theme chips), Privacy is switches with their descriptions, and Account is one danger card: they read top to bottom, so their cards stack at every width, as before P4-R17, and the language list is one column again. `<x-settings.cards :columns="1">` sets it, so moving a section is one attribute. *Cost:* none.
 - **P4-R19 Profile and Security are one card each; every section is one column.** Profile and Security stay separate sections, each a single card (`<x-settings.card>`) with its groups (`<x-settings.group plain>`) set off by hairlines; Reading, Privacy and Account keep a card per group (`<x-settings.cards>`, now always one column). The two-column grid of P4-R17 is gone; Profile's fields stay at most 448px (`max-w-md`). *Cost:* none.
 - **P4-R20 Settings has no change-password section.** The owner moved changing the password to the sign-in pages' reset flow ("Forgot your password?", which is for signed-out visitors). The Password group, its dialog, `updatePassword`, `resetPasswordForm` and their fields and tests are removed; `PasswordValidationRules` stays for the sessions sign-out. Security now holds two-factor, passkeys and sessions, so the page shows it only when one of those is there (otherwise it was an empty card). *Cost:* a signed-in reader who wants a new password signs out and uses the reset email.
+- **P4-R21 The Profile section's card is bare.** `<x-settings.card bare>` drops the background, the border and the side padding, so Name and Email and Reading Profile sit on the page under the Profile heading, aligned with it and still split by a hairline; the first and last group lose their outer padding. Security's card and the other cards keep the Profile page's surface, and the browser test says which card is bare. *Cost:* none.
 
 ## Task log
 
@@ -52,3 +54,4 @@ Plan: `mp2-phase-4-landing-settings.md`. Branch `mp2-phase-4-landing-settings` f
 | Desktop layout (owner) | a46a3bd | P4-R17: one card per group in a two-column grid, fields at most 448px; before and after in `docs/screenshots/mp2-phase-4/settings-layout/`. |
 | One column for some sections (owner) | c046a5d | P4-R18: Reading, Privacy and Account stack in one column; screenshots updated. |
 | One card for Profile and Security; no change password (owner) | 7491159 | P4-R19, P4-R20; screenshots updated. |
+| Bare Profile card (owner) | 437ed5a | P4-R21; screenshots updated. |
