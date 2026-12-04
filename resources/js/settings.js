@@ -5,6 +5,9 @@
  * listener) watches a band from 25% to 35% down the window; the first section in it is the current one. A short last section can never reach the
  * band, so a second observer on a line at the end of the sections marks the last one once the page is scrolled to its end; above the first
  * section, the first one is marked. A click marks its section at once. On a phone the bar is a strip that scrolls sideways, and the current link is kept in view inside it.
+ *
+ * `settingToggle(ok)`: the line under a setting that saves on its own (<x-settings.toggle-status>). "Saved." fades after three seconds; an error
+ * stays. The server draws the line anew for each save, so each one starts its own timer.
  */
 export default function settings(Alpine) {
     Alpine.data('settingsNav', () => ({
@@ -77,6 +80,20 @@ export default function settings(Alpine) {
         destroy() {
             this.band?.disconnect();
             this.end?.disconnect();
+        },
+    }));
+
+    Alpine.data('settingToggle', (ok) => ({
+        shown: true,
+
+        init() {
+            if (ok) {
+                this.timer = setTimeout(() => (this.shown = false), 3000);
+            }
+        },
+
+        destroy() {
+            clearTimeout(this.timer);
         },
     }));
 }

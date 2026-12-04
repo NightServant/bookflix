@@ -1,17 +1,14 @@
 <?php
 
-use App\Livewire\Concerns\RequiresRecentPassword;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Livewire\Attributes\Locked;
-use Livewire\Component;
+use App\Livewire\SettingsSection;
 
 /*
  * The two-factor recovery codes in Settings › Security. They are secrets, so none of them is in the page or its snapshot until the person asks to
  * see them with a recent password confirmation (RequiresRecentPassword); hiding them drops them from the component's state again.
  */
-new class extends Component {
-    use RequiresRecentPassword;
-
+new class extends SettingsSection {
     #[Locked]
     public array $recoveryCodes = [];
 

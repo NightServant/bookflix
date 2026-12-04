@@ -379,10 +379,14 @@ html[data-hero-transition]::view-transition-new(hero-cover) {
     background-image: linear-gradient(to top in oklab, var(--color-featured-to), var(--color-featured-via) 30%, var(--color-featured-from) 62%, var(--color-canvas));
 }
 
-/* A switch with its label (resources/views/flux/switch.blade.php): the label sits level with the 24px pill and 12px from it; a description runs under the label. */
+/*
+ * A switch with its label (resources/views/flux/switch.blade.php): the label sits level with the 24px pill and 12px from it; a description runs
+ * under the label. The row is at least 44px tall, the same floor as <x-cta>.
+ */
 [data-flux-field]:has(> [data-flux-switch]) {
     align-items: center;
     column-gap: 0.75rem;
+    min-height: 2.75rem;
 }
 
 /* Form controls meet the same 44px floor as <x-cta>; Flux's own are 40px. Checkboxes, radios, ranges and textareas keep their own size. */

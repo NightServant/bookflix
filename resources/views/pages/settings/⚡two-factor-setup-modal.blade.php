@@ -1,17 +1,14 @@
 <?php
 
-use App\Livewire\Concerns\RequiresRecentPassword;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Validate;
-use Livewire\Component;
+use App\Livewire\SettingsSection;
 
-new class extends Component {
-    use RequiresRecentPassword;
-
+new class extends SettingsSection {
     #[Locked]
     public bool $requiresConfirmation;
 

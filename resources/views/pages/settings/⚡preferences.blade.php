@@ -7,14 +7,15 @@ use Flux\Flux;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use Livewire\Component;
+use App\Livewire\SettingsSection;
 
 /*
  * Settings › Reading, a section of the settings page (pages::settings.index): languages and reading length (moved here from Profile, P4-R2), and
  * the formats, genres and themes recommendations start from. A reader's section with a verified email: an admin, or an account that is not
- * verified yet, is refused on every request, not only when the page leaves it out (the route now carries only `auth`).
+ * verified yet, is refused on every request, not only when the page leaves it out (the route now carries only `auth`). One Save button for all
+ * of it, confirmed with a toast and a line under the button.
  */
-new class extends Component {
+new class extends SettingsSection {
     use ProfileValidationRules;
 
     /** @var list<string> */
@@ -66,6 +67,8 @@ new class extends Component {
 
         app(SavePreferences::class)->handle($user, $this->mediaTypes, $this->genres, $this->themes);
 
+        $this->markSaved('preferences');
+
         Flux::toast(variant: 'success', text: __('Preferences saved.'));
     }
 }; ?>
@@ -114,8 +117,10 @@ new class extends Component {
 
         {{-- Phase 9: country field --}}
 
-        <div class="mt-6">
-            <x-cta variant="secondary" type="submit" icon="check" data-test="update-preferences-button">{{ __('Save') }}</x-cta>
+        <div class="mt-6 space-y-2">
+            <x-cta variant="light" type="submit" icon="check" data-test="update-preferences-button">{{ __('Save') }}</x-cta>
+
+            <x-settings.toggle-status :result="$toggleResult['preferences'] ?? null" />
         </div>
     </form>
 

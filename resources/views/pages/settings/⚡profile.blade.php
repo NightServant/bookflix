@@ -10,14 +10,15 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
-use Livewire\Component;
+use App\Livewire\SettingsSection;
 use Livewire\WithFileUploads;
 
 /*
  * Settings › Profile, a section of the settings page (pages::settings.index): the name and email on the account, and a reader's avatar, headline
- * and bio. Languages and reading length are in the Reading section (P4-R2); deactivation is in the Account section.
+ * and bio. Languages and reading length are in the Reading section (P4-R2); deactivation is in the Account section. Each form saves with its
+ * own Save button and confirms with a toast and a line under the button.
  */
-new class extends Component {
+new class extends SettingsSection {
     use ProfileValidationRules, WithFileUploads;
 
     public string $name = '';
@@ -64,6 +65,8 @@ new class extends Component {
 
         $user->save();
 
+        $this->markSaved('profile');
+
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }
 
@@ -106,6 +109,8 @@ new class extends Component {
         }
 
         $this->reset('avatar');
+
+        $this->markSaved('readingProfile');
 
         Flux::toast(variant: 'success', text: __('Reading profile updated.'));
     }
@@ -164,9 +169,13 @@ new class extends Component {
                 @endif
             </div>
 
-            <x-cta variant="secondary" type="submit" icon="check" icon:variant="outline" data-test="update-profile-button">
-                {{ __('Save') }}
-            </x-cta>
+            <div class="space-y-2">
+                <x-cta variant="light" type="submit" icon="check" icon:variant="outline" data-test="update-profile-button">
+                    {{ __('Save') }}
+                </x-cta>
+
+                <x-settings.toggle-status :result="$toggleResult['profile'] ?? null" />
+            </div>
         </form>
     </x-settings.group>
 
@@ -191,9 +200,13 @@ new class extends Component {
 
                 <flux:textarea wire:model="bio" :label="__('Bio')" rows="3" maxlength="1000" />
 
-                <x-cta variant="secondary" type="submit" icon="check" icon:variant="outline" data-test="update-reading-profile-button">
-                    {{ __('Save') }}
-                </x-cta>
+                <div class="space-y-2">
+                    <x-cta variant="light" type="submit" icon="check" icon:variant="outline" data-test="update-reading-profile-button">
+                        {{ __('Save') }}
+                    </x-cta>
+
+                    <x-settings.toggle-status :result="$toggleResult['readingProfile'] ?? null" />
+                </div>
             </form>
         </x-settings.group>
     @endif

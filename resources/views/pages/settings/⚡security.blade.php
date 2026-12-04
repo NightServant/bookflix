@@ -1,14 +1,13 @@
 <?php
 
 use App\Concerns\PasswordValidationRules;
-use App\Livewire\Concerns\RequiresRecentPassword;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
-use Livewire\Component;
+use App\Livewire\SettingsSection;
 use Laravel\Passkeys\Actions\DeletePasskey;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -18,8 +17,8 @@ use Livewire\Attributes\On;
  * email, checked on every request (the route now carries only `auth`); an admin keeps this section. The page is no longer behind
  * password.confirm, so every action that weakens sign-in first asks for a recent password confirmation (RequiresRecentPassword).
  */
-new class extends Component {
-    use PasswordValidationRules, RequiresRecentPassword;
+new class extends SettingsSection {
+    use PasswordValidationRules;
 
     public string $current_password = '';
     public string $password = '';
