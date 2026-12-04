@@ -66,3 +66,10 @@ After the phase: 0 `wire:confirm` or `<flux:button` under `pages/admin`; `x-cta`
 ## Screenshots
 
 `docs/screenshots/mp2-phase-5/`: Overview, Users, Reports, Sync and Settings at 375 and 1280 (full page), and the open phone drawer, from the dev database with factory-only data (no real account). The sidebar's border stops at the window's height in a full-page shot because the sidebar is sticky; on screen it runs the full height.
+
+## Phase exit (2026-12-04)
+
+- `composer test` (Pint, PHPStan level 7, Unit and Feature): passed, 3811 tests in 1011 s.
+- Browser files, one at a time on `bookflix_test_browser`, all passing: `AdminLayoutTest` 46, `AdminShellTest` 5, `StaffPickEditorTest` 2, `CspTest`, `Components/CtaTest`, `NoHorizontalScrollTest` 35, `PhoneNavigationTest` 8.
+- Whole-branch self-review against A4, A5, A6 and the plan: findings fixed in 03bbf75 (static analysis), 9329b45 (Hide icon, `isVerified` doc), 5b9fa1f (drawer trap), fe172e2 (sync row), 5cc09ae (320px).
+- Needs decision: active readers on the Overview (P5-R8). Admin passkeys: closed (P5-R11).
