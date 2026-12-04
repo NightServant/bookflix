@@ -1,14 +1,16 @@
 <?php
 
+use App\Models\Collection;
 use App\Models\Media;
 use App\Models\User;
 
 /*
- * The staff pick editor in a real browser: Escape in the story search clears it rather than closing the editor and losing the draft.
+ * The staff pick editor in a real browser: Escape in the story search clears it rather than closing the editor and losing the draft, and Delete
+ * asks first in a dialog that opens over the editor and acts on the pick being edited only.
  */
 
 beforeEach(function () {
-    $this->actingAs(User::factory()->admin()->create());
+    $this->actingAs($this->admin = User::factory()->admin()->create());
     Media::factory()->novel()->create(['title' => 'Sir Nigel']);
 });
 
@@ -27,4 +29,27 @@ test('Escape in a filled story search clears it and keeps the editor open; Escap
         ->keys($search, 'Escape')->wait(0.6)
         ->assertMissing($search)
         ->assertNoJavaScriptErrors();
+});
+
+test('Delete asks first over the editor; Cancel keeps the pick, Confirm deletes that pick only', function () {
+    Collection::factory()->create(['user_id' => $this->admin->id, 'name' => 'Pick A', 'updated_at' => now()->subDay()]);
+    Collection::factory()->create(['user_id' => $this->admin->id, 'name' => 'Pick B', 'updated_at' => now()]);
+    $rows = '[data-test="admin-table-count"]';
+    $page = visit('/admin/staff-picks', ['viewport' => ['width' => 1440, 'height' => 900]])->wait(0.6);
+
+    $page->click('Pick B')->wait(0.6)
+        ->assertValue('input[wire\\:model="name"]', 'Pick B')
+        ->click('[data-test="delete-staff-pick-button"]')->wait(0.6)
+        ->assertSee('Delete Pick B?')
+        ->assertSeeIn($rows, 'of 2 staff picks')
+        ->click('[data-test="cancel-delete-staff-pick"]')->wait(0.6)
+        ->assertDontSee('Delete Pick B?')
+        ->assertValue('input[wire\\:model="name"]', 'Pick B')
+        ->assertSeeIn($rows, 'of 2 staff picks')
+        ->click('[data-test="delete-staff-pick-button"]')->wait(0.6)
+        ->click('[data-test="confirm-delete-staff-pick"]')->wait(1)
+        ->assertSeeIn($rows, 'of 1 staff pick')
+        ->assertNoJavaScriptErrors();
+
+    expect(Collection::query()->pluck('name')->all())->toBe(['Pick A']);
 });

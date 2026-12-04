@@ -38,7 +38,7 @@ test('it lists the collections admins made, shown or not, and never a reader\'s,
         ->and(staffPicks(['show' => 'shown'])->instance()->collections->pluck('name')->all())->toBe(['Quiet Sundays'])
         ->and(staffPicks(['show' => 'off'])->instance()->collections->pluck('name')->all())->toBe(['Draft Pick']);
 
-    staffPicks()->assertSee('Bookflix Admin')->assertDontSee('Diary Of Mine')->assertSee('2 staff picks · 1 shown to readers');
+    staffPicks()->assertSee('Bookflix Admin')->assertDontSee('Diary Of Mine')->assertSee('Showing 1–2 of 2 staff picks');
 });
 
 test('the switch shows a pick to readers or takes it off, without touching its updated date', function () {
@@ -85,10 +85,10 @@ test('an admin makes a new staff pick: name, description, the switch and stories
         ->set('name', 'Quiet Sundays')
         ->set('description', 'Slow, gentle reads')
         ->set('shown', true)
-        ->set('search', 'pirane')
+        ->set('storySearch', 'pirane')
         ->assertSee('Piranesi')->assertDontSee('Piranesi Adult')
         ->call('addStory', $piranesi->id)
-        ->set('search', 'chambers')
+        ->set('storySearch', 'chambers')
         ->assertSee('A Psalm for the Wild-Built')
         ->call('addStory', $psalm->id)
         ->call('moveStory', 1, -1)
@@ -167,4 +167,56 @@ test('a pick still shown to readers stays listed and can be switched off when it
 
     staffPicks()->assertSee('Orphaned Pick')->call('toggle', $pick->id)->assertOk();
     expect($pick->fresh()->is_editorial)->toBeFalse();
+});
+
+test('the figures count every pick, those shown and those off, and the chart is the ten with the most stories', function () {
+    $big = Collection::factory()->editorial()->create(['user_id' => $this->admin->id, 'name' => 'Big Pick']);
+    CollectionItem::factory()->count(3)->for($big)->create();
+    $small = Collection::factory()->create(['user_id' => $this->admin->id, 'name' => 'Small Pick']);
+    CollectionItem::factory()->for($small)->create();
+    Collection::factory()->count(10)->create(['user_id' => $this->admin->id]);
+    Collection::factory()->create(['name' => 'Diary Of Mine']);
+    $this->actingAs($this->admin);
+
+    $page = staffPicks();
+    $html = $page->html();
+    $chart = $page->instance()->chart;
+    $card = fn (string $title) => '//*[@data-test="stat-card"][p[1][normalize-space()="'.$title.'"]]';
+
+    expect(htmlQuery($html, $card('Staff picks').'/p[2][normalize-space()="12"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Shown to readers').'/p[2][normalize-space()="1"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Off').'/p[2][normalize-space()="11"]')->length)->toBe(1)
+        ->and($chart['labels'])->toHaveCount(10)
+        ->and(array_slice($chart['labels'], 0, 2))->toBe(['Big Pick', 'Small Pick'])
+        ->and(array_slice($chart['datasets'][0]['data'], 0, 2))->toBe([3, 1])
+        ->and($chart['labels'])->not->toContain('Diary Of Mine');
+});
+
+test('the list shows ten picks a page, searched by name and filtered by the switch together', function () {
+    Collection::factory()->editorial()->count(11)->sequence(fn ($sequence) => ['name' => 'Summer '.$sequence->index])->create(['user_id' => $this->admin->id]);
+    Collection::factory()->create(['user_id' => $this->admin->id, 'name' => 'Summer Draft']);
+    Collection::factory()->editorial()->create(['user_id' => $this->admin->id, 'name' => 'Winter']);
+    $this->actingAs($this->admin);
+
+    $page = staffPicks(['q' => 'summer', 'show' => 'shown', 'page' => 2]);
+
+    expect($page->instance()->collections->total())->toBe(11)->and($page->instance()->collections)->toHaveCount(1);
+    $page->assertSee('Showing 11–11 of 11 staff picks');
+    expect(staffPicks(['sort' => 'name'])->instance()->collections->first()->name)->toBe('Summer 0')
+        ->and(staffPicks(['sort' => '-name'])->instance()->collections->first()->name)->toBe('Winter');
+});
+
+test('a new pick is the page\'s primary action, and the editor\'s delete asks first in a dialog beside the editor', function () {
+    $pick = Collection::factory()->create(['user_id' => $this->admin->id, 'name' => 'Pick B']);
+    $this->actingAs($this->admin);
+
+    $page = staffPicks();
+    expect(htmlQuery($page->html(), '//button[@*[name()="wire:click"]="create"][contains(@class, "shadow-glow-brand")]')->length)->toBe(1);
+
+    $html = $page->call('edit', $pick->id)->html();
+
+    expect(htmlQuery($html, '//*[@data-test="delete-staff-pick-button"][contains(@*[name()="x-on:click"], "$flux.modal(\'delete-staff-pick\').show()")]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-modal="delete-staff-pick"]//*[@data-test="confirm-delete-staff-pick"][@*[name()="wire:click"]="delete"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-modal="staff-pick-editor"]//*[@data-modal="delete-staff-pick"]')->length)->toBe(0)
+        ->and($html)->toContain('Delete Pick B?')->not->toContain('wire:confirm');
 });

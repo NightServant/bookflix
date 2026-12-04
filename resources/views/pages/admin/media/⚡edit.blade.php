@@ -145,7 +145,7 @@ new #[Title('Edit media')] class extends Component {
             @endforeach
         </flux:select>
 
-        <flux:button variant="filled" type="submit" icon="check" icon:variant="outline" data-test="save-media-button">{{ __('Save') }}</flux:button>
+        <x-cta variant="primary" type="submit" icon="check" data-test="save-media-button">{{ __('Save') }}</x-cta>
     </form>
     </x-settings-card>
 
@@ -154,7 +154,7 @@ new #[Title('Edit media')] class extends Component {
             @forelse ($media->locked_fields as $field)
                 <li wire:key="locked-{{ $field }}" class="flex items-center justify-between gap-3 rounded-card bg-surface-input px-4 py-2">
                     <span class="text-body text-ink">{{ str($field)->headline() }}</span>
-                    <flux:button size="sm" variant="filled" icon="lock-open" icon:variant="outline" wire:click="unlock('{{ $field }}')">{{ __('Unlock') }}</flux:button>
+                    <x-cta variant="outline" icon="lock-open" wire:click="unlock('{{ $field }}')" :aria-label="__('Unlock :field', ['field' => str($field)->headline()])">{{ __('Unlock') }}</x-cta>
                 </li>
             @empty
                 <li class="text-body text-ink-subtle">{{ __('None.') }}</li>
@@ -166,17 +166,36 @@ new #[Title('Edit media')] class extends Component {
         @php($aiSummary = $media->aiSummary()->first())
         <p class="text-body text-ink-subtle" data-test="ai-summary-text">{{ $aiSummary?->summary ?? __('None yet') }}</p>
         <div class="mt-3 flex flex-wrap gap-3">
-            <flux:button variant="filled" icon="sparkles" icon:variant="outline" wire:click="regenerateAiSummary" data-test="regenerate-ai-summary-button">{{ __('Regenerate') }}</flux:button>
+            <x-cta variant="secondary" icon="sparkles" wire:click="regenerateAiSummary" data-test="regenerate-ai-summary-button">{{ __('Regenerate') }}</x-cta>
             @if ($aiSummary)
-                <flux:button variant="filled" icon="x-mark" icon:variant="outline" wire:click="clearAiSummary" wire:confirm="{{ __('Clear this AI summary?') }}" data-test="clear-ai-summary-button">{{ __('Clear') }}</flux:button>
+                <x-confirm-dialog
+                    name="clear-ai-summary"
+                    :title="__('Clear this AI summary?')"
+                    :body="__('The story page stops showing it. Regenerate writes a new one.')"
+                    :confirm="__('Clear summary')"
+                    action="clearAiSummary"
+                    :danger="false"
+                >
+                    <x-slot:trigger>
+                        <x-cta variant="outline" icon="x-mark" data-test="clear-ai-summary-button">{{ __('Clear') }}</x-cta>
+                    </x-slot:trigger>
+                </x-confirm-dialog>
             @endif
         </div>
     </x-settings-card>
 
     <x-settings-card danger :title="__('Remove invalid record')" :description="__('Hides the record from the catalogue. It stays in the database.')">
-        <flux:button variant="filled" icon="trash" icon:variant="outline" wire:click="remove" wire:confirm="{{ __('Remove this record from the catalogue?') }}" data-test="remove-media-button">
-            {{ __('Remove') }}
-        </flux:button>
+        <x-confirm-dialog
+            name="remove-media"
+            :title="__('Remove this record from the catalogue?')"
+            :body="__('Readers stop seeing “:title” anywhere. The record stays in the database and is listed under removed and merged.', ['title' => $media->title])"
+            :confirm="__('Remove record')"
+            action="remove"
+        >
+            <x-slot:trigger>
+                <x-cta variant="danger" icon="trash" data-test="remove-media-button">{{ __('Remove') }}</x-cta>
+            </x-slot:trigger>
+        </x-confirm-dialog>
     </x-settings-card>
     </div>
 </section>

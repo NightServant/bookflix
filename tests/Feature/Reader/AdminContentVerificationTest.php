@@ -188,3 +188,52 @@ test('a stored file gets a preview link in the row menu, a source without one do
         ->and($html)->toContain('/admin/content/'.$withFile->id.'/preview?')
         ->and($html)->not->toContain('data-test="preview-'.$without->id.'"');
 });
+
+test('the figures count what awaits an admin, what is verified and what failed, never a reader\'s own upload', function () {
+    $admin = User::factory()->admin()->create();
+    ContentSource::factory()->count(2)->create(['created_at' => now()->subDays(10)]);
+    ContentSource::factory()->verified($admin)->count(3)->create();
+    ContentSource::factory()->create(['status' => 'failed']);
+    ContentSource::factory()->userOwned(User::factory()->create())->count(4)->create();
+    $this->actingAs($admin);
+
+    $page = Livewire::test('pages::admin.content.index');
+    $html = $page->html();
+    $chart = $page->instance()->chart;
+    $card = fn (string $title) => '//*[@data-test="stat-card"][p[1][normalize-space()="'.$title.'"]]';
+
+    expect(htmlQuery($html, $card('Awaiting verification').'/p[2][normalize-space()="2"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Awaiting verification').'/p[3][normalize-space()="oldest waiting 1 week"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Verified').'/p[2][normalize-space()="3"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Failed').'/p[2][contains(@class, "text-red-400")][normalize-space()="1"]')->length)->toBe(1)
+        ->and(array_column($chart['datasets'], 'label'))->toBe(['Verified'])
+        ->and(end($chart['datasets'][0]['data']))->toBe(3)
+        ->and($page->instance()->sources->total())->toBe(6);
+});
+
+test('the format filter, the state tabs and the title search narrow the list together', function () {
+    ContentSource::factory()->for(Media::factory()->state(['title' => 'Alice EPUB']))->create();
+    ContentSource::factory()->for(Media::factory()->state(['title' => 'Alice PDF']))->create(['format' => 'pdf']);
+    ContentSource::factory()->verified()->for(Media::factory()->state(['title' => 'Alice Verified PDF']))->create(['format' => 'pdf']);
+    ContentSource::factory()->for(Media::factory()->state(['title' => 'Emma PDF']))->create(['format' => 'pdf']);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $titles = fn (array $query) => Livewire::withQueryParams($query)->test('pages::admin.content.index')->instance()->sources->pluck('media.title')->sort()->values()->all();
+
+    expect($titles(['format' => 'pdf']))->toBe(['Alice PDF', 'Alice Verified PDF', 'Emma PDF'])
+        ->and($titles(['format' => 'pdf', 'q' => 'alice']))->toBe(['Alice PDF', 'Alice Verified PDF'])
+        ->and($titles(['format' => 'pdf', 'q' => 'alice', 'show' => 'unverified']))->toBe(['Alice PDF'])
+        ->and($titles(['format' => 'docx']))->toHaveCount(4);
+});
+
+test('reading files show ten a page, newest first', function () {
+    ContentSource::factory()->count(11)->sequence(fn ($sequence) => ['created_at' => now()->subMinutes($sequence->index)])->create();
+    $newest = ContentSource::query()->latest('created_at')->first();
+    $this->actingAs(User::factory()->admin()->create());
+
+    $page = Livewire::test('pages::admin.content.index');
+
+    expect($page->instance()->sources)->toHaveCount(10)
+        ->and($page->instance()->sources->first()->id)->toBe($newest->id);
+    $page->assertSee('Showing 1–10 of 11 reading files');
+});
