@@ -361,7 +361,7 @@ new #[Title('Story')] class extends Component {
             <div class="mt-6 flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-16">
                 <div class="relative h-[19.5rem] w-[14.5rem] shrink-0 ps-3 sm:h-[26rem] sm:w-[19rem] lg:h-[27.5rem] lg:w-[20rem]">
                     <div class="origin-top-left scale-75 sm:scale-100">
-                        <x-book-3d :media="$media" size="xl" tilt="24deg" interactive scene :title="$media->title" />
+                        <x-book-3d :media="$media" size="xl" tilt="24deg" interactive scene :title="$media->title" :alt="$media->coverAlt()" />
                     </div>
                 </div>
 

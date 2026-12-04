@@ -24,11 +24,14 @@
     opens a bottom sheet instead of the one-item menu (Escape is handled by the page's `recommendationTiles` in the capture phase, ahead of the preview card's own Escape). It sits beside the link, not in it (a button cannot be inside a link), and so does the menu.
 --}}
 @php
-    [$width, $widthClasses] = match (strtoupper($size)) {
-        'S' => [112, 'w-28'],
-        'L' => [224, 'w-44 sm:w-56'],
-        default => [160, 'w-36 sm:w-40'],
+    [$width, $widthClasses, $phoneWidth] = match (strtoupper($size)) {
+        'S' => [112, 'w-28', 112],
+        'L' => [224, 'w-44 sm:w-56', 176],
+        default => [160, 'w-36 sm:w-40', 144],
     };
+    // A cover we serve ourselves comes in three WebP widths (Task 6.6); a hotlinked one has no srcset and loads as it is.
+    $srcset = $media->cover_url ? $media->coverSrcset() : null;
+    $sizes = $fluid ? '(min-width: 1024px) 12rem, (min-width: 640px) 25vw, 50vw' : "(min-width: 640px) {$width}px, {$phoneWidth}px";
     $height = $width * 3 / 2;
     $progress = $progress === null ? null : max(0, min(100, (int) $progress));
     $inputKeys = ['wire:model', 'x-model', 'value', 'name', 'checked'];
@@ -60,6 +63,7 @@
         @if ($media->cover_url)
             <img
                 src="{{ $media->cover_url }}"
+                @if ($srcset) srcset="{{ $srcset }}" sizes="{{ $sizes }}" @endif
                 alt=""
                 width="{{ $width }}"
                 height="{{ $height }}"

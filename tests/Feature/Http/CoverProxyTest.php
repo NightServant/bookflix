@@ -265,3 +265,54 @@ test('a mature cover is refused for a reader without access at the backdrop size
     $this->actingAs($this->user)->get(route('covers.show', [$media, 'size' => 'backdrop']))->assertNotFound();
     Storage::disk('local')->assertMissing('covers/'.sha1($media->cover_url).'-backdrop');
 });
+
+test('w=320 serves the cover as a 320px WebP kept beside it and made once', function () {
+    $image = imagecreatetruecolor(640, 960);
+    ob_start();
+    imagepng($image);
+    $png = (string) ob_get_clean();
+    Http::fake(['s4.anilist.co/*' => Http::response($png, 200, ['Content-Type' => 'image/png'])]);
+    $media = Media::factory()->create(['cover_url' => 'https://s4.anilist.co/file/cover.png']);
+    $path = 'covers/'.sha1($media->cover_url);
+
+    $response = $this->actingAs($this->user)->get(route('covers.show', [$media, 'w' => 320]))->assertOk()->assertHeader('Content-Type', 'image/webp');
+
+    expect(getimagesizefromstring($response->streamedContent()))->toMatchArray([0 => 320, 1 => 480]);
+    Storage::disk('local')->assertExists([$path, $path.'-w320']);
+
+    $this->actingAs($this->user)->get(route('covers.show', [$media, 'w' => 320]))->assertOk()->assertHeader('Content-Type', 'image/webp');
+    Http::assertSentCount(1);
+});
+
+test('a width is never scaled up: a cover narrower than it keeps its own width', function () {
+    $image = imagecreatetruecolor(200, 300);
+    ob_start();
+    imagepng($image);
+    Http::fake(['s4.anilist.co/*' => Http::response((string) ob_get_clean(), 200, ['Content-Type' => 'image/png'])]);
+    $media = Media::factory()->create(['cover_url' => 'https://s4.anilist.co/file/cover.png']);
+
+    $response = $this->actingAs($this->user)->get(route('covers.show', [$media, 'w' => 480]))->assertOk()->assertHeader('Content-Type', 'image/webp');
+
+    expect(getimagesizefromstring($response->streamedContent())[0])->toBe(200);
+});
+
+test('a width outside 160, 320 and 480 is ignored: the original is served and nothing is written', function (string $width) {
+    Http::fake(['s4.anilist.co/*' => Http::response($this->png, 200, ['Content-Type' => 'image/png'])]);
+    $media = Media::factory()->create(['cover_url' => 'https://s4.anilist.co/file/cover.png']);
+    $path = 'covers/'.sha1($media->cover_url);
+
+    $this->actingAs($this->user)->get(route('covers.show', $media).'?w='.$width)->assertOk()->assertHeader('Content-Type', 'image/png');
+
+    expect(collect(Storage::disk('local')->files('covers'))->filter(fn (string $file) => str_starts_with($file, $path.'-'))->all())->toBe([]);
+})->with(['999', '0', '-160', '320.0', '0320', 'abc', '320px']);
+
+test('a proxied cover has a three-width srcset and a hotlinked one has none', function () {
+    ExternalSource::factory()->create(['key' => 'mangadex', 'cover_policy' => CoverPolicy::Cache]);
+    ExternalSource::factory()->create(['key' => 'anilist', 'cover_policy' => CoverPolicy::Hotlink]);
+    $cached = Media::factory()->create(['cover_url' => 'https://uploads.mangadex.org/covers/a/b.jpg.512.jpg']);
+    $hotlinked = Media::factory()->create(['cover_url' => 'https://s4.anilist.co/file/cover.png']);
+
+    expect($cached->coverSrcset())->toBe(implode(', ', array_map(fn (int $width) => $cached->cover_url.'&w='.$width.' '.$width.'w', [160, 320, 480])))
+        ->and($hotlinked->coverSrcset())->toBeNull()
+        ->and(Media::factory()->create(['cover_url' => null])->coverSrcset())->toBeNull();
+});

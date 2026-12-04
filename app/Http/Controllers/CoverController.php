@@ -31,6 +31,11 @@ class CoverController extends Controller
     private const BACKDROP_QUALITY = 50;
 
     /**
+     * A tile's cover at one of `Media::COVER_WIDTHS` is seen sharp, so it keeps more detail than the blurred backdrop.
+     */
+    private const WIDTH_QUALITY = 80;
+
+    /**
      * GD decodes to raw pixels, so a tiny file declaring a huge canvas would exhaust memory_limit; such covers are served as they are.
      */
     private const BACKDROP_MAX_SIDE = 4096;
@@ -53,8 +58,13 @@ class CoverController extends Controller
             $this->store($disk, $path, $this->fetch($url));
         }
 
+        $width = $request->query('w');
+
         if ($request->query('size') === 'backdrop') {
-            $path = $this->backdrop($disk, $path);
+            $path = $this->resized($disk, $path, self::BACKDROP_WIDTH, self::BACKDROP_QUALITY, '-backdrop');
+        } elseif (is_string($width) && in_array((int) $width, Media::COVER_WIDTHS, true) && (string) (int) $width === $width) {
+            // A tile's srcset (Task 6.6): one of the fixed widths only, so a request cannot make the server write a file per width.
+            $path = $this->resized($disk, $path, (int) $width, self::WIDTH_QUALITY, '-w'.$width);
         }
 
         // The type comes from the stored bytes (verified as a raster image on the way in), never from the upstream header.
@@ -82,14 +92,15 @@ class CoverController extends Controller
     }
 
     /**
-     * The stored cover scaled down to a WebP, kept beside it (pruned with it). The cover itself when GD cannot read or write it.
+     * The stored cover scaled down to `$width` (never up) as a WebP, kept beside it as `{path}{suffix}` and made once (pruned with it). The
+     * cover itself when GD cannot read or write it.
      */
-    private function backdrop(Filesystem $disk, string $path): string
+    private function resized(Filesystem $disk, string $path, int $width, int $quality, string $suffix): string
     {
-        $backdrop = $path.'-backdrop';
+        $resized = $path.$suffix;
 
-        if ($disk->exists($backdrop)) {
-            return $backdrop;
+        if ($disk->exists($resized)) {
+            return $resized;
         }
 
         $bytes = (string) $disk->get($path);
@@ -105,19 +116,19 @@ class CoverController extends Controller
             return $path;
         }
 
-        $scaled = imagescale($image, min(self::BACKDROP_WIDTH, imagesx($image)));
+        $scaled = imagescale($image, min($width, imagesx($image)));
 
         ob_start();
-        $encoded = $scaled !== false && imagewebp($scaled, null, self::BACKDROP_QUALITY);
+        $encoded = $scaled !== false && imagewebp($scaled, null, $quality);
         $body = (string) ob_get_clean();
 
         if (! $encoded || $body === '') {
             return $path;
         }
 
-        $this->store($disk, $backdrop, $body);
+        $this->store($disk, $resized, $body);
 
-        return $backdrop;
+        return $resized;
     }
 
     private function isAllowed(string $url): bool

@@ -510,7 +510,7 @@ new #[Title('Your profile')] class extends Component {
                                     <li wire:key="finished-{{ $entry->id }}" data-cover class="shrink-0">
                                         <a href="{{ route('stories.show', $entry->media->slug) }}" wire:navigate class="focus-ring block aspect-[2/3] w-14 overflow-hidden rounded-control bg-surface-card">
                                             @if ($entry->media->cover_url)
-                                                <img src="{{ $entry->media->cover_url }}" alt="{{ $entry->media->title }}" width="56" height="84" loading="lazy" decoding="async" class="size-full object-cover">
+                                                <img src="{{ $entry->media->cover_url }}" alt="{{ $entry->media->coverAlt() }}" width="56" height="84" loading="lazy" decoding="async" class="size-full object-cover">
                                             @else
                                                 <x-cover-fallback :title="$entry->media->title" compact />
                                                 <span class="sr-only">{{ $entry->media->title }}</span>
