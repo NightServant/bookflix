@@ -203,7 +203,7 @@ new class extends SettingsSection {
 }; ?>
 
 <div>
-    <x-settings.group :title="__('Personalization')" :description="__('Your profile, library and collections are private: only you can see them.')">
+    <x-settings.group :title="__('Personalization')" :description="__('What Bookflix learns from what you read and search. It stays private to you.')">
     <div class="w-full" data-test="personalization-setting">
         <flux:switch
             wire:model.live="personalizationEnabled"

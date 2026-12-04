@@ -115,7 +115,7 @@ new class extends SettingsSection {
             <flux:error name="themes.*" />
         </x-settings.group>
 
-        {{-- Phase 9: country field --}}
+        {{-- Phase 7: storage quota card; Phase 9: country field --}}
 
         <div class="mt-6 space-y-2">
             <x-cta variant="light" type="submit" icon="check" data-test="update-preferences-button">{{ __('Save') }}</x-cta>

@@ -88,35 +88,44 @@ new #[Title('Settings')] class extends Component {
         class="mb-6"
     />
 
-    {{-- One sticky bar of links to the sections (P4-R4); on a phone it scrolls sideways. `settingsNav` marks the section being read. --}}
-    <nav aria-label="{{ __('Settings') }}" x-data="settingsNav" class="sticky top-0 z-20 -mx-2 mb-4 bg-canvas/90 px-2 py-2 backdrop-blur-md">
-        <ul x-ref="strip" class="flex gap-1 overflow-x-auto [scrollbar-width:none]">
-            @foreach ($this->sections as $id => $section)
-                <li class="shrink-0">
-                    <a
-                        href="#{{ $id }}"
-                        @click="mark('{{ $id }}')"
-                        :aria-current="current === '{{ $id }}' ? 'true' : null"
-                        :class="current === '{{ $id }}' ? 'bg-surface-card text-ink' : 'text-ink-subtle hover:bg-surface-deep hover:text-ink'"
-                        class="focus-ring flex min-h-11 items-center gap-2 rounded-control px-4 text-meta font-medium whitespace-nowrap text-ink-subtle"
-                    >
-                        <flux:icon :name="$section['icon']" variant="outline" class="size-5 shrink-0" />
-                        {{ $section['label'] }}
-                    </a>
-                </li>
-            @endforeach
-        </ul>
-    </nav>
+    {{-- The sections, with the summary column beside them from 1024px (360px wide) and under them below that. --}}
+    <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <div class="min-w-0">
+            {{-- One sticky bar of links to the sections (P4-R4); on a phone it scrolls sideways. `settingsNav` marks the section being read. --}}
+            <nav aria-label="{{ __('Settings') }}" x-data="settingsNav" class="sticky top-0 z-20 -mx-2 mb-4 bg-canvas/90 px-2 py-2 backdrop-blur-md">
+                <ul x-ref="strip" class="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+                    @foreach ($this->sections as $id => $section)
+                        <li class="shrink-0">
+                            <a
+                                href="#{{ $id }}"
+                                @click="mark('{{ $id }}')"
+                                :aria-current="current === '{{ $id }}' ? 'true' : null"
+                                :class="current === '{{ $id }}' ? 'bg-surface-card text-ink' : 'text-ink-subtle hover:bg-surface-deep hover:text-ink'"
+                                class="focus-ring flex min-h-11 items-center gap-2 rounded-control px-4 text-meta font-medium whitespace-nowrap text-ink-subtle"
+                            >
+                                <flux:icon :name="$section['icon']" variant="outline" class="size-5 shrink-0" />
+                                {{ $section['label'] }}
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </nav>
 
-    <div class="flex min-w-0 flex-col gap-4">
-        @foreach ($this->sections as $id => $section)
-            <x-settings.section :id="$id" :title="$section['label']" :description="$section['description']" wire:key="section-{{ $id }}">
-                <livewire:dynamic-component :is="$section['component']" :key="'settings-'.$id" />
-            </x-settings.section>
-        @endforeach
+            <div class="flex min-w-0 flex-col gap-4">
+                @foreach ($this->sections as $id => $section)
+                    <x-settings.section :id="$id" :title="$section['label']" :description="$section['description']" wire:key="section-{{ $id }}">
+                        <livewire:dynamic-component :is="$section['component']" :key="'settings-'.$id" />
+                    </x-settings.section>
+                @endforeach
 
-        {{-- Where the sections end: the nav marks the last section once this line is on screen (it may be too short to reach the nav's band). --}}
-        <div data-settings-end aria-hidden="true" class="h-px"></div>
+                {{-- Where the sections end: the nav marks the last section once this line is on screen (it may be too short to reach the nav's band). --}}
+                <div data-settings-end aria-hidden="true" class="h-px"></div>
+            </div>
+        </div>
+
+        <aside aria-label="{{ __('Summary') }}" class="min-w-0 lg:sticky lg:top-6 lg:self-start">
+            <livewire:pages::settings.summary />
+        </aside>
     </div>
 
     {{-- The password check for the Security section's actions, outside the sections so their updates never redraw it. --}}

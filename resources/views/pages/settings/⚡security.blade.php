@@ -189,6 +189,7 @@ new class extends SettingsSection {
 
         $this->twoFactorEnabled = false;
 
+        $this->dispatch('setting-saved', setting: 'twoFactor');
         Flux::toast(variant: 'success', text: __('Two-factor sign-in is off.'));
     }
 }; ?>

@@ -120,3 +120,14 @@ test('purge deletes every uploaded source of an account, however many there are'
 
     expect(ContentSource::where('media_id', $media->id)->count())->toBe(0)->and(User::find($gone->id))->toBeNull();
 });
+
+test('the account section still asks for the password and says what happens, with the retention days from config', function () {
+    config(['bookflix.privacy.deactivated_retention_days' => 30, 'bookflix.privacy.deletion_notice_days' => 1]);
+
+    $html = $this->actingAs(User::factory()->create())->get(route('settings.edit'))->assertOk()->getContent();
+
+    expect($html)->toContain('Please enter your password to confirm.')
+        ->toContain('permanently deleted after 30 days')
+        ->toContain('we will email you on day 29')
+        ->and(htmlQuery($html, '//section[@id="account"]//*[@data-test="deactivate-account-button"]')->length)->toBe(1);
+});
