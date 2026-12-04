@@ -73,7 +73,7 @@ test('the Reviews tab loads when opened, takes a review and reports one from a d
 test('admin reports and the staff picks editor pass the audit, and an admin hides a review and makes a pick', function () {
     $admin = User::factory()->admin()->create();
     $review = Review::factory()->create(['media_id' => $this->story->id, 'body' => 'Rude words here']);
-    Report::factory()->of($review)->create();
+    $report = Report::factory()->of($review)->create();
     $pick = Collection::factory()->editorial()->create(['user_id' => $admin->id, 'name' => 'Quiet Sundays']);
     CollectionItem::factory()->for($pick)->for($this->story, 'media')->create();
     $this->actingAs($admin);
@@ -86,7 +86,11 @@ test('admin reports and the staff picks editor pass the audit, and an admin hide
             ->assertSee('Quiet Sundays')->assertScript($this->noSpill, true)->assertNoJavaScriptErrors()->assertNoAccessibilityIssues();
     }
 
-    visit(route('admin.moderation'), $this->desktop)->wait(1)->click('Hide')->wait(1)->assertSee('Nothing to look at');
+    // Hide asks first (A4): the row's button opens its dialog, and the dialog's own button hides.
+    $confirm = '[data-test="confirm-hide-report-'.$report->id.'"]';
+    visit(route('admin.moderation'), $this->desktop)->wait(1)->click('Hide')
+        ->assertScript(browserUntil('document.querySelector(\''.$confirm.'\')?.checkVisibility()'), true)
+        ->click($confirm)->wait(1)->assertSee('Nothing to look at');
     expect($review->fresh()->status->value)->toBe('hidden');
 
     visit(route('admin.staff-picks'), $this->desktop)->wait(1)

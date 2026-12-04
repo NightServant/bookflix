@@ -830,11 +830,16 @@ select:focus[data-flux-control] {
         border: 0;
     }
 
+    /* Muted ink on a card's fill is 3.97:1, under AA for small text, so a card's labels and quiet lines use the subtle ink, as a stat card's do (P5-R35). */
     .admin-table tbody td[data-label]::before {
         content: attr(data-label);
         flex: 0 0 6.5rem;
-        color: var(--color-ink-muted);
+        color: var(--color-ink-subtle);
         font-size: 0.875rem;
+    }
+
+    .admin-table tbody .text-ink-muted {
+        color: var(--color-ink-subtle);
     }
 
     .admin-table tbody td:first-child::before,
