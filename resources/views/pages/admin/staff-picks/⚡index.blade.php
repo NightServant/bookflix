@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Library\SaveStaffPick;
+use App\Livewire\AdminTablePage;
 use App\Models\Collection;
 use App\Models\Media;
 use Flux\Flux;
@@ -12,17 +13,14 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
-use Livewire\Component;
-use Livewire\WithPagination;
 
 /*
  * Staff picks (P10-R3): the collections admins make. Switched on, each shows to every reader as a themed row on Discover and Home (see
  * EditorialCollections); switched off, it stays here as a draft. Readers' collections are private and never listed. The editor (a flyout) sets the
- * name, description, the switch and the stories in order; only stories every reader may see can be added (see SaveStaffPick).
+ * name, description, the switch and the stories in order; only stories every reader may see can be added (see SaveStaffPick). The list (A4) is the
+ * shared admin table: a search over the name (`q`), the switch's state, ten a page; the editor's own story search is `storySearch`, apart from it.
  */
-new #[Title('Staff picks')] class extends Component {
-    use WithPagination;
-
+new #[Title('Staff picks')] class extends AdminTablePage {
     private const RESULTS = 6;
 
     #[Url]
@@ -43,16 +41,27 @@ new #[Title('Staff picks')] class extends Component {
     #[Locked]
     public array $storyIds = [];
 
-    public string $search = '';
+    /** The editor's search for stories to add. */
+    public string $storySearch = '';
 
     public function boot(): void
     {
         Gate::authorize('access-admin');
     }
 
-    public function updatedShow(): void
+    protected function sortable(): array
     {
-        $this->resetPage();
+        return ['name', 'updated_at'];
+    }
+
+    protected function defaultSort(): string
+    {
+        return '-updated_at';
+    }
+
+    protected function filterProperties(): array
+    {
+        return ['show'];
     }
 
     /**
@@ -63,14 +72,33 @@ new #[Title('Staff picks')] class extends Component {
     #[Computed]
     public function collections(): LengthAwarePaginator
     {
-        return $this->picks()
-            ->when($this->show === 'shown', fn (Builder $query) => $query->where('is_editorial', true))
-            ->when($this->show === 'off', fn (Builder $query) => $query->where('is_editorial', false))
+        $show = $this->choice($this->show, ['shown', 'off'], '');
+
+        $query = $this->picks()
+            ->when($show === 'shown', fn (Builder $query) => $query->where('is_editorial', true))
+            ->when($show === 'off', fn (Builder $query) => $query->where('is_editorial', false))
+            ->when($this->like(), fn (Builder $query, string $like) => $query->where('name', 'ilike', $like))
             ->select(['id', 'user_id', 'name', 'description', 'is_editorial', 'updated_at'])
             ->with('user:id,name')
-            ->withCount('items')
-            ->orderByDesc('updated_at')->orderByDesc('id')
-            ->paginate(25);
+            ->withCount('items');
+
+        return $this->paginated($this->ordered($query));
+    }
+
+    /**
+     * The ten picks with the most stories, for the chart.
+     *
+     * @return array{labels: list<string>, datasets: list<array{label: string, data: list<int>}>}
+     */
+    #[Computed]
+    public function chart(): array
+    {
+        $picks = $this->picks()->select(['id', 'name'])->withCount('items')->orderByDesc('items_count')->orderBy('name')->limit(10)->get();
+
+        return [
+            'labels' => $picks->pluck('name')->all(),
+            'datasets' => [['label' => __('Stories'), 'data' => $picks->pluck('items_count')->map(fn ($count): int => (int) $count)->all()]],
+        ];
     }
 
     /**
@@ -105,7 +133,7 @@ new #[Title('Staff picks')] class extends Component {
     #[Computed]
     public function results(): EloquentCollection
     {
-        $term = trim($this->search);
+        $term = trim($this->storySearch);
 
         if (mb_strlen($term) < 2) {
             return new EloquentCollection;
@@ -181,7 +209,7 @@ new #[Title('Staff picks')] class extends Component {
             $this->storyIds[] = $media->id;
         }
 
-        $this->search = '';
+        $this->storySearch = '';
     }
 
     public function removeStory(int $mediaId): void
@@ -234,12 +262,12 @@ new #[Title('Staff picks')] class extends Component {
     {
         $this->resetEditor();
         Flux::modal('staff-pick-editor')->close();
-        unset($this->collections, $this->counts);
+        unset($this->collections, $this->counts, $this->chart);
     }
 
     private function resetEditor(): void
     {
-        $this->reset('editing', 'editingId', 'name', 'description', 'shown', 'storyIds', 'search');
+        $this->reset('editing', 'editingId', 'name', 'description', 'shown', 'storyIds', 'storySearch');
         $this->resetValidation();
     }
 
@@ -259,55 +287,63 @@ new #[Title('Staff picks')] class extends Component {
 
 @php
     $counts = $this->counts;
-    $chip = 'focus-ring inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-meta';
+    $collections = $this->collections;
+    $shownFilter = $this->choice($show, ['shown', 'off'], '');
 @endphp
 
 <section class="py-8">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <x-admin-header :title="__('Staff picks')" :description="__('Collections the Bookflix editors make. Switched on, each one shows to every reader as a themed row on Discover and Home. Readers’ own collections are private and never listed here.')" />
-        <x-cta variant="light" icon="plus" wire:click="create">{{ __('New staff pick') }}</x-cta>
-    </div>
+    <x-admin-header :title="__('Staff picks')" :description="__('Collections the Bookflix editors make. Switched on, each one shows to every reader as a themed row on Discover and Home. Readers’ own collections are private and never listed here.')">
+        <x-slot:actions>
+            <x-cta variant="primary" icon="plus" wire:click="create">{{ __('New staff pick') }}</x-cta>
+        </x-slot:actions>
+    </x-admin-header>
 
-    <div role="group" aria-label="{{ __('Show') }}" class="mt-6 flex flex-wrap gap-2">
-        @foreach (['' => [__('All'), $counts['all']], 'shown' => [__('Shown to readers'), $counts['shown']], 'off' => [__('Off'), $counts['all'] - $counts['shown']]] as $value => [$label, $total])
-            <button type="button" wire:click="$set('show', '{{ $value }}')" aria-pressed="{{ $show === $value ? 'true' : 'false' }}" @class([$chip, 'bg-ink text-canvas' => $show === $value, 'bg-surface-card text-ink hover:bg-hairline' => $show !== $value])>
-                @if ($show === $value)<flux:icon name="check" variant="micro" class="size-4" />@endif
-                {{ $label }} <span class="tabular-nums">{{ Number::format($total) }}</span>
-            </button>
-        @endforeach
-    </div>
+    <x-admin.figures>
+        <x-slot:stats>
+            <x-admin.stat-card :title="__('Staff picks')" :value="$counts['all']" />
+            <x-admin.stat-card :title="__('Shown to readers')" :value="$counts['shown']" :subtext="__('rows on Discover and Home')" />
+            <x-admin.stat-card :title="__('Off')" :value="$counts['all'] - $counts['shown']" :subtext="__('drafts only admins see')" />
+        </x-slot:stats>
+        <x-slot:chart>
+            <x-admin.chart-card :title="__('Stories per pick')" type="bar" :axis="__('Staff pick')" :description="__('The ten staff picks with the most stories.')" :labels="$this->chart['labels']" :datasets="$this->chart['datasets']" />
+        </x-slot:chart>
+    </x-admin.figures>
 
-    @if ($this->collections->isEmpty())
-        <x-admin-empty class="mt-6 rounded-card bg-surface-card" icon="star" :title="__('No staff picks yet')" :description="__('Make one with New staff pick: name it, add stories, and switch it on when it is ready.')" />
-    @else
-        {{-- A table from md up; below it each collection is a card, each cell named by its data-label (the header row is hidden there). --}}
-        <flux:table class="mt-6 table-auto! max-md:block max-md:whitespace-normal! max-md:[&_tbody]:block max-md:[&_thead]:hidden max-md:[&_tr]:block max-md:[&_td]:block max-md:[&_td]:border-0 max-md:[&_td]:px-0">
+    <x-admin-toolbar search="search" :placeholder="__('Search staff picks')" class="mt-6">
+        <nav aria-label="{{ __('Show') }}" class="flex flex-wrap gap-2">
+            @foreach (['' => __('All'), 'shown' => __('Shown to readers'), 'off' => __('Off')] as $value => $label)
+                <x-chip wire:key="show-{{ $value ?: 'all' }}" :href="route('admin.staff-picks', array_filter(['show' => $value]))" wire:click.prevent="$set('show', '{{ $value }}')" :active="$shownFilter === $value" class="min-h-11 px-4">{{ $label }}</x-chip>
+            @endforeach
+        </nav>
+    </x-admin-toolbar>
+
+    <x-admin-table :label="__('Staff picks')" :paginator="$collections" :noun="__('staff pick|staff picks')" class="mt-4">
+        <flux:table>
             <flux:table.columns>
-                <flux:table.column>{{ __('Collection') }}</flux:table.column>
+                <flux:table.column sortable :sorted="$this->sortedBy('name')" :direction="$this->sortDirection()" wire:click="sortBy('name')">{{ __('Collection') }}</flux:table.column>
                 <flux:table.column>{{ __('Made by') }}</flux:table.column>
                 <flux:table.column>{{ __('Stories') }}</flux:table.column>
-                <flux:table.column>{{ __('Updated') }}</flux:table.column>
+                <flux:table.column sortable :sorted="$this->sortedBy('updated_at')" :direction="$this->sortDirection()" wire:click="sortBy('updated_at')">{{ __('Updated') }}</flux:table.column>
                 <flux:table.column align="end">{{ __('Shown to readers') }}</flux:table.column>
             </flux:table.columns>
 
             <flux:table.rows>
-                @foreach ($this->collections as $collection)
-                    @php $cell = 'max-md:flex! max-md:gap-4 max-md:py-1 max-md:before:w-24 max-md:before:shrink-0 max-md:before:text-ink-subtle max-md:before:content-[attr(data-label)]'; @endphp
-                    <flux:table.row wire:key="collection-{{ $collection->id }}" class="max-md:mb-4 max-md:rounded-card max-md:bg-surface-card max-md:p-4">
-                        <flux:table.cell class="md:max-w-96 md:whitespace-normal!">
-                            <button type="button" wire:click="edit({{ $collection->id }})" class="focus-ring block min-h-11 cursor-pointer rounded-control text-start">
-                                <span class="block text-body text-ink hover:underline">{{ $collection->name }}</span>
+                @forelse ($collections as $collection)
+                    <flux:table.row wire:key="collection-{{ $collection->id }}">
+                        <flux:table.cell data-label="{{ __('Collection') }}" class="md:max-w-96">
+                            <button type="button" wire:click="edit({{ $collection->id }})" class="focus-ring block min-h-11 w-full min-w-0 cursor-pointer rounded-control text-start">
+                                <span class="admin-truncate text-body text-ink hover:underline" title="{{ $collection->name }}">{{ $collection->name }}</span>
                                 @if ($collection->description)
-                                    <span class="block line-clamp-1 text-meta text-ink-subtle">{{ $collection->description }}</span>
+                                    <span class="admin-truncate text-meta text-ink-subtle">{{ $collection->description }}</span>
                                 @endif
                                 <span class="sr-only">{{ __('Edit') }}</span>
                             </button>
                         </flux:table.cell>
-                        <flux:table.cell data-label="{{ __('Made by') }}" class="{{ $cell }}">{{ $collection->user?->name }}</flux:table.cell>
-                        <flux:table.cell data-label="{{ __('Stories') }}" class="{{ $cell }} tabular-nums">{{ Number::format($collection->items_count) }}</flux:table.cell>
-                        <flux:table.cell data-label="{{ __('Updated') }}" class="{{ $cell }}">{{ $collection->updated_at?->diffForHumans() }}</flux:table.cell>
-                        <flux:table.cell data-label="{{ __('Shown to readers') }}" class="{{ $cell }} max-md:items-center">
-                            <div class="flex items-center gap-3 md:justify-end max-md:flex-1 max-md:justify-end">
+                        <flux:table.cell data-label="{{ __('Made by') }}">{{ $collection->user?->name }}</flux:table.cell>
+                        <flux:table.cell data-label="{{ __('Stories') }}" class="tabular-nums">{{ Number::format($collection->items_count) }}</flux:table.cell>
+                        <flux:table.cell data-label="{{ __('Updated') }}">{{ $collection->updated_at?->diffForHumans() }}</flux:table.cell>
+                        <flux:table.cell data-label="{{ __('Shown to readers') }}" class="admin-actions">
+                            <div class="flex items-center gap-3 md:justify-end">
                                 <button
                                     type="button"
                                     role="switch"
@@ -326,17 +362,20 @@ new #[Title('Staff picks')] class extends Component {
                             </div>
                         </flux:table.cell>
                     </flux:table.row>
-                @endforeach
+                @empty
+                    <flux:table.row>
+                        <flux:table.cell colspan="5">
+                            @if ($counts['all'] === 0)
+                                <x-admin-empty icon="star" :title="__('No staff picks yet')" :description="__('Make one with New staff pick: name it, add stories, and switch it on when it is ready.')" />
+                            @else
+                                <x-admin-empty icon="star" :title="__('No staff picks match')" :description="__('Try another name, or show every pick.')" />
+                            @endif
+                        </flux:table.cell>
+                    </flux:table.row>
+                @endforelse
             </flux:table.rows>
         </flux:table>
-
-        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p class="text-meta text-ink-subtle">
-                {{ trans_choice(':count staff pick|:count staff picks', $counts['all'], ['count' => Number::format($counts['all'])]) }} · {{ __(':count shown to readers', ['count' => Number::format($counts['shown'])]) }}
-            </p>
-            <x-pager :paginator="$this->collections" class="justify-end" />
-        </div>
-    @endif
+    </x-admin-table>
 
     {{-- The editor: a flyout (a native modal <dialog>: focus moves in, Escape closes, focus goes back to what opened it). --}}
     <flux:modal name="staff-pick-editor" variant="flyout" :closable="false" class="w-full max-w-lg text-ink shadow-overlay!" x-on:close="$wire.editing && $wire.cancel()">
@@ -368,8 +407,8 @@ new #[Title('Staff picks')] class extends Component {
 
                 <div class="relative mt-2">
                     {{-- Escape in a filled search clears it (and its results) instead of closing the editor and losing the draft; empty, it closes as usual. --}}
-                    <flux:input type="search" icon="magnifying-glass" wire:model.live.debounce.300ms="search" :placeholder="__('Add a story by title or author')" :aria-label="__('Add a story by title or author')" autocomplete="off"
-                        x-on:keydown.escape="if ($el.value !== '') { $event.preventDefault(); $event.stopPropagation(); $el.value = ''; $wire.set('search', '') }" />
+                    <flux:input type="search" icon="magnifying-glass" wire:model.live.debounce.300ms="storySearch" :placeholder="__('Add a story by title or author')" :aria-label="__('Add a story by title or author')" autocomplete="off"
+                        x-on:keydown.escape="if ($el.value !== '') { $event.preventDefault(); $event.stopPropagation(); $el.value = ''; $wire.set('storySearch', '') }" />
 
                     @if ($this->results->isNotEmpty())
                         <ul class="mt-1 rounded-card border border-hairline bg-surface-deep p-1" aria-label="{{ __('Stories found') }}">
@@ -387,7 +426,7 @@ new #[Title('Staff picks')] class extends Component {
                                 </li>
                             @endforeach
                         </ul>
-                    @elseif (mb_strlen(trim($search)) >= 2)
+                    @elseif (mb_strlen(trim($storySearch)) >= 2)
                         <p class="mt-2 text-meta text-ink-subtle" role="status">{{ __('No story every reader may see matches that.') }}</p>
                     @endif
                 </div>
@@ -423,15 +462,26 @@ new #[Title('Staff picks')] class extends Component {
 
             <div class="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-5">
                 @if ($editingId)
-                    <x-cta variant="danger" type="button" wire:click="delete" wire:confirm="{{ __('Delete :name? Its stories are not deleted.', ['name' => $name]) }}">{{ __('Delete') }}</x-cta>
+                    <x-cta variant="danger" icon="trash" type="button" x-on:click="$flux.modal('delete-staff-pick').show()" data-test="delete-staff-pick-button">{{ __('Delete') }}</x-cta>
                 @else
                     <span></span>
                 @endif
                 <div class="flex gap-3">
-                    <x-cta variant="secondary" type="button" wire:click="cancel">{{ __('Cancel') }}</x-cta>
-                    <x-cta variant="light" type="submit">{{ __('Save') }}</x-cta>
+                    <x-cta variant="outline" type="button" wire:click="cancel">{{ __('Cancel') }}</x-cta>
+                    <x-cta variant="primary" type="submit">{{ __('Save') }}</x-cta>
                 </div>
             </div>
         </form>
     </flux:modal>
+
+    {{-- Beside the flyout, not in it, so the question opens over the editor and closing it leaves the editor as it was. --}}
+    @if ($editingId)
+        <x-confirm-dialog
+            name="delete-staff-pick"
+            :title="__('Delete :name?', ['name' => $name])"
+            :body="__('The staff pick and its list are deleted, and readers stop seeing its row. Its stories are not deleted.')"
+            :confirm="__('Delete staff pick')"
+            action="delete"
+        />
+    @endif
 </section>

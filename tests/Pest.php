@@ -152,6 +152,26 @@ function adminNav(string $html): array
 }
 
 /**
+ * The link tabs above an admin page: label, href and whether it is the current page.
+ *
+ * @return list<array{label: string, href: string, current: bool}>
+ */
+function adminTabs(string $html): array
+{
+    $tabs = [];
+
+    foreach (htmlQuery($html, '//nav[@aria-label="Section pages"]/a') as $link) {
+        $tabs[] = [
+            'label' => trim($link->firstChild->textContent),
+            'href' => $link->getAttribute('href'),
+            'current' => $link->getAttribute('aria-current') === 'page',
+        ];
+    }
+
+    return $tabs;
+}
+
+/**
  * A response the ML service and Laravel agree on (`tests/Fixtures/ml-contracts/`); the Python tests check the same files.
  *
  * @return array<string, mixed>

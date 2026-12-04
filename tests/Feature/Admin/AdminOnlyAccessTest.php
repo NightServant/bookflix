@@ -57,7 +57,7 @@ dataset('admin pages', [
     'admin.models.compare' => ['admin.models.compare', fn () => []],
     'admin.staff-picks' => ['admin.staff-picks', fn () => []],
     'admin.content' => ['admin.content', fn () => []],
-    'settings.edit' => ['settings.edit', fn () => []],
+    'admin.settings' => ['admin.settings', fn () => []],
 ]);
 
 test('an admin is sent to the admin dashboard from every reader page', function (string $name, Closure $parameters) {
@@ -100,10 +100,12 @@ test('an admin reaches every admin page and the settings page', function (string
     $this->get(route($name, $parameters()))->assertOk();
 })->with('admin pages');
 
-test('an admin still sees covers and the old settings URLs', function () {
+test('an admin still sees covers, and the settings URLs lead to the admin settings page', function () {
     $this->actingAs(User::factory()->admin()->create());
 
-    $this->get('/settings/profile')->assertRedirect('/settings#profile');
+    // The security URL keeps its fragment through the next redirect, so an admin lands on the admin page's own Security section.
+    $this->get('/settings')->assertRedirect(route('admin.settings'));
+    $this->get('/settings/profile')->assertRedirect(route('admin.settings'));
     $this->get('/settings/security')->assertRedirect('/settings#security');
     expect($this->get(route('covers.show', Media::factory()->create()))->getStatusCode())->not->toBe(403);
 });
@@ -159,8 +161,8 @@ test('an admin keeps the admin components', function () {
 test('an admin has no reading profile on the profile page and cannot save one', function () {
     $admin = User::factory()->admin()->create();
 
-    $this->actingAs($admin)->get(route('settings.edit'))->assertOk()
-        ->assertSee('Name and Email')
+    $this->actingAs($admin)->get(route('admin.settings'))->assertOk()
+        ->assertSee('Profile')
         ->assertDontSee('Reading Profile')
         ->assertDontSee('how you like to read');
 

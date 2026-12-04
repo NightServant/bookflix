@@ -21,4 +21,6 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])
         Route::livewire('models/compare/{name?}', 'pages::admin.models.compare')->name('models.compare');
         Route::livewire('users', 'pages::admin.users.index')->name('users');
         Route::livewire('reports', 'pages::admin.moderation.index')->name('moderation');
+        // The admin's own settings (A6): the name, a read-only email and the reader settings' Security section.
+        Route::livewire('settings', 'pages::admin.settings')->name('settings');
     });

@@ -1,5 +1,4 @@
-{{-- One sidebar item: `$item` and `$counts` come from layouts/admin. The count is a badge beside the label; a zero count shows none. --}}
-@php($count = isset($item['count']) ? ($counts[$item['count']] ?? 0) : 0)
+{{-- One sidebar destination: `$item` and `$count` (the sum of its AdminCounts figures) come from layouts/admin. The count is a badge beside the label; a zero count shows none. --}}
 <flux:sidebar.item
     :icon="$item['icon']"
     :href="route($item['route'])"

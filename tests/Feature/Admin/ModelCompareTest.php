@@ -100,14 +100,15 @@ test('each model shows the metrics its evaluation records', function () {
     Livewire::test('pages::admin.models.compare', ['name' => 'ltr'])->assertSee('Hybrid NDCG@10')->assertSee('0.280')->assertSee('Not promoted: NDCG@10 is not above the hybrid order');
 });
 
-test('the models page links to the comparison, and the sidebar keeps Models current there', function () {
+test('the models page links to the comparison, and Operations and its Models tab stay current there', function () {
     $this->actingAs(User::factory()->admin()->create());
     Http::fake(['*/health' => Http::response(['status' => 'ok'])]);
 
     $this->get(route('admin.models'))->assertSee(route('admin.models.compare'), false);
 
-    $current = collect(adminNav($this->get(route('admin.models.compare'))->getContent()))->firstWhere('current', true);
-    expect($current['label'] ?? null)->toBe('Models');
+    $html = $this->get(route('admin.models.compare'))->getContent();
+    expect(collect(adminNav($html))->firstWhere('current', true)['label'] ?? null)->toBe('Operations')
+        ->and(collect(adminTabs($html))->firstWhere('current', true)['label'] ?? null)->toBe('Models');
 });
 
 test('the page re-authorizes on every request', function () {

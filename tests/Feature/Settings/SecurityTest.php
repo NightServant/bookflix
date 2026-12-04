@@ -210,8 +210,8 @@ test('an account without the security section has no password dialog', function 
     expect(htmlQuery($html, '//form[@data-password-dialog]')->length)->toBe(0);
 });
 
-test('an admin keeps the security section with the dialog', function () {
-    $html = $this->actingAs(User::factory()->admin()->create())->get(route('settings.edit'))->getContent();
+test('an admin keeps the security section with the dialog, on the admin settings page', function () {
+    $html = $this->actingAs(User::factory()->admin()->create())->get(route('admin.settings'))->getContent();
 
     expect(htmlQuery($html, '//section[@id="security"]')->length)->toBe(1)
         ->and(htmlQuery($html, '//form[@data-password-dialog]')->length)->toBe(1);

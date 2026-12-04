@@ -49,3 +49,18 @@ test('an icon is 20px, sits one 10px gap from the label, and an icon-only cta is
         ->hover('@only')->wait(0.4)
         ->assertScript('getComputedStyle(document.querySelector("[data-test=only]")).boxShadow.includes("229, 9, 20")', false);
 });
+
+test('the outline cta is a hairline border on no fill, with the ink label', function () {
+    $path = componentPage(<<<'BLADE'
+        <div class="flex flex-wrap items-start gap-4 bg-canvas p-4">
+            <x-cta variant="outline" icon="arrows-right-left" data-test="outline">Compare</x-cta>
+        </div>
+        BLADE);
+
+    visit($path)->wait(1)
+        ->assertScript('getComputedStyle(document.querySelector("[data-test=outline]")).borderTopColor', 'rgb(65, 65, 65)')
+        ->assertScript('getComputedStyle(document.querySelector("[data-test=outline]")).backgroundColor', 'rgba(0, 0, 0, 0)')
+        ->assertScript('document.querySelector("[data-test=outline]").getBoundingClientRect().height', 44)
+        ->hover('@outline')->wait(0.4)
+        ->assertScript('getComputedStyle(document.querySelector("[data-test=outline]")).boxShadow.includes("229, 9, 20")', false);
+});

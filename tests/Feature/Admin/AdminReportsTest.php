@@ -138,3 +138,61 @@ test('the page reads a fixed number of queries however many cards it shows', fun
 
     expect($count(5))->toBe($count(1));
 });
+
+test('the report figures count what waits, since when, and what was hidden and dismissed this month', function () {
+    Report::factory()->count(2)->of(Review::factory()->create())->create(['created_at' => now()->subDays(4)]);
+    Report::factory()->of(Review::factory()->create())->create();
+    Report::factory()->of(Review::factory()->create())->create(['status' => ReportStatus::Actioned, 'handled_at' => now()->subDays(2), 'handled_by' => $this->admin->id]);
+    Report::factory()->of(Review::factory()->create())->create(['status' => ReportStatus::Dismissed, 'handled_at' => now()->subDays(40), 'handled_by' => $this->admin->id]);
+    $this->actingAs($this->admin);
+
+    $page = reportsPage();
+    $html = $page->html();
+    $chart = $page->instance()->chart;
+    $card = fn (string $title) => '//*[@data-test="stat-card"][p[1][normalize-space()="'.$title.'"]]';
+
+    expect(htmlQuery($html, $card('Open').'/p[2][normalize-space()="2"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Oldest open').'/p[2][normalize-space()="4 days"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Hidden').'/p[2][normalize-space()="1"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Dismissed').'/p[2][normalize-space()="0"]')->length)->toBe(1)
+        ->and(array_column($chart['datasets'], 'label'))->toBe(['Opened', 'Handled'])
+        ->and(array_sum($chart['datasets'][0]['data']))->toBe(5)
+        ->and(array_sum($chart['datasets'][1]['data']))->toBe(1);
+});
+
+test('the status tabs, the type, the reason and the search narrow the cards together, ten a page', function () {
+    foreach (range(1, 11) as $i) {
+        Report::factory()->of(Review::factory()->create())->create(['reason' => ReportReason::Spam, 'details' => 'Selling pills', 'created_at' => now()->subMinutes(20 - $i)]);
+    }
+    Report::factory()->of(Review::factory()->create())->create(['reason' => ReportReason::Abuse, 'details' => 'Selling pills']);
+    Report::factory()->of(ExternalReview::factory()->create())->create(['reason' => ReportReason::Spam, 'details' => 'Selling pills']);
+    Report::factory()->of(Review::factory()->create())->create(['reason' => ReportReason::Spam, 'details' => 'Just rude']);
+    $this->actingAs($this->admin);
+
+    $page = reportsPage(['type' => 'review', 'reason' => 'spam', 'q' => 'pills', 'page' => 2]);
+
+    expect($page->instance()->cards->total())->toBe(11)->and($page->instance()->cards)->toHaveCount(1);
+    $page->assertSee('Showing 11–11 of 11 reported things');
+    expect(reportsPage(['status' => 'dismissed', 'type' => 'review'])->instance()->cards->total())->toBe(0);
+});
+
+test('each card\'s Hide asks first in a dialog of its own, and hiding one card leaves the others open', function () {
+    $first = Report::factory()->of(Review::factory()->create())->create(['created_at' => now()->subDay()]);
+    $second = Report::factory()->of(Review::factory()->create())->create();
+    $this->actingAs($this->admin);
+
+    $html = reportsPage()->html();
+
+    foreach ([$first, $second] as $report) {
+        expect(htmlQuery($html, '//*[@data-modal="hide-report-'.$report->id.'"]//*[@data-test="confirm-hide-report-'.$report->id.'"][@*[name()="wire:click"]="hide('.$report->id.')"]')->length)->toBe(1)
+            ->and(htmlQuery($html, '//*[@data-test="confirm-hide-report-'.$report->id.'"][contains(@class, "text-red-400!")]')->length)->toBe(1);
+    }
+
+    expect(htmlQuery($html, '//*[@data-report-card]//button[normalize-space()="Dismiss"][contains(@class, "shadow-glow-brand")]')->length)->toBe(0)
+        ->and($html)->not->toContain('wire:confirm');
+
+    reportsPage()->call('hide', $first->id);
+
+    expect($first->fresh()->status)->toBe(ReportStatus::Actioned)
+        ->and($second->fresh()->status)->toBe(ReportStatus::Open);
+});

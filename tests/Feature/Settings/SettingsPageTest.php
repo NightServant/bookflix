@@ -93,11 +93,13 @@ test('the page names its sections in order and the nav links to each', function 
         ->toBe(['Profile', 'Reading', 'Privacy', 'Security', 'Account']);
 });
 
-test('an admin sees profile, security and account only, with no reader fields', function () {
-    $html = $this->actingAs(User::factory()->admin()->create())->get(route('settings.edit'))->assertOk()->getContent();
+test('an admin is sent to the admin settings page: profile and security only, no email field and no reader fields', function () {
+    $this->actingAs(User::factory()->admin()->create())->get(route('settings.edit'))->assertRedirect(route('admin.settings'));
 
-    expect(settingsSections($html))->toBe(['profile', 'security', 'account'])
-        ->and(settingsModelNames($html))->toContain('name')->toContain('email')->not->toContain('current_password')
+    $html = $this->get(route('admin.settings'))->assertOk()->getContent();
+
+    expect(settingsSections($html))->toBe(['profile', 'security'])
+        ->and(settingsModelNames($html))->toContain('name')->not->toContain('email')->not->toContain('current_password')
         ->not->toContain('bio')->not->toContain('genres')->not->toContain('personalizationEnabled')->not->toContain('showMature')->not->toContain('preferredLanguages');
 });
 
@@ -133,7 +135,8 @@ test('the old routes keep their guards', function () {
         $this->actingAs($admin)->get(route($name))->assertRedirect(route('admin.index'));
     }
 
-    $this->actingAs($admin)->get(route('profile.edit'))->assertRedirect('/settings#profile');
+    // The profile URL sends an admin to the admin settings page; the security URL keeps its fragment through /settings, which does the same.
+    $this->actingAs($admin)->get(route('profile.edit'))->assertRedirect(route('admin.settings'));
     $this->actingAs($admin)->get(route('security.edit'))->assertRedirect('/settings#security');
 
     // The passkey endpoints point at the section.

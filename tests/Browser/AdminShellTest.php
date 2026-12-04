@@ -33,17 +33,25 @@ test('the sidebar drawer opens from the menu button and closes by keyboard, trap
 
     $page->keys(':focus', 'Enter')->wait(0.6)
         ->assertScript('document.querySelector("[data-flux-sidebar]").getBoundingClientRect().left >= 0', true)
-        ->assertScript($inDrawer, true);
+        ->assertScript($inDrawer, true)
+        ->assertScript('document.querySelector("[data-flux-header]").inert && document.querySelector("[data-flux-main]").inert', true);
 
-    // Focus stays inside the open drawer however far the person tabs.
+    // Focus stays inside the open drawer however far the person tabs, forwards or back: Tab wraps from its last control to its first.
     foreach (range(1, 14) as $step) {
         $page->keys(':root', 'Tab');
+    }
+
+    $page->assertScript($inDrawer, true);
+
+    foreach (range(1, 14) as $step) {
+        $page->keys(':root', 'Shift+Tab');
     }
 
     $page->assertScript($inDrawer, true)
         ->keys(':root', 'Escape')->wait(0.6)
         ->assertScript('document.querySelector("[data-flux-sidebar]").getBoundingClientRect().right <= 0', true)
-        ->assertScript('document.activeElement.getAttribute("aria-label") === "Open menu"', true);
+        ->assertScript('document.activeElement.getAttribute("aria-label") === "Open menu"', true)
+        ->assertScript('document.querySelector("[data-flux-header]").inert || document.querySelector("[data-flux-main]").inert', false);
 });
 
 test('the admin pages pass the audit with no console errors, on desktop and on a phone', function (string $viewport) {
@@ -53,7 +61,7 @@ test('the admin pages pass the audit with no console errors, on desktop and on a
     Collection::factory()->editorial()->create();
     Collection::factory()->create();
 
-    foreach (['/admin', '/admin/providers', '/admin/duplicates', '/admin/classifications', '/admin/staff-picks', '/admin/content', '/admin/models'] as $path) {
+    foreach (['/admin', '/admin/providers', '/admin/duplicates', '/admin/classifications', '/admin/staff-picks', '/admin/content', '/admin/models', '/admin/media', '/admin/users', '/admin/reports', '/admin/settings'] as $path) {
         visit($path, $this->viewports[$viewport])->wait(1)
             ->assertNoJavaScriptErrors()->assertNoAccessibilityIssues();
     }
