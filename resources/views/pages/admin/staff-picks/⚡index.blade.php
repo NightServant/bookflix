@@ -1,7 +1,7 @@
 <?php
 
 use App\Actions\Library\SaveStaffPick;
-use App\Livewire\Concerns\AdminTable;
+use App\Livewire\AdminTablePage;
 use App\Models\Collection;
 use App\Models\Media;
 use Flux\Flux;
@@ -13,7 +13,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
 /*
  * Staff picks (P10-R3): the collections admins make. Switched on, each shows to every reader as a themed row on Discover and Home (see
@@ -21,9 +20,7 @@ use Livewire\Component;
  * name, description, the switch and the stories in order; only stories every reader may see can be added (see SaveStaffPick). The list (A4) is the
  * shared admin table: a search over the name (`q`), the switch's state, ten a page; the editor's own story search is `storySearch`, apart from it.
  */
-new #[Title('Staff picks')] class extends Component {
-    use AdminTable;
-
+new #[Title('Staff picks')] class extends AdminTablePage {
     private const RESULTS = 6;
 
     #[Url]
@@ -308,7 +305,7 @@ new #[Title('Staff picks')] class extends Component {
             <x-admin.stat-card :title="__('Off')" :value="$counts['all'] - $counts['shown']" :subtext="__('drafts only admins see')" />
         </x-slot:stats>
         <x-slot:chart>
-            <x-admin.chart-card :title="__('Stories per pick')" type="bar" :description="__('The ten staff picks with the most stories.')" :labels="$this->chart['labels']" :datasets="$this->chart['datasets']" />
+            <x-admin.chart-card :title="__('Stories per pick')" type="bar" :axis="__('Staff pick')" :description="__('The ten staff picks with the most stories.')" :labels="$this->chart['labels']" :datasets="$this->chart['datasets']" />
         </x-slot:chart>
     </x-admin.figures>
 

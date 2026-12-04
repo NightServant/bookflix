@@ -27,10 +27,19 @@ test('a chart card ships labels and datasets to Alpine and an sr-only table with
     $html = renderedComponent('<x-admin.chart-card title="Found and resolved" type="bar" :labels="[\'Mon\',\'Tue\']" :datasets="[[\'label\' => \'Found\', \'data\' => [3, 0]], [\'label\' => \'Resolved\', \'data\' => [1, 2]]]" />');
 
     expect($html)->toContain('x-data="adminChart(')->toContain('data-test="admin-chart"')->toContain('wire:ignore')
-        ->and(htmlQuery($html, '//table[contains(@class,"sr-only")]//tr')->length)->toBe(3)
-        ->and(htmlQuery($html, '//table[contains(@class,"sr-only")]/caption[normalize-space()="Found and resolved"]')->length)->toBe(1)
-        ->and(htmlQuery($html, '//table[contains(@class,"sr-only")]//tr[th="Tue"]/td[2][normalize-space()="2"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//div[contains(@class,"sr-only")]/table//tr')->length)->toBe(3)
+        ->and(htmlQuery($html, '//div[contains(@class,"sr-only")]/table/caption[normalize-space()="Found and resolved"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//div[contains(@class,"sr-only")]/table//tr[th="Tue"]/td[2][normalize-space()="2"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//div[contains(@class,"sr-only")]/table//th[@scope="col"][1][normalize-space()="Day"]')->length)->toBe(1)
         ->and(htmlQuery($html, '//canvas[@aria-hidden="true"]')->length)->toBe(1);
+});
+
+test('a chart of names heads its table with what they are, and the table sits in a visually hidden box so a long name cannot widen the page', function () {
+    $html = renderedComponent('<x-admin.chart-card title="Stories per pick" type="bar" :axis="\'Staff pick\'" :labels="[str_repeat(\'Pick\', 25)]" :datasets="[[\'label\' => \'Stories\', \'data\' => [3]]]" />');
+
+    expect(htmlQuery($html, '//div[contains(@class,"sr-only")]/table//th[@scope="col"][1][normalize-space()="Staff pick"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//table[contains(@class,"sr-only")]')->length)->toBe(0)
+        ->and(htmlQuery($html, '//div[contains(@class,"sr-only")]/table//th[@scope="row"][normalize-space()="'.str_repeat('Pick', 25).'"]')->length)->toBe(1);
 });
 
 test('a chart card names its days as short dates', function () {

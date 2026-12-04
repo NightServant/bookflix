@@ -33,11 +33,12 @@ test('Escape in a filled story search clears it and keeps the editor open; Escap
 
 test('Delete asks first over the editor; Cancel keeps the pick, Confirm deletes that pick only', function () {
     Collection::factory()->create(['user_id' => $this->admin->id, 'name' => 'Pick A', 'updated_at' => now()->subDay()]);
-    Collection::factory()->create(['user_id' => $this->admin->id, 'name' => 'Pick B', 'updated_at' => now()]);
+    $b = Collection::factory()->create(['user_id' => $this->admin->id, 'name' => 'Pick B', 'updated_at' => now()]);
     $rows = '[data-test="admin-table-count"]';
     $page = visit('/admin/staff-picks', ['viewport' => ['width' => 1440, 'height' => 900]])->wait(0.6);
 
-    $page->click('Pick B')->wait(0.6)
+    // The row's own button: the name also sits in the chart's hidden table, which a click by text would find first.
+    $page->click("button[wire\\:click=\"edit({$b->id})\"]")->wait(0.6)
         ->assertValue('input[wire\\:model="name"]', 'Pick B')
         ->click('[data-test="delete-staff-pick-button"]')->wait(0.6)
         ->assertSee('Delete Pick B?')

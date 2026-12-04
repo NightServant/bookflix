@@ -29,6 +29,13 @@ const TONES = {
 
 const ORDER = ['accent', 'subtle', 'success', 'muted'];
 
+// Chart.js calls a tick callback with the chart's scale as `this`.
+function shortLabel(value) {
+    const label = String(this.getLabelForValue(value));
+
+    return label.length > 18 ? `${label.slice(0, 17)}…` : label;
+}
+
 export function drawAdminChart(canvas, { type, labels, datasets }) {
     const grid = token('--color-hairline', '#414141');
     const muted = token('--color-ink-subtle', '#b3b3b3');
@@ -72,7 +79,8 @@ export function drawAdminChart(canvas, { type, labels, datasets }) {
                 tooltip: { displayColors: datasets.length > 1 },
             },
             scales: {
-                x: { stacked, grid: { display: false }, border: { color: grid }, ticks: { color: muted, maxRotation: 0, autoSkip: true, maxTicksLimit: 6 } },
+                // A long name (a staff pick's) is shortened along the axis; its tooltip and the card's table keep it whole.
+                x: { stacked, grid: { display: false }, border: { color: grid }, ticks: { color: muted, maxRotation: 0, autoSkip: true, maxTicksLimit: 6, callback: shortLabel } },
                 y: { stacked, beginAtZero: true, grid: { color: grid }, border: { display: false }, ticks: { color: muted, precision: 0, maxTicksLimit: 5 } },
             },
         },

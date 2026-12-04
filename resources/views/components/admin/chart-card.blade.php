@@ -1,9 +1,10 @@
-@props(['title', 'type' => 'line', 'labels' => [], 'datasets' => [], 'description' => null])
+@props(['title', 'type' => 'line', 'labels' => [], 'datasets' => [], 'description' => null, 'axis' => null])
 
 {{--
     One chart on an admin page (A4, A5). `labels` are the days (Y-m-d) or names along the bottom; `datasets` are {label, data, stack?, tone?}, one
-    number per label. Chart.js arrives as its own chunk when the card is drawn (resources/js/admin-chart.js), in the token colours, never the brand
-    red. The canvas is hidden from assistive technology: the table under it, visually hidden, holds the same numbers.
+    number per label; `axis` names what the labels are in the table (Day unless given). Chart.js arrives as its own chunk when the card is drawn
+    (resources/js/admin-chart.js), in the token colours, never the brand red. The canvas is hidden from assistive technology: the table under
+    it, visually hidden, holds the same numbers.
 --}}
 @php
     $id = 'chart-'.Illuminate\Support\Str::slug($title);
@@ -25,25 +26,28 @@
         <canvas x-ref="canvas" aria-hidden="true"></canvas>
     </div>
 
-    <table class="sr-only">
-        <caption>{{ $title }}</caption>
-        <thead>
-            <tr>
-                <th scope="col">{{ __('Day') }}</th>
-                @foreach ($datasets as $dataset)
-                    <th scope="col">{{ $dataset['label'] }}</th>
-                @endforeach
-            </tr>
-        </thead>
-        <tbody>
-            @foreach ($shown as $index => $label)
+    {{-- In a visually hidden box: a table is never narrower than its widest cell, so it cannot carry sr-only itself. --}}
+    <div class="sr-only">
+        <table>
+            <caption>{{ $title }}</caption>
+            <thead>
                 <tr>
-                    <th scope="row">{{ $label }}</th>
+                    <th scope="col">{{ $axis ?? __('Day') }}</th>
                     @foreach ($datasets as $dataset)
-                        <td>{{ $dataset['data'][$index] ?? 0 }}</td>
+                        <th scope="col">{{ $dataset['label'] }}</th>
                     @endforeach
                 </tr>
-            @endforeach
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach ($shown as $index => $label)
+                    <tr>
+                        <th scope="row">{{ $label }}</th>
+                        @foreach ($datasets as $dataset)
+                            <td>{{ $dataset['data'][$index] ?? 0 }}</td>
+                        @endforeach
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 </section>
