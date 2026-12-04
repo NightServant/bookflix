@@ -32,7 +32,11 @@ function engineData(string $html, string $name): ?string
 }
 
 describe('access', function () {
-    test('a guest is sent to sign in', function () {
+    test('a guest reads a verified public-domain file (P7-R13), and is sent to sign in when there is nothing else', function () {
+        $this->get(route('reader.show', $this->media->slug))->assertOk()->assertSee('data-guest="1"', false);
+
+        $this->source->update(['access_type' => 'licensed', 'license' => 'CC BY 4.0']);
+
         $this->get(route('reader.show', $this->media->slug))->assertRedirect(route('login'));
     });
 

@@ -12,7 +12,8 @@ use Illuminate\Database\Eloquent\Collection;
 /**
  * Which file a reader opens for a story, and which links out the story page may show. Every file goes through ContentAccessGate, so a source the
  * gate refuses is never offered, whatever was asked for. The order: the source asked for (when the gate allows it), then the reader's own upload,
- * then a verified public-domain or licensed source; within each, EPUB before PDF before CBZ.
+ * then a verified public-domain or licensed source; within each, EPUB before PDF before CBZ. With no user (a guest) the gate leaves only verified
+ * public-domain files (P7-R13).
  */
 class SourceChooser
 {
@@ -21,7 +22,7 @@ class SourceChooser
 
     public function __construct(private readonly ContentAccessGate $gate) {}
 
-    public function for(User $user, Media $media, ?int $requested = null): ?ContentSource
+    public function for(?User $user, Media $media, ?int $requested = null): ?ContentSource
     {
         return $this->best($this->readable($user, $media), $requested);
     }
@@ -31,7 +32,7 @@ class SourceChooser
      *
      * @param  Collection<int, ContentSource>  $sources
      */
-    public function fromLoaded(User $user, Media $media, Collection $sources): ?ContentSource
+    public function fromLoaded(?User $user, Media $media, Collection $sources): ?ContentSource
     {
         return $this->best($sources
             ->filter(fn (ContentSource $source): bool => in_array($source->format, self::FORMATS, true))
@@ -60,7 +61,7 @@ class SourceChooser
      *
      * @return Collection<int, ContentSource>
      */
-    public function readable(User $user, Media $media): Collection
+    public function readable(?User $user, Media $media): Collection
     {
         return ContentSource::query()
             ->where('media_id', $media->id)

@@ -1,4 +1,4 @@
-import startProgress from './progress';
+import startProgress, { guestPlace } from './progress';
 
 /**
  * `readerChrome`: the state and behaviour of the reader page's own interface, for every format (resources/views/pages/reader/⚡show.blade.php).
@@ -109,9 +109,14 @@ export default function readerChrome(Alpine) {
 
             this.wake();
 
-            this.cleanups.push(startProgress({ url: this.container.dataset.progressUrl }));
+            this.cleanups.push(startProgress({ url: this.container.dataset.progressUrl, guestKey: this.guestKey }));
 
             this.start();
+        },
+
+        // A guest's place is kept in this browser only (P7-R13), under one key per file.
+        get guestKey() {
+            return this.container.dataset.guest ? `bookflix.guest.progress.${this.container.dataset.sourceId}` : null;
         },
 
         destroy() {
@@ -129,6 +134,15 @@ export default function readerChrome(Alpine) {
         start() {
             if (this.state === 'corrupt') {
                 return;
+            }
+
+            // A guest resumes from this browser: the engine reads its starting place from the container, as it does the server's for a reader.
+            const place = this.guestKey ? guestPlace(this.guestKey) : null;
+
+            if (place) {
+                this.container.dataset.resumeLocator = JSON.stringify(place.locator);
+                this.container.dataset.resumePercent = String(place.percent);
+                this.percent = place.percent;
             }
 
             const load = this.engine === 'pdf' ? import('./pdf') : this.engine === 'epub' ? import('./epub') : import('./pages');

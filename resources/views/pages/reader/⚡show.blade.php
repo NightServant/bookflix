@@ -26,6 +26,8 @@ use Livewire\Component;
  * sources readable by them, see SourceChooser), the signed address of the file and of a comic's pages (each asked for again, and each one re-checks
  * the access gate: a 403 is what the page turns into "no longer available"), where the reader left off, and which engine runs. The engine (EPUB, PDF,
  * comic pager, webtoon) is the browser's: its container is `wire:ignore` and carries what it needs as `data-` attributes.
+ * A guest reads too, only verified public-domain files (P7-R13): their addresses are bound to their session, and their place is kept in their
+ * browser (`data-guest`, resources/js/reader/progress.js), never on the server.
  */
 new #[Layout('layouts::reader')] class extends Component {
     /** The most comic pages one `pageUrls` call signs. */
@@ -40,7 +42,8 @@ new #[Layout('layouts::reader')] class extends Component {
     /**
      * A merged-away slug answers 301 to the story it became; a story the reader may not see is a 404 (and so is one that is gone); a story with nothing
      * this reader may open sends them back to its page, where "Where to read" says what there is, with a toast saying why (and, when they had
-     * started it, that their place is kept: a file withdrawn since is the usual reason).
+     * started it, that their place is kept: a file withdrawn since is the usual reason). A guest with nothing they may open is sent to sign in, and
+     * back here after.
      */
     public function mount(string $slug): void
     {
@@ -55,6 +58,10 @@ new #[Layout('layouts::reader')] class extends Component {
 
         $requested = request()->query('source');
         $source = app(SourceChooser::class)->for($user, $media, is_string($requested) && ctype_digit($requested) ? (int) $requested : null);
+
+        if ($source === null && $user === null) {
+            abort(redirect()->guest(route('login')));
+        }
 
         if ($source === null) {
             $started = ReadingProgress::query()->where('user_id', $user->id)->where('media_id', $media->id)->exists();
@@ -174,13 +181,18 @@ new #[Layout('layouts::reader')] class extends Component {
     }
 
     /**
-     * Where this reader left off: the locator only when it was saved in this very file (a CFI means nothing in a PDF), always the percent.
+     * Where this reader left off: the locator only when it was saved in this very file (a CFI means nothing in a PDF), always the percent. A guest's
+     * place is in their browser, so the server has none.
      *
      * @return array{locator: array<string, mixed>|null, percent: float, chapter: string|null}
      */
     #[Computed]
     public function resume(): array
     {
+        if (auth()->guest()) {
+            return ['locator' => null, 'percent' => 0.0, 'chapter' => null];
+        }
+
         $progress = ReadingProgress::query()->where('user_id', auth()->id())->where('media_id', $this->mediaId)->first();
 
         return [
@@ -219,6 +231,7 @@ new #[Layout('layouts::reader')] class extends Component {
     $percentLabel = rtrim(rtrim(number_format($percent, 1, '.', ''), '0'), '.');
     $backUrl = route('stories.show', $media->slug);
     $paged = in_array($engine, ['epub', 'pages'], true);
+    $guest = auth()->guest();
     $pageCount = in_array($engine, ['pages', 'webtoon'], true) ? $this->pageCount : null;
     $page = (int) ($resume['locator']['page'] ?? 1);
 
@@ -240,7 +253,9 @@ new #[Layout('layouts::reader')] class extends Component {
         'data-source-id' => $this->sourceId,
         'data-format' => $this->source->format->value,
         'data-wire-id' => $this->getId(),
-        'data-progress-url' => route('reader.progress', $this->sourceId, absolute: false),
+        // A guest's place is kept in the browser only (P7-R13): no address to save it to.
+        'data-progress-url' => $guest ? null : route('reader.progress', $this->sourceId, absolute: false),
+        'data-guest' => $guest ? '1' : null,
         'data-stream-url' => in_array($engine, ['epub', 'pdf'], true) ? ContentUrl::for(auth()->user(), $this->source) : null,
         'data-resume-locator' => $resume['locator'] === null ? null : json_encode($resume['locator']),
         'data-resume-percent' => $percent,
@@ -315,6 +330,10 @@ new #[Layout('layouts::reader')] class extends Component {
 
         <p data-reader="page-pill" role="status" x-text="meta" class="fixed bottom-6 start-6 z-30 rounded-full bg-surface-card px-3 py-1.5 text-legal text-ink">{{ $meta }}</p>
 
+        @if ($guest)
+            <p data-reader="guest-note" class="fixed bottom-16 start-6 z-30 max-w-[calc(100%-3rem)] truncate rounded-full bg-surface-card px-3 py-1.5 text-legal text-ink-muted">{{ __('Sign in to keep your place on every device') }}</p>
+        @endif
+
         {{-- At the end of the strip: the next episode when the series has one, otherwise a way back to the story. --}}
         <a
             data-reader="{{ $next ? 'next-episode' : 'strip-back' }}"
@@ -324,7 +343,7 @@ new #[Layout('layouts::reader')] class extends Component {
             class="focus-ring fixed end-6 bottom-6 z-30 inline-flex min-h-11 items-center gap-2 rounded-control border border-hairline bg-surface-deep ps-4 pe-3 text-body font-medium text-ink hover:bg-surface-card"
         >@if ($next){{ __('Next episode') }} <flux:icon name="chevron-right" variant="outline" class="size-5" />@else{{ __('Back to the story') }}@endif</a>
     @else
-        <x-reader.bottom-bar :format="$engine" :percent="$percent" :meta="$meta" :direction="$direction === 'rtl' ? 'rtl' : 'ltr'" />
+        <x-reader.bottom-bar :format="$engine" :percent="$percent" :meta="$meta" :direction="$direction === 'rtl' ? 'rtl' : 'ltr'" :guest="$guest" />
     @endif
 
     @if ($paged)

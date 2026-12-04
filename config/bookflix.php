@@ -155,6 +155,8 @@ return [
     'reader' => [
         'disk' => env('BOOKFLIX_READER_DISK', 'local'),
         'url_ttl_minutes' => 10,
+        // Guests reading verified public-domain books (P7-R13): file and comic-page requests a minute, per address. Signed-in readers have 600.
+        'guest_per_minute' => 120,
         'session_gap_minutes' => 10,
         'archive' => [
             'max_entries' => 2000,

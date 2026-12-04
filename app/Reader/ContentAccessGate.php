@@ -16,9 +16,14 @@ class ContentAccessGate
     /**
      * An active reader, a story that is there and not gated for them (the mature gate holds), a file that has arrived, and either a verified
      * public-domain or licensed source (any reader) or an upload verified for its owner (only the owner). A link out is never streamed.
+     * A guest (no user) is allowed only what `allowsGuest` names (P7-R13).
      */
-    public function allows(User $user, ContentSource $source): bool
+    public function allows(?User $user, ContentSource $source): bool
     {
+        if ($user === null) {
+            return $this->allowsGuest($source);
+        }
+
         if ($user->isDeactivated()) {
             return false;
         }
@@ -51,6 +56,21 @@ class ContentAccessGate
             && $source->access_type !== AccessType::UserOwned
             && $source->access_type !== AccessType::ExternalLink
             && $source->storage_path !== null;
+    }
+
+    /**
+     * The guest rule (P7-R13), a closed allow-list: a public-domain file an admin verified, ready and stored, on a story that is there and that the
+     * mature gate does not hide from someone signed out. Nothing else: not a licensed file, not an upload, not a link out.
+     */
+    private function allowsGuest(ContentSource $source): bool
+    {
+        if ($source->access_type !== AccessType::PublicDomain || ! $source->isVerified() || ! $this->hasFile($source)) {
+            return false;
+        }
+
+        $media = $source->media;
+
+        return $media !== null && ! $media->isGatedFor(null);
     }
 
     private function hasFile(ContentSource $source): bool

@@ -99,7 +99,7 @@ test('every refusal is the same with a presigning disk, and no bucket address le
     // Another reader, a guest, an unsigned and a tampered address.
     $this->actingAs(User::factory()->create())->get($url)->assertForbidden()->assertHeaderMissing('Location');
     auth()->forgetGuards();
-    $this->get($url)->assertRedirect(route('login'));
+    $this->get($url)->assertForbidden()->assertHeaderMissing('Location');
     $this->actingAs($this->reader)->get(route('reader.stream', $this->source).'?user='.$this->reader->id)->assertForbidden()->assertHeaderMissing('Location');
     $this->actingAs($this->reader)->get($url.'x')->assertForbidden()->assertHeaderMissing('Location');
 

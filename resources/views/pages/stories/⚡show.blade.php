@@ -238,7 +238,7 @@ new #[Title('Story')] class extends Component {
 
     /**
      * The file this reader opens from the story: their own upload first, else a verified public-domain or licensed one. Null when there is none, and
-     * always for an account with no reader side (an admin).
+     * always for an account with no reader side (an admin). A guest gets a verified public-domain file only (the gate's guest rule, P7-R13).
      */
     #[Computed]
     public function readSource(): ?\App\Models\ContentSource
@@ -257,7 +257,7 @@ new #[Title('Story')] class extends Component {
     {
         $user = auth()->user();
 
-        if ($user === null || ! Gate::forUser($user)->allows('use-reader-side')) {
+        if ($user !== null && ! Gate::forUser($user)->allows('use-reader-side')) {
             return ['source' => null, 'links' => new Collection];
         }
 
@@ -265,7 +265,8 @@ new #[Title('Story')] class extends Component {
         $sources = \App\Models\ContentSource::query()->where('media_id', $this->media->id)->get();
         $source = $chooser->fromLoaded($user, $this->media, $sources);
 
-        return ['source' => $source, 'links' => $source === null ? $chooser->linksFrom($sources) : new Collection];
+        // A guest sees no links out, as before guests could read (Phase 6); only the file they may open.
+        return ['source' => $source, 'links' => $source === null && $user !== null ? $chooser->linksFrom($sources) : new Collection];
     }
 
     /**

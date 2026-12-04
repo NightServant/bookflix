@@ -36,14 +36,14 @@ test('another reader cannot open an upload through the reader URL, even naming i
     $this->actingAs($this->owner)->get(route('reader.show', ['slug' => $this->media->slug, 'source' => $this->upload->id]))->assertOk();
 });
 
-test('the owner\'s signed stream URL used by someone else is refused, and by nobody signed in goes to sign in', function () {
+test('the owner\'s signed stream URL is refused to another reader and to a guest', function () {
     $url = ContentUrl::for($this->owner, $this->upload);
 
     $this->actingAs($this->other)->get($url)->assertForbidden();
 
     auth()->logout();
 
-    $this->get($url)->assertRedirect(route('login'));
+    $this->get($url)->assertForbidden();
 });
 
 test('the owner\'s signed comic page URL used by someone else is refused', function () {

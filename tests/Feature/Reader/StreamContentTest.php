@@ -99,8 +99,8 @@ test('an unsigned address is refused', function () {
     $this->actingAs($this->reader)->get(route('reader.stream', ['source' => $this->source->id, 'user' => $this->reader->id]))->assertForbidden();
 });
 
-test('a guest is sent to sign in', function () {
-    $this->get($this->url)->assertRedirect(route('login'));
+test('a reader\'s address is refused to a guest (P7-R13: a guest needs an address bound to their own session)', function () {
+    $this->get($this->url)->assertForbidden();
 });
 
 test('a source unverified after the url was issued is refused', function () {
