@@ -17,14 +17,26 @@
 <meta name="description" content="{{ $metaDescription }}">
 <link rel="canonical" href="{{ url()->current() }}">
 
+{{-- Share tags (Task 6.2): every page shares as the site card unless it passes its own `ogImage` (1200 by 630). --}}
 <meta property="og:site_name" content="{{ $siteName }}">
 <meta property="og:type" content="website">
+<meta property="og:url" content="{{ url()->current() }}">
 <meta property="og:title" content="{{ $formattedTitle }}">
 <meta property="og:description" content="{{ $metaDescription }}">
+<meta property="og:image" content="{{ $ogImage ?? asset('og-image.png') }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ __('Bookflix. Your Library. Every Story.') }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ $formattedTitle }}">
+<meta name="twitter:description" content="{{ $metaDescription }}">
+<meta name="twitter:image" content="{{ $ogImage ?? asset('og-image.png') }}">
 
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#000000">
 
 @fonts
 

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+    <!-- The share card (Task 6.2): token colours only (canvas, brand, ink, ink-subtle, hairline). Rendered once to public/og-image.png. -->
+    <rect width="1200" height="630" fill="#000000"/>
+    <g transform="translate(96 235) scale(4)">
+        <rect width="40" height="40" rx="10" fill="#e50914"/>
+        <g fill="#ffffff">
+            <rect x="10" y="8" width="5" height="24" rx="1.5"/>
+            <path d="M16 8h7.5a5.25 5.25 0 0 1 0 10.5H16z"/>
+            <path d="M16 20h9a6 6 0 0 1 0 12h-9z"/>
+        </g>
+    </g>
+    <g font-family="'Helvetica Neue', Inter, Arial, sans-serif">
+        <text x="300" y="320" font-size="96" font-weight="700" fill="#ffffff" letter-spacing="-1">Bookflix</text>
+        <text x="302" y="382" font-size="40" font-weight="400" fill="#b3b3b3">Your Library. Every Story.</text>
+    </g>
+    <rect x="96" y="532" width="1008" height="2" fill="#414141"/>
+</svg>
