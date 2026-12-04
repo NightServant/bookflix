@@ -3,8 +3,8 @@
 use App\Models\User;
 
 /*
- * The one settings page in a real browser (A3): the summary column beside the sections from 1024px and under them below that; the Profile and
- * Security cards two to a row where there is room, so fields keep a standard width, and the Reading, Privacy and Account cards in one column;
+ * The one settings page in a real browser (A3): the summary column beside the sections from 1024px and under them below that; Profile and
+ * Security one card each and the other sections a card per group, all in one column, with fields a standard width (P4-R19);
  * the sticky bar of section links stays at the top and marks the section in view; a link, an anchor in the address and an old settings URL
  * each land on their section below the bar; deactivation still asks for the password; the page passes the shared checks and never scrolls
  * sideways; and every card has the Profile page's surface.
@@ -140,33 +140,13 @@ test('every settings card has the Profile page surface', function () {
         ->assertScript('document.querySelectorAll("[data-test=settings-summary] > section").length', 2);
 });
 
-test('the cards sit two to a row from 1280px, one beside the summary at 1024px, two on a tablet and one on a phone, and no field is wider than 448px', function (int $width, int $columns) {
+test('Profile and Security are separate sections of one card each, every card is as wide as its section, and no field is wider than 448px', function (int $width) {
     $page = visit(route('settings.edit'), ['viewport' => ['width' => $width, 'height' => 800]])->wait(1);
 
-    // As many columns as there are distinct left edges among the Profile section's two cards.
-    $page->assertScript('new Set([...document.querySelectorAll("#profile [data-settings-card]")].map((card) => Math.round(card.getBoundingClientRect().left))).size', $columns)
+    $page->assertScript('document.querySelectorAll("#profile [data-settings-card]").length', 1)
+        ->assertScript('document.querySelectorAll("#security [data-settings-card]").length', 1)
+        ->assertScript('document.querySelector("#profile [data-settings-card]").closest("[data-settings-section]").id', 'profile')
+        ->assertScript('[...document.querySelectorAll("[data-settings-section]")].every((section) => { const cards = [...section.querySelectorAll("[data-settings-card]")]; return cards.length > 0 && cards.every((card) => Math.round(card.getBoundingClientRect().width) === Math.round(section.getBoundingClientRect().width)); })', true)
         ->assertScript('[...document.querySelectorAll("main input[type=text], main input[type=email], main textarea")].every((field) => field.getBoundingClientRect().width <= 448)', true)
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true);
-})->with([
-    'phone' => [375, 1],
-    'tablet' => [768, 2],
-    'beside the summary' => [1024, 1],
-    '1280' => [1280, 2],
-    '1440' => [1440, 2],
-]);
-
-test('in a two-column section a card left alone at the end takes the whole row', function () {
-    $page = visit(route('settings.edit'), ['viewport' => ['width' => 1280, 'height' => 800]])->wait(1);
-    $width = fn (string $selector) => 'Math.round(document.querySelector("'.$selector.'").getBoundingClientRect().width)';
-
-    // Security here has Password, Two-factor and Passkeys (sessions are not in the database store): Passkeys is left alone.
-    $page->assertScript('document.querySelectorAll("#security [data-settings-card]").length', 3)
-        ->assertScript($width('#security [data-settings-card]').' * 2 < '.$width('#security'), true)
-        ->assertScript($width('#security [data-settings-card]:last-child').' === '.$width('#security'), true);
-});
-
-test('Reading, Privacy and Account keep one column: every card is as wide as its section', function (int $width) {
-    $page = visit(route('settings.edit'), ['viewport' => ['width' => $width, 'height' => 800]])->wait(1);
-
-    $page->assertScript('["reading", "privacy", "account"].every((id) => { const section = document.getElementById(id); const cards = [...section.querySelectorAll("[data-settings-card]")]; return cards.length > 0 && cards.every((card) => Math.round(card.getBoundingClientRect().width) === Math.round(section.getBoundingClientRect().width)); })', true);
-})->with([1280, 1440]);
+})->with([375, 768, 1024, 1280, 1440]);

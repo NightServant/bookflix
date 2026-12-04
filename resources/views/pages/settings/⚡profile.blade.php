@@ -143,8 +143,8 @@ new class extends SettingsSection {
 @php($reader = auth()->user()->can('use-reader-side'))
 
 <div>
-<x-settings.cards>
-    <x-settings.group :title="__('Name and Email')" :description="__('How you appear on Bookflix, and where we reach you.')">
+<x-settings.card>
+    <x-settings.group plain :title="__('Name and Email')" :description="__('How you appear on Bookflix, and where we reach you.')">
         <form wire:submit="updateProfileInformation" class="w-full max-w-md space-y-6">
             <flux:input wire:model="name" :label="__('Name')" :description:trailing="$reader ? __('Shown on your profile and next to reviews you post.') : null" type="text" required autocomplete="name" />
 
@@ -182,7 +182,7 @@ new class extends SettingsSection {
 
     {{-- A reader's group: an admin account has no reading side to describe. --}}
     @if ($reader)
-        <x-settings.group :title="__('Reading Profile')" :description="__('Your avatar, a short bio and a headline. They show on your profile, and your name and headline go next to reviews you post.')">
+        <x-settings.group plain :title="__('Reading Profile')" :description="__('Your avatar, a short bio and a headline. They show on your profile, and your name and headline go next to reviews you post.')">
             <form wire:submit="updateReadingProfile" class="w-full max-w-md space-y-6">
                 <div class="flex items-center gap-4">
                     <flux:avatar
@@ -211,5 +211,5 @@ new class extends SettingsSection {
             </form>
         </x-settings.group>
     @endif
-</x-settings.cards>
+</x-settings.card>
 </div>

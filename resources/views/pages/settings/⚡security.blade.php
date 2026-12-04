@@ -18,21 +18,17 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 
 /*
- * Settings › Security, a section of the settings page (pages::settings.index): the password, two-factor sign-in and passkeys. Needs a verified
+ * Settings › Security, a section of the settings page (pages::settings.index): two-factor sign-in, passkeys and sessions. Needs a verified
  * email, checked on every request (the route now carries only `auth`); an admin keeps this section. The page is no longer behind
  * password.confirm, so every action that weakens sign-in first asks for a recent password confirmation (RequiresRecentPassword); the buttons go
- * through `$store.passwordGate`, which asks for the password in a dialog when it is needed. Changing the password asks for the current one in its
- * own dialog instead.
+ * through `$store.passwordGate`, which asks for the password in a dialog when it is needed. Changing the password is not here (P4-R20): it is
+ * the sign-in pages' reset flow.
  *
  * Sessions (P4-R6): where the account is signed in now, from the `sessions` table (the database session driver), and one action that signs out
  * every other one.
  */
 new class extends SettingsSection {
     use PasswordValidationRules;
-
-    public string $current_password = '';
-    public string $password = '';
-    public string $password_confirmation = '';
 
     public bool $canManageTwoFactor;
 
@@ -87,41 +83,6 @@ new class extends SettingsSection {
         if ($this->canManagePasskeys) {
             $this->loadPasskeys();
         }
-    }
-
-    /**
-     * Update the password for the currently authenticated user.
-     */
-    public function updatePassword(): void
-    {
-        try {
-            $validated = $this->validate([
-                'current_password' => $this->currentPasswordRules(),
-                'password' => $this->passwordRules(),
-            ]);
-        } catch (ValidationException $e) {
-            $this->reset('current_password', 'password', 'password_confirmation');
-
-            throw $e;
-        }
-
-        Auth::user()->update([
-            'password' => $validated['password'],
-        ]);
-
-        $this->reset('current_password', 'password', 'password_confirmation');
-
-        Flux::modal('change-password')->close();
-        Flux::toast(variant: 'success', text: __('Password updated.'));
-    }
-
-    /**
-     * Forget what was typed into the change-password dialog when it closes.
-     */
-    public function resetPasswordForm(): void
-    {
-        $this->reset('current_password', 'password', 'password_confirmation');
-        $this->resetErrorBag();
     }
 
     /**
@@ -289,17 +250,9 @@ new class extends SettingsSection {
 }; ?>
 
 <div>
-<x-settings.cards>
-    <x-settings.group :title="__('Password')" :description="__('Use a long, random password that you do not use anywhere else.')">
-        <flux:modal.trigger name="change-password">
-            <x-cta variant="secondary" icon="key" icon:variant="outline" data-test="change-password-button">
-                {{ __('Change password') }}
-            </x-cta>
-        </flux:modal.trigger>
-    </x-settings.group>
-
+<x-settings.card>
     @if ($canManageTwoFactor)
-        <x-settings.group :title="__('Two-Factor Authentication')" :description="__('Ask for a code from your phone as well as your password when you log in.')">
+        <x-settings.group plain :title="__('Two-Factor Authentication')" :description="__('Ask for a code from your phone as well as your password when you log in.')">
             <div class="flex w-full flex-col space-y-6 text-sm" wire:cloak>
                 @if ($twoFactorEnabled)
                     <div class="space-y-4">
@@ -345,7 +298,7 @@ new class extends SettingsSection {
     @endif
 
     @if ($canManagePasskeys)
-        <x-settings.group :title="__('Passkeys')" :description="__('Sign in with your fingerprint, face or device PIN instead of a password.')">
+        <x-settings.group plain :title="__('Passkeys')" :description="__('Sign in with your fingerprint, face or device PIN instead of a password.')">
             <div class="flex w-full flex-col space-y-6 text-sm" wire:cloak>
                 <div class="overflow-hidden rounded-card border border-hairline">
                     @forelse ($passkeys as $passkey)
@@ -400,7 +353,7 @@ new class extends SettingsSection {
     @if ($this->sessions !== null)
         @php($others = collect($this->sessions)->where('current', false)->count())
 
-        <x-settings.group :title="__('Sessions')" :description="__('Where your account is signed in now. Sign out the others if you do not recognise one, or after using a shared computer.')">
+        <x-settings.group plain :title="__('Sessions')" :description="__('Where your account is signed in now. Sign out the others if you do not recognise one, or after using a shared computer.')">
             <div class="space-y-4">
                 <ul class="overflow-hidden rounded-card border border-hairline" data-test="sessions">
                     @foreach ($this->sessions as $session)
@@ -444,55 +397,9 @@ new class extends SettingsSection {
             </div>
         </x-settings.group>
     @endif
-</x-settings.cards>
+</x-settings.card>
 
-    {{-- The dialogs sit after the cards, so none of them takes a cell of the grid. --}}
-    <flux:modal name="change-password" class="max-w-md md:min-w-md" x-on:close="$wire.resetPasswordForm()">
-    <form method="POST" wire:submit="updatePassword" class="space-y-6">
-        <div class="space-y-2">
-            <flux:heading size="lg" level="2">{{ __('Change password') }}</flux:heading>
-            <flux:text>{{ __('Enter your current password, then the new one twice.') }}</flux:text>
-        </div>
-
-        <flux:input
-            wire:model="current_password"
-            :label="__('Current password')"
-            type="password"
-            required
-            autocomplete="current-password"
-            viewable
-        />
-        <flux:input
-            wire:model="password"
-            :label="__('New password')"
-            type="password"
-            required
-            autocomplete="new-password"
-            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-            viewable
-        />
-        <flux:input
-            wire:model="password_confirmation"
-            :label="__('Confirm password')"
-            type="password"
-            required
-            autocomplete="new-password"
-            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-            viewable
-        />
-
-        <div class="flex flex-wrap justify-end gap-3">
-            <flux:modal.close>
-                <x-cta variant="secondary" type="button" icon="x-mark">{{ __('Cancel') }}</x-cta>
-            </flux:modal.close>
-
-            <x-cta variant="light" type="submit" icon="check" icon:variant="outline" data-test="update-password-button">
-                {{ __('Save') }}
-            </x-cta>
-        </div>
-    </form>
-    </flux:modal>
-
+    {{-- The dialogs sit after the card. --}}
     @if ($this->sessions !== null)
         <flux:modal name="sign-out-sessions" class="max-w-md md:min-w-md" x-on:close="$wire.resetSessionsForm()">
             <form wire:submit="signOutOtherSessions" class="space-y-6">

@@ -3,6 +3,7 @@
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Laravel\Fortify\Features;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -56,9 +57,10 @@ new #[Title('Settings')] class extends Component {
             'security' => [
                 'label' => __('Security'),
                 'icon' => 'shield-check',
-                'description' => __('Keep your account safe with a strong password, two-factor authentication and passkeys.'),
+                'description' => __('Keep your account safe with two-factor authentication and passkeys, and see where you are signed in.'),
                 'component' => 'pages::settings.security',
-                'show' => $verified,
+                // Two-factor, passkeys and sessions are all it holds now (P4-R20): with none of them it would be an empty card.
+                'show' => $verified && (Features::canManageTwoFactorAuthentication() || Features::canManagePasskeys() || config('session.driver') === 'database'),
             ],
             'account' => [
                 'label' => __('Account'),

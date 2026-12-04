@@ -24,12 +24,12 @@ beforeEach(function () {
 
 dataset('reader fields', [
     'name', 'email', 'avatar', 'headline', 'bio', 'preferredLanguages', 'readingLength', 'mediaTypes', 'genres', 'themes',
-    'personalizationEnabled', 'aiExplanationsEnabled', 'showMature', 'confirmAdult', 'current_password', 'password', 'password_confirmation',
+    'personalizationEnabled', 'aiExplanationsEnabled', 'showMature', 'confirmAdult',
 ]);
 
 dataset('reader controls', [
     'update-profile-button', 'update-reading-profile-button', 'update-preferences-button', 'retake-onboarding', 'export-data-button',
-    'deactivate-account-button', 'update-password-button', 'confirm-deactivate-account-button',
+    'deactivate-account-button', 'confirm-deactivate-account-button',
 ]);
 
 /**
@@ -97,7 +97,7 @@ test('an admin sees profile, security and account only, with no reader fields', 
     $html = $this->actingAs(User::factory()->admin()->create())->get(route('settings.edit'))->assertOk()->getContent();
 
     expect(settingsSections($html))->toBe(['profile', 'security', 'account'])
-        ->and(settingsModelNames($html))->toContain('name')->toContain('email')->toContain('current_password')
+        ->and(settingsModelNames($html))->toContain('name')->toContain('email')->not->toContain('current_password')
         ->not->toContain('bio')->not->toContain('genres')->not->toContain('personalizationEnabled')->not->toContain('showMature')->not->toContain('preferredLanguages');
 });
 

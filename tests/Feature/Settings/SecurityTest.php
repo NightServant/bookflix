@@ -37,18 +37,23 @@ test('the settings page no longer demands the password to load: the security act
     $this->get(route('security.edit'))->assertRedirect('/settings#security');
 });
 
-test('the security section renders without two factor when the feature is disabled', function () {
-    config(['fortify.features' => []]);
+test('the security section renders without two factor and passkeys when they are off, and leaves the page when nothing is left in it', function () {
+    config(['fortify.features' => [], 'session.driver' => 'database']);
 
-    $user = User::factory()->create();
-
-    $this->actingAs($user)
+    $this->actingAs(User::factory()->create())
         ->get(route('settings.edit'))
         ->assertOk()
-        ->assertSee('Use a long, random password')
+        ->assertSee('Where your account is signed in now')
         ->assertDontSee('Sign in with your fingerprint, face or device PIN')
         ->assertDontSee('Add a passkey to sign in without a password')
         ->assertDontSee('Two-Factor Authentication');
+
+    // Without the database session store there is nothing for the section to hold, so it is not on the page, and no password dialog either.
+    config(['session.driver' => 'array']);
+    $html = $this->get(route('settings.edit'))->assertOk()->getContent();
+
+    expect(htmlQuery($html, '//section[@id="security"]')->length)->toBe(0)
+        ->and(htmlQuery($html, '//form[@data-password-dialog]')->length)->toBe(0);
 });
 
 test('two factor authentication disabled when confirmation abandoned between requests', function () {
@@ -71,40 +76,6 @@ test('two factor authentication disabled when confirmation abandoned between req
         'two_factor_secret' => null,
         'two_factor_recovery_codes' => null,
     ]);
-});
-
-test('password can be updated', function () {
-    $user = User::factory()->create([
-        'password' => Hash::make('password'),
-    ]);
-
-    $this->actingAs($user);
-
-    $response = Livewire::test('pages::settings.security')
-        ->set('current_password', 'password')
-        ->set('password', 'new-password')
-        ->set('password_confirmation', 'new-password')
-        ->call('updatePassword');
-
-    $response->assertHasNoErrors();
-
-    expect(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
-});
-
-test('correct password must be provided to update password', function () {
-    $user = User::factory()->create([
-        'password' => Hash::make('password'),
-    ]);
-
-    $this->actingAs($user);
-
-    $response = Livewire::test('pages::settings.security')
-        ->set('current_password', 'wrong-password')
-        ->set('password', 'new-password')
-        ->set('password_confirmation', 'new-password')
-        ->call('updatePassword');
-
-    $response->assertHasErrors(['current_password']);
 });
 
 /*
@@ -246,26 +217,18 @@ test('an admin keeps the security section with the dialog', function () {
         ->and(htmlQuery($html, '//form[@data-password-dialog]')->length)->toBe(1);
 });
 
-test('changing the password happens in its own dialog, which closes when it is saved', function () {
+test('the settings page has no way to change the password: that is the sign-in pages\' reset flow (P4-R20)', function () {
     $user = User::factory()->create(['password' => Hash::make('password')]);
     $html = $this->actingAs($user)->get(route('settings.edit'))->getContent();
 
-    expect(htmlQuery($html, '//*[@data-test="change-password-button"]')->length)->toBe(1)
-        ->and(htmlQuery($html, '//*[@data-flux-modal]//*[@data-test="update-password-button"]')->length)->toBe(1);
+    expect(htmlQuery($html, '//*[@data-test="change-password-button" or @data-test="update-password-button"]')->length)->toBe(0)
+        ->and(htmlQuery($html, '//*[@data-modal="change-password"]')->length)->toBe(0)
+        ->and(htmlQuery($html, '//input[@autocomplete="new-password"]')->length)->toBe(0)
+        ->and(htmlQuery($html, '//section[@id="security"]//h3[normalize-space()="Password"]')->length)->toBe(0);
 
-    Livewire::test('pages::settings.security')
-        ->set('current_password', 'password')->set('password', 'new-password')->set('password_confirmation', 'new-password')
-        ->call('updatePassword')
-        ->assertHasNoErrors()
-        ->assertDispatched('modal-close', name: 'change-password')
-        ->assertSet('current_password', '');
+    $security = Livewire::test('pages::settings.security')->instance();
 
-    Livewire::test('pages::settings.security')
-        ->set('current_password', 'wrong')->set('password', 'other-password')->set('password_confirmation', 'other-password')
-        ->call('updatePassword')
-        ->assertHasErrors('current_password')
-        ->assertNotDispatched('modal-close')
-        ->call('resetPasswordForm')
-        ->assertHasNoErrors()
-        ->assertSet('password', '');
+    expect(method_exists($security, 'updatePassword'))->toBeFalse()
+        ->and(property_exists($security, 'password'))->toBeFalse()
+        ->and(Hash::check('password', $user->refresh()->password))->toBeTrue();
 });

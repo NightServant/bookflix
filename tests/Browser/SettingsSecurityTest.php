@@ -2,12 +2,11 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 /*
  * Settings › Security in a real browser (A3, D2-18): the actions that weaken sign-in ask for the password in a dialog when it has not been
- * confirmed in the last three hours, then run. A wrong password and too many tries say so in the dialog; Escape closes it and gives focus back;
- * changing the password has its own dialog. The sign-in here never confirmed the password, so the first action always asks.
+ * confirmed in the last three hours, then run. A wrong password and too many tries say so in the dialog; Escape closes it and gives focus back.
+ * The sign-in here never confirmed the password, so the first action always asks.
  */
 
 beforeEach(function () {
@@ -124,23 +123,6 @@ test('turning two-factor on asks for the password first, then opens the setup wi
         ->assertScript(browserUntil('document.querySelector("dialog[data-modal=two-factor-setup-modal] svg") !== null'), true)
         ->assertNoJavaScriptErrors();
 });
-
-test('changing the password opens its own dialog, and Save closes it', function (array $viewport) {
-    $page = securityPage($viewport);
-
-    $page->click('[data-test=change-password-button]')
-        ->assertScript(browserUntil('document.querySelector("dialog[data-modal=change-password]").open'), true)
-        ->assertNoAccessibilityIssues()
-        ->type('dialog[data-modal=change-password] input[autocomplete=current-password]', 'password')
-        ->type('dialog[data-modal=change-password] input[wire\\:model=password]', 'a-new-long-password')
-        ->type('dialog[data-modal=change-password] input[wire\\:model=password_confirmation]', 'a-new-long-password')
-        ->click('[data-test=update-password-button]')
-        ->assertScript(browserUntil('! document.querySelector("dialog[data-modal=change-password]").open'), true)
-        ->assertSee('Password updated.')
-        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true);
-
-    expect(Hash::check('a-new-long-password', $this->user->refresh()->password))->toBeTrue();
-})->with('viewports');
 
 test('adding a passkey asks for the password before the browser is asked for one', function () {
     $page = securityPage(['viewport' => ['width' => 1280, 'height' => 800]]);

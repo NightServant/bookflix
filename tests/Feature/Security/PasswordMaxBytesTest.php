@@ -4,7 +4,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
-use Livewire\Livewire;
 
 /*
  * bcrypt ignores every byte past the 72nd, so a longer password is refused instead of silently shortened. Bytes are counted, not characters:
@@ -55,24 +54,5 @@ test('a password reset counts the password in bytes', function (string $password
     } else {
         $response->assertSessionHasErrors(['password' => PW_MESSAGE]);
         expect(Hash::check($password, $user->refresh()->password))->toBeFalse();
-    }
-})->with('password lengths');
-
-test('the settings password update counts the password in bytes', function (string $password, bool $accepted) {
-    $user = User::factory()->create(['password' => Hash::make('password')]);
-    $this->actingAs($user);
-
-    $page = Livewire::test('pages::settings.security')
-        ->set('current_password', 'password')
-        ->set('password', $password)
-        ->set('password_confirmation', $password)
-        ->call('updatePassword');
-
-    if ($accepted) {
-        $page->assertHasNoErrors();
-        expect(Hash::check($password, $user->refresh()->password))->toBeTrue();
-    } else {
-        $page->assertHasErrors(['password']);
-        expect(Hash::check('password', $user->refresh()->password))->toBeTrue();
     }
 })->with('password lengths');
