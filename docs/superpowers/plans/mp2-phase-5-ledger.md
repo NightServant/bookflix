@@ -21,6 +21,7 @@ After the phase: 0 `wire:confirm` or `<flux:button` under `pages/admin`; `x-cta`
 - The owner asked for the phase to be started and finished in one run after #46 merged (2026-12-04). No question was put to them; the defaults below apply and the open items are listed as Needs decision in the PR.
 - Phase 4's "Remove the change password section in settings. We will use it WITH auth logic flow." is applied to the admin settings page too (P5-R13).
 - "In admin tables' toolbar, remove the background color and border of the card." (2026-12-04, after the PR opened): applied as P5-R34.
+- (2026-12-04, on the open PR) "Stat Cards in Group and Chart should have the same height in Admin Table view. Apply one column behavior if neccessary (small or default laptop screens)." Applied as P5-R39. "Toolbar must need rearrangement in search, dropdown and status filters because it is broken in small and default laptop screens. Search bar and multiselection tab at first row and dropdown filters in second row with left alignment, not right." Applied as P5-R38. "Stat Cards in overview page should be four, not five." Applied as P5-R37. "Avatar profile section should be centered in the app sidebar." Applied as P5-R36.
 
 ## Rulings
 
@@ -48,6 +49,10 @@ After the phase: 0 `wire:confirm` or `<flux:button` under `pages/admin`; `x-cta`
 - **P5-R33 The Overview's sync row says "Last sync partial" after a partial run.** It said "Healthy" beside a "Last sync: Partial" figure. A partial run is still not a failure (P5-R10), so the row stays `info`. *Cost:* none.
 - **P5-R34 The admin table toolbar has no card.** By the owner's request, `x-admin-toolbar` has no fill, border, radius or padding; its search and filters sit straight on the page and line up with the table's left edge. A component test holds it. *Cost:* none.
 - **P5-R35 A phone card's muted lines use the subtle ink.** CI's `SocialPagesTest` audit found Reports' "Oldest 3 seconds ago" in `text-ink-muted` (#808080) on a phone card's fill (#232323): 3.97:1, under AA's 4.5:1 for 14px text. Below 768px, an admin table card's column labels and any `text-ink-muted` line inside it now use `ink-subtle`, as a stat card's subtext does; the desktop table is unchanged. The same test's Hide step now confirms in the dialog Hide opens (A4), a step it never reached before. *Cost:* none.
+- **P5-R36 The sidebar's account block is centred.** The avatar, the name and the Settings and Sign out row sit on the sidebar's centre line (owner). *Cost:* none.
+- **P5-R37 The Overview has four figures.** Stories, Awaiting review, Readers and Last sync, four a row from 1280px and two a row below it (owner: four, not five). "Sources enabled" is the one left out: it is the least actionable of the five, and the Sync page keeps it as its first figure. This narrows A5's list of five. *Cost:* none.
+- **P5-R38 The toolbar is two rows.** The first row holds the search and the status tabs; the second holds the dropdowns (and Media's "Show removed and merged" checkbox) from the left edge, never pushed right (owner). The search is 12 to 18rem wide and gives way first, so Sync's five tabs still fit beside it at 1024px. Pages pass the second row as the toolbar's `filters` slot; `AdminTablePatternTest` holds every table page to it and `AdminLayoutTest` measures it at 1024, 1280 and 1400. *Cost:* none.
+- **P5-R39 Figures and chart: side by side from 1536px at one height, one column below.** From 1536px the cards' column and the chart are the same height (the cards' rows share it). Below that, on small and default laptop screens, the cards come first and the chart runs the full width under them (owner: one column if necessary). The cards make one row from 1280px; at 1024 to 1279px they stay two a row, because a quarter of the width breaks a figure like "Succeeded" mid-word. Every card is the height of the tallest (`auto-rows-fr`, or flex in the one row). *Cost:* none.
 - **P5-R8 (unchanged) "Active readers" is omitted.** No last-seen column exists and none is added; the fourth Overview chart is sign-ups. **Needs decision** if the owner wants active readers tracked.
 
 ## Task log
@@ -67,10 +72,11 @@ After the phase: 0 `wire:confirm` or `<flux:button` under `pages/admin`; `x-cta`
 | Review fixes | 9329b45, 5b9fa1f, fe172e2, 5cc09ae | P5-R30, P5-R31, P5-R33, P5-R32. |
 | Owner request: toolbar | 61b3fff | P5-R34; Overview, Users, Reports and Sync screenshots retaken; `AdminLayoutTest` 46 and `NoHorizontalScrollTest` 35 pass. |
 | CI: phone card contrast | 59438f5 | P5-R35; `SocialPagesTest` 4 and `AdminShellTest` 5 pass. |
+| Owner changes: figures, toolbar, Overview, sidebar | c9d52eb | P5-R36 to P5-R39; Admin and Components feature tests 582, `AdminLayoutTest` 49, `NoHorizontalScrollTest` 35, `AdminShellTest` and `PhoneNavigationTest` 13, `SocialPagesTest` and `StaffPickEditorTest` 6 pass. Screenshots retaken, with 1536px added. |
 
 ## Screenshots
 
-`docs/screenshots/mp2-phase-5/`: Overview, Users, Reports, Sync and Settings at 375 and 1280 (full page), and the open phone drawer, from the dev database with factory-only data (no real account). The sidebar's border stops at the window's height in a full-page shot because the sidebar is sticky; on screen it runs the full height.
+`docs/screenshots/mp2-phase-5/`: Overview, Users, Reports, Sync and Settings at 375 and 1280 (full page), Overview, Users, Reports and Sync at 1536, and the open phone drawer, from the dev database with factory-only data (no real account). The sidebar's border stops at the window's height in a full-page shot because the sidebar is sticky; on screen it runs the full height.
 
 ## Phase exit (2026-12-04)
 
