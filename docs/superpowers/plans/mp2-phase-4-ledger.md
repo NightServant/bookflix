@@ -20,6 +20,7 @@ Plan: `mp2-phase-4-landing-settings.md`. Branch `mp2-phase-4-landing-settings` f
 - Settings layout on desktop (2026-12-04, before the PR): "Input fields will look too big in desktop screens. Adhere to the standard UI/UX layout. If the input field size decreases, card width should decrease. Card width decrease, try using a two to three column layout." Applied as P4-R17.
 - Then (2026-12-04): "Some of the setting sections must retain the one column layout." Applied as P4-R18.
 - Then (2026-12-04, after PR #46 opened): "I want profile and security section to have one card only. Save buttons should stay white. Remove the change password section in settings. We will use it WITH auth logic flow." And: "Do not merge profile and security. I want both profile and security to have one card." P4-R3 is confirmed (white Save buttons); P4-R19 and P4-R20 apply the rest. D2-18 (the password dialog flow) is still unanswered.
+- Then (2026-12-04): "Password dialog flow is confirmed." D2-18 is answered: the default flow (P4-R9) stays as built. Nothing in Phase 4 waits on the owner now.
 
 ## Rulings
 
