@@ -757,3 +757,108 @@ select:focus[data-flux-control] {
         transform: rotate(360deg);
     }
 }
+
+/*
+ * Admin tables (<x-admin-table>, A4): headers smaller, muted and semibold over a hairline, rows in the primary ink at a comfortable height, a
+ * quiet step on hover. `.admin-truncate` keeps a long title or email on one line with an ellipsis (its full text is in its `title`).
+ * Below 768px the table stops being a table (P5-R6): each row is a card and each cell a line led by its column's name (`data-label`); the
+ * first cell is the card's heading and the actions cell has no label. Long text wraps there instead of truncating, so nothing can widen the page.
+ */
+.admin-table thead th {
+    padding-top: 0.625rem;
+    padding-bottom: 0.625rem;
+    border-bottom: 1px solid var(--color-hairline);
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.admin-table tbody td {
+    padding-top: 0.875rem;
+    padding-bottom: 0.875rem;
+    border-color: var(--color-hairline);
+    color: var(--color-ink-subtle);
+    vertical-align: middle;
+}
+
+.admin-table tbody tr:hover > td {
+    background-color: color-mix(in srgb, var(--color-surface-card) 55%, transparent);
+}
+
+.admin-truncate {
+    display: block;
+    max-width: 24rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (width < 48rem) {
+    .admin-table table,
+    .admin-table tbody,
+    .admin-table tr,
+    .admin-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .admin-table table {
+        white-space: normal;
+        table-layout: auto;
+    }
+
+    .admin-table thead {
+        display: none;
+    }
+
+    .admin-table tbody tr {
+        margin-bottom: 0.75rem;
+        padding: 1rem;
+        border-radius: var(--radius-card);
+        background-color: var(--color-surface-card);
+    }
+
+    .admin-table tbody tr:hover > td {
+        background-color: transparent;
+    }
+
+    .admin-table tbody td {
+        display: flex;
+        gap: 1rem;
+        min-width: 0;
+        padding: 0.25rem 0;
+        border: 0;
+    }
+
+    .admin-table tbody td[data-label]::before {
+        content: attr(data-label);
+        flex: 0 0 6.5rem;
+        color: var(--color-ink-muted);
+        font-size: 0.875rem;
+    }
+
+    .admin-table tbody td:first-child::before,
+    .admin-table tbody td[colspan]::before,
+    .admin-table tbody td.admin-actions::before {
+        display: none;
+    }
+
+    .admin-table tbody td:first-child {
+        padding-bottom: 0.5rem;
+        color: var(--color-ink);
+    }
+
+    .admin-table tbody td.admin-actions {
+        padding-top: 0.75rem;
+    }
+
+    .admin-table tbody td > * {
+        min-width: 0;
+    }
+
+    .admin-table .admin-truncate {
+        max-width: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}

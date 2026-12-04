@@ -1,0 +1,103 @@
+<?php
+
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\ViewErrorBag;
+
+/*
+ * The admin table pattern's components (A4, Task 5.1): stat card, chart card, section tabs, toolbar, table footer and the confirm dialog.
+ */
+
+test('a stat card shows title, big number and subtext; tone error colours the number', function () {
+    $html = renderedComponent('<x-admin.stat-card title="Duplicate pairs" :value="980" subtext="oldest waiting 4 weeks" />');
+
+    expect(htmlQuery($html, '//*[@data-test="stat-card"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-test="stat-card"]//p[contains(@class,"text-3xl")][normalize-space()="980"]')->length)->toBe(1)
+        ->and($html)->toContain('Duplicate pairs')->toContain('oldest waiting 4 weeks')->not->toContain('text-red-400')
+        ->and(renderedComponent('<x-admin.stat-card title="Last sync" value="Failed" tone="error" />'))->toContain('text-red-400');
+});
+
+test('a stat card formats a large number and leaves out an empty subtext', function () {
+    $html = renderedComponent('<x-admin.stat-card title="Stories" :value="12345" />');
+
+    expect($html)->toContain('12,345')
+        ->and(htmlQuery($html, '//*[@data-test="stat-card"]/p')->length)->toBe(2);
+});
+
+test('a chart card ships labels and datasets to Alpine and an sr-only table with the same numbers', function () {
+    $html = renderedComponent('<x-admin.chart-card title="Found and resolved" type="bar" :labels="[\'Mon\',\'Tue\']" :datasets="[[\'label\' => \'Found\', \'data\' => [3, 0]], [\'label\' => \'Resolved\', \'data\' => [1, 2]]]" />');
+
+    expect($html)->toContain('x-data="adminChart(')->toContain('data-test="admin-chart"')->toContain('wire:ignore')
+        ->and(htmlQuery($html, '//table[contains(@class,"sr-only")]//tr')->length)->toBe(3)
+        ->and(htmlQuery($html, '//table[contains(@class,"sr-only")]/caption[normalize-space()="Found and resolved"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//table[contains(@class,"sr-only")]//tr[th="Tue"]/td[2][normalize-space()="2"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//canvas[@aria-hidden="true"]')->length)->toBe(1);
+});
+
+test('a chart card names its days as short dates', function () {
+    $html = renderedComponent('<x-admin.chart-card title="Sign-ups" :labels="[\'2026-11-24\']" :datasets="[[\'label\' => \'Sign-ups\', \'data\' => [4]]]" />');
+
+    expect(htmlQuery($html, '//table//th[@scope="row"][normalize-space()="Nov 24"]')->length)->toBe(1);
+});
+
+test('admin tabs render a labelled nav of links with badges; the current one has aria-current page', function () {
+    $html = renderedComponent('<x-admin.tabs :items="$items" />', ['items' => [
+        ['label' => 'Duplicates', 'route' => 'admin.duplicates', 'badge' => 3, 'current' => true],
+        ['label' => 'Classification', 'route' => 'admin.classifications', 'badge' => 0, 'current' => false],
+    ]]);
+
+    expect(htmlQuery($html, '//nav[@aria-label="Section pages"]/a')->length)->toBe(2)
+        ->and(htmlQuery($html, '//nav/a[@href="'.route('admin.duplicates').'"][@aria-current="page"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//nav/a[@href="'.route('admin.classifications').'"][@aria-current]')->length)->toBe(0)
+        ->and(htmlQuery($html, '//nav/a[1]/span[normalize-space()="3"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//nav/a[2]/span')->length)->toBe(0);
+});
+
+test('the toolbar search is a debounced live input bound to the named property', function () {
+    view()->share('errors', new ViewErrorBag);
+
+    $html = renderedComponent('<x-admin-toolbar search="search" placeholder="Search names" />');
+
+    expect(htmlQuery($html, '//input[@type="search"][@aria-label="Search names"][@*[name()="wire:model.live.debounce.300ms"]="search"]')->length)->toBe(1);
+});
+
+test('the table footer says which rows are shown, of how many', function () {
+    $page = new LengthAwarePaginator(range(1, 10), 43, 10, 2);
+
+    expect(renderedComponent('<x-admin-table label="Users" :paginator="$p" noun="accounts">x</x-admin-table>', ['p' => $page]))
+        ->toContain('Showing 11–20 of 43 accounts')->toContain('admin-table')->toContain('data-pager');
+});
+
+test('an empty table has no footer line', function () {
+    $page = new LengthAwarePaginator([], 0, 10, 1);
+
+    expect(renderedComponent('<x-admin-table label="Users" :paginator="$p" noun="accounts">x</x-admin-table>', ['p' => $page]))->not->toContain('Showing');
+});
+
+test('a confirm dialog puts the action behind a Cancel and a danger Confirm and never uses wire:confirm', function () {
+    $html = renderedComponent('<x-confirm-dialog name="hide-5" title="Hide this review?" body="It leaves every page." confirm="Hide review" action="hide(5)" />');
+
+    expect(htmlQuery($html, '//*[@data-test="confirm-hide-5"][@*[name()="wire:click"]="hide(5)"]')->length)->toBe(1)
+        ->and($html)->toContain('Hide this review?')->toContain('It leaves every page.')->toContain('Cancel')->not->toContain('wire:confirm');
+});
+
+test('a danger confirm is the danger button with a trash icon; a non-danger one is secondary with no icon (D2-26)', function () {
+    $danger = renderedComponent('<x-confirm-dialog name="hide-5" title="Hide?" confirm="Hide review" action="hide(5)" />');
+    $merge = renderedComponent('<x-confirm-dialog name="merge-first-5" title="Merge?" confirm="Keep first" action="merge(5, 1)" :danger="false" />');
+
+    expect(htmlQuery($danger, '//*[@data-test="confirm-hide-5"][contains(@class,"text-red-400!")]/svg[@data-flux-icon]')->length)->toBe(1)
+        ->and(htmlQuery($merge, '//*[@data-test="confirm-merge-first-5"][contains(@class,"text-red-400!")]')->length)->toBe(0)
+        ->and(htmlQuery($merge, '//*[@data-test="confirm-merge-first-5"]/svg')->length)->toBe(0);
+});
+
+test('a confirm dialog with a trigger slot opens itself by name', function () {
+    $html = renderedComponent('<x-confirm-dialog name="remove-media" title="Remove?" confirm="Remove record" action="remove"><x-slot:trigger><x-cta variant="danger" icon="trash">Remove</x-cta></x-slot:trigger></x-confirm-dialog>');
+
+    expect(htmlQuery($html, '//div[@data-flux-modal-trigger][contains(@*[name()="x-on:click"], "remove-media")]//button[normalize-space()="Remove"]')->length)->toBe(1);
+});
+
+test('the table footer names one row in the singular', function () {
+    $page = new LengthAwarePaginator([1], 1, 10, 1);
+
+    expect(renderedComponent('<x-admin-table label="Pairs" :paginator="$p" noun="pair|pairs">x</x-admin-table>', ['p' => $page]))
+        ->toContain('Showing 1–1 of 1 pair')->not->toContain('1 pairs');
+});

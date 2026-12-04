@@ -24,7 +24,13 @@ test('every variant renders the same labelled link', function (string $variant) 
     $html = renderCta('href="/browse" variant="'.$variant.'"');
 
     expect(htmlQuery($html, '//a[@href="/browse"][@data-flux-button][normalize-space()="Start reading"]')->length)->toBe(1);
-})->with(['primary', 'secondary', 'danger']);
+})->with(['primary', 'secondary', 'outline', 'danger']);
+
+test('outline is the quiet bordered button, not a second primary', function () {
+    $html = renderCta('href="/compare" variant="outline"');
+
+    expect($html)->toContain('border-hairline!')->toContain('bg-transparent!')->toContain('text-ink!')->not->toContain('hover:shadow-glow-brand!');
+});
 
 test('flux dark mode keeps the brand red as the accent, so primary is red', function () {
     expect(preg_replace('/\s+/', ' ', file_get_contents(resource_path('css/app.css'))))
