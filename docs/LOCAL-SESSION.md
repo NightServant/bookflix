@@ -1,20 +1,14 @@
 # Bookflix: handoff for a local session
 
-Written 2026-12-04 (about 15:20 UTC) at the end of Masterplan 2, Phase 6, for a Claude Code session on the owner's own computer (macOS, Laravel Herd). Read this first, then the master plan and the next phase's plan.
+Written 2026-12-04 at the end of Masterplan 2, Phase 6, for a Claude Code session on the owner's own computer (macOS, Laravel Herd). Updated 2026-12-04 at about 23:20 UTC: Phase 7 is built on its branch, **not merged and with no PR yet**; the cloud session stopped there on the owner's word. Read this first, then the master plan and the Phase 7 ledger.
 
 ## First: check that everything is green
 
-When this was written, Phase 6 (PR #48) was approved by the owner to merge once its CI is green, but CI was still running. Check before doing anything else:
-
 1. Fetch: `git fetch origin`.
-2. Is #48 merged? `gh pr view 48 --json state,mergedAt,headRefOid` (or `gh api repos/NightServant/bookflix/pulls/48 --jq '.state, .merged, .head.sha'`).
-   - **Merged:** `git switch main && git pull`. `main` now holds Phases 1 to 6. Go to "Working a phase".
-   - **Open:** look at its checks: `gh pr checks 48` (or `gh api repos/NightServant/bookflix/commits/<head sha>/check-runs --jq '.check_runs[] | "\(.name) \(.status) \(.conclusion)"'`). There are five: `ci` (Pint, PHPStan, Unit and Feature, about 9 minutes), `browser` (every file under `tests/Browser`, about 50 minutes), `browser-gate` (seconds after `browser`), `security` and `ml`.
-     - All five `success` and the PR mergeable: the owner said yes to the merge on 2026-12-04, so it may be squash-merged with the title "Masterplan 2, Phase 6: pages, SEO and trust (#48)". Check with the owner first if anything has changed since.
-     - Still running: wait. Don't push to `mp2-phase-6-pages-seo` while it runs, because a push restarts the 50-minute browser job.
-     - A check `failure`: open its log (`gh run view --log-failed`, or the job's page), reproduce the test locally on the matching database (see "Running the checks"), fix it on `mp2-phase-6-pages-seo`, run that file and the gate, then push. Never skip or disable a test.
-3. Is anything else red on `main`? `gh api repos/NightServant/bookflix/commits/main/check-runs --jq '.check_runs[] | "\(.name) \(.conclusion)"'`.
-4. **Who has which phase.** The cloud session was carrying on with Phase 7 on `mp2-phase-7-reader-uploads` (this file arrived on that branch). Before starting work, check that branch (`git log origin/mp2-phase-7-reader-uploads --oneline -10`) and any open PR on it, and agree with the owner which session takes which phase. Two sessions must never push to one branch.
+2. `main` should still be at `caa711a` (Phase 6, PR #48, merged once all five checks were green). Phase 7 is **not** on `main`. Check: `git log origin/main --oneline -1`. If `main` has moved, find out from the owner what landed before you build on it.
+3. Is anything red on `main`? `gh api repos/NightServant/bookflix/commits/main/check-runs --jq '.check_runs[] | "\(.name) \(.conclusion)"'`. CI has five checks: `ci` (Pint, PHPStan, Unit and Feature, about 9 minutes), `browser` (every file under `tests/Browser`, about 50 minutes), `browser-gate` (seconds after `browser`), `security` and `ml`.
+4. **Phase 7.** All ten tasks (7.1 to 7.10) are done on `mp2-phase-7-reader-uploads`, 66 commits ahead of `main`. Look at it: `git log origin/mp2-phase-7-reader-uploads --oneline -12`, and check for a PR on it: `gh api 'repos/NightServant/bookflix/pulls?head=NightServant:mp2-phase-7-reader-uploads&state=all' --jq '.[] | "\(.number) \(.state) \(.merged_at)"'`. When this was written there was none. What's left is the phase exit, under "Phase 7: what's left" below.
+5. **Who has which branch.** Agree with the owner which session finishes Phase 7 and which starts Phase 8. Two sessions must never push to one branch.
 
 State at writing:
 
@@ -22,7 +16,28 @@ State at writing:
 |---|---|
 | PR #47 (Phase 5) | Merged, `e2c11a0` on `main` |
 | PR #48 (Phase 6) | Merged 2026-12-04 at about 16:10 UTC once all five checks were green: `caa711a` on `main` |
-| Phase 7 | In progress on `mp2-phase-7-reader-uploads` (cloud session): tasks 7.1 to 7.3 done, `main` merged in; see its ledger |
+| Phase 7 | Tasks 7.1 to 7.10 done and pushed on `mp2-phase-7-reader-uploads` (latest `f650ef8` and this file). Not merged, no PR. The local full gate was still running at writing; see the ledger's exit section when it's written |
+
+## Phase 7: what's left
+
+The tasks are done; the exit isn't. In order:
+
+1. **Full gate** (`composer test`, VACUUM the test database first; see "Known local quirks"). At writing, a run was past 690 tests with no failure but hadn't finished.
+2. **Browser files, one at a time.** Already run green in this phase's exit: `UploadPageTest`, `AccessibilityTest`, `SettingsPageTest`, `GuestReaderTest`, `EpubReaderTest`, `MangaReaderTest`, `ReaderChromeTest`. Still to run: `BookFormatsReaderTest`, `WebtoonReaderTest`, `PdfReaderTest`, `NoHorizontalScrollTest`, `StoryPageTest`. Stop each `playwright run-server` by its PID.
+3. **Self-review** of `git diff origin/main...mp2-phase-7-reader-uploads`. The last fix from the first pass was `f650ef8`: the reader paths (`/read/`, `/reader/`) are now in `robots.txt`, because guests can reach them.
+4. **Ledger exit section** in `docs/superpowers/plans/mp2-phase-7-ledger.md` (append-only). It should cover:
+   - the gate and browser results;
+   - a correction to baseline step 5: `league/flysystem-aws-s3-v3` **is** installed (since Phase 1, #42), so direct-to-S3 upload works by setting `LIVEWIRE_TEMPORARY_UPLOAD_DISK=s3`;
+   - the Needs-decision list and the TODO(owner) below;
+   - a note that the tasks were built one after another on one branch, so there was no cross-task conflict to scan.
+5. **The PR**, from `mp2-phase-7-reader-uploads` into `main`, titled "Masterplan 2, Phase 7: the reader and your own files". Use the plan's Part I report table, with no AI attribution in the body. Then **stop**: never merge without the owner.
+
+What Phase 7 changed that the next session should know:
+
+- **Guests can read** (P7-R13), but only a public-domain file an admin verified, on a story the mature gate doesn't hide. A guest's signed stream and page addresses are bound to a hash of their session (`ContentUrl::guestHash()`). Guests are throttled per IP (`bookflix.reader.guest_per_minute`, 120). Their place is kept only in their browser, under `localStorage` `bookflix.guest.progress.<source id>`. The terms and privacy policy say so. `reader.show`, `reader.stream` and `reader.page` are now public routes (listed with reasons in `RouteAuthCoverageTest`); `reader.progress` still needs sign-in. A signed-in account still needs a verified email (`verified.signed-in` middleware).
+- **Uploads:** up to 25 files at a time, matched to their catalog volume when that's certain, and refused when DRM-protected. `reader.upload.per_hour` went from 10 to 50 so a full batch fits (P7-R6). Your files is grouped by series, with Change story and Delete; Settings shows the quota.
+- **Reader:** MOBI/AZW3 and FB2, a light theme and margins, comics zoom and swipe, long-strip detection from page shapes, and a next-volume prompt at the end.
+- **Story page:** a "Public domain in …" or license notice, and a new public reading-apps help page.
 
 ## Where things stand
 
@@ -34,17 +49,17 @@ State at writing:
 | 4 Landing and settings | `mp2-phase-4-landing-settings` | #46 | Merged |
 | 5 Admin redesign | `mp2-phase-5-admin` | #47 | Merged |
 | 6 Pages, SEO and trust | `mp2-phase-6-pages-seo` | #48 | Merged |
-| 7 Reader and your own files | `mp2-phase-7-reader-uploads` | not opened | Next (cloud session) |
-| 8 Harvest system and sources | `mp2-phase-8-harvest` | not opened | After 7 |
+| 7 Reader and your own files | `mp2-phase-7-reader-uploads` | not opened | Tasks done; exit left (gate, browser files, ledger, PR). Not merged |
+| 8 Harvest system and sources | `mp2-phase-8-harvest` | not opened | Next, after 7 merges (or stacked on 7, said in its PR) |
 | 9 Official platforms and creator licensing | `mp2-phase-9-platforms-licensing` | not opened | After 8 |
 | 10 Motion, design-tells audit, final report | `mp2-phase-10-motion-report` | not opened | Last |
 
-`main` is at `caa711a` (Phase 6) since #48 merged. Leave PR #3 alone.
+`main` is at `caa711a` (Phase 6) since #48 merged. Phase 7 is only on its branch. Leave PR #3 alone.
 
 The documents, in reading order:
 
 1. `docs/superpowers/plans/2026-11-26-bookflix-masterplan-2.md`: global constraints, owner decisions (D2-*), the cross-phase registry (F.0).
-2. The next phase's plan: `docs/superpowers/plans/mp2-phase-7-reader-uploads.md`, then `mp2-phase-8-harvest.md`, `mp2-phase-9-platforms-licensing.md`, `mp2-phase-10-motion-report.md`.
+2. To finish Phase 7: the plan, `docs/superpowers/plans/mp2-phase-7-reader-uploads.md` (rulings P7-R1 to P7-R13; its Part I report table goes in the PR), and `mp2-phase-7-ledger.md` (a row and a note per task). Then `mp2-phase-8-harvest.md`, `mp2-phase-9-platforms-licensing.md`, `mp2-phase-10-motion-report.md`.
 3. Each finished phase's ledger (`mp2-phase-N-ledger.md`): rulings (`PN-R*`), owner answers and what was deferred. Ledgers are append-only.
 4. `DESIGN.md` (tokens, buttons, type) and `PRODUCT.md`.
 
@@ -131,5 +146,8 @@ GitHub from a cloud session uses `gh api` REST only (GraphQL is refused). Locall
 - **Deploying to Vercel:** the repo has no `vercel.json` or PHP entry point yet. On Vercel only `/tmp` is writable: the cover proxy copes (it serves from memory, and the CDN keeps public covers for a day, P6-R22/P6-R23), but the storage path, sessions, cache and queue need a writable or remote home. Also set `TRUSTED_PROXIES`, `DB_OWNER_*` (Neon's direct host) and the S3/Supabase bucket settings from Phase 1.
 - **HSTS preload:** submitting the domain at hstspreload.org is the owner's step (Phase 1).
 - **Task 1.10, Postgres row-level security:** pending; it needs a design first.
-- **Phase 7 decisions waiting:** S3 direct upload needs `league/flysystem-aws-s3-v3` (not installed); resumable uploads; `.fbz` files.
+- **Phase 7 merge:** the branch waits for the exit steps above and then the owner's go-ahead.
+- **Phase 7 decisions waiting (Needs decision):** resumable uploads for slow connections (a new dependency or a chunked-upload design); `.fbz` (zipped FB2) files; whether guests should also see a story's "Where to read" links out (today they see only the file they may open, as in Phase 6).
+- **Direct-to-S3 uploads:** no decision needed. `league/flysystem-aws-s3-v3` has been installed since Phase 1, so setting `LIVEWIRE_TEMPORARY_UPLOAD_DISK=s3` turns it on. An earlier copy of this file wrongly said the package was missing.
+- **TODO(owner), jurisdiction:** fill `jurisdiction` on the existing Standard Ebooks and Gutenberg reading files (Admin › Reading files › Verify), so their story pages say where the book is public domain.
 - **Speed Insights:** if "for SEO" meant page speed (Core Web Vitals), that is Vercel Speed Insights, a separate switch.
