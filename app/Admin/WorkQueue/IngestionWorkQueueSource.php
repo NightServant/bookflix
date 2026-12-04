@@ -53,7 +53,12 @@ final class IngestionWorkQueueSource implements WorkQueueSource
             label: __('Sync'),
             count: 0,
             oldestAt: null,
-            status: $last === null ? __('Never synced') : __('Healthy, last sync :when', ['when' => $last['at']]),
+            status: match (true) {
+                $last === null => __('Never synced'),
+                // A partial run is not a failure (P5-R10), but the row must not call it healthy beside a "Last sync: Partial" figure.
+                $last['status'] === IngestionStatus::Partial->value => __('Last sync partial, :when', ['when' => $last['at']]),
+                default => __('Healthy, last sync :when', ['when' => $last['at']]),
+            },
             ctaLabel: __('Open sync'),
             ctaUrl: route('admin.providers'),
         );

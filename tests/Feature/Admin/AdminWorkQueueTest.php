@@ -64,6 +64,15 @@ test('a provider whose latest run succeeded is not failing, even after an older 
     expect($sync->severity)->toBe('info')->and($sync->status)->toStartWith('Healthy, last sync');
 });
 
+test('a partial last sync is not failing, and the sync row says it was partial rather than healthy', function () {
+    $source = ExternalSource::factory()->create(['key' => 'openlibrary', 'enabled' => true]);
+    IngestionRun::factory()->create(['external_source_id' => $source->id, 'status' => IngestionStatus::Partial, 'started_at' => now()->subHour()]);
+
+    $sync = app(WorkQueue::class)->items()->firstWhere('label', 'Sync');
+
+    expect($sync->severity)->toBe('info')->and($sync->count)->toBe(0)->and($sync->status)->toBe('Last sync partial, 1 hour ago');
+});
+
 test('the queue filters by area and by severity', function () {
     queueData();
 
