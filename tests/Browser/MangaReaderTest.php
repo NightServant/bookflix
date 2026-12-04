@@ -222,6 +222,136 @@ test('on a phone the page fills the width and the side buttons give way to a hin
         ->assertNoJavaScriptErrors();
 });
 
+describe('zoom and swipe (Task 7.3)', function () {
+    beforeEach(function () {
+        $this->touch = $this->phone + ['hasTouch' => true];
+        $this->zoom = 'document.querySelector("[data-reader=pages-stage]").dataset.zoom';
+        $this->label = 'document.querySelector("[data-reader=meta]").textContent.trim()';
+        // Pointer events on the stage, as a finger makes them: `steps` is a list of [type, x, y, pointerId, pause in ms before it].
+        $this->gesture = fn (array $steps): string => '(async () => { const stage = document.querySelector("[data-reader=pages-stage]"); for (const [type, x, y, id, pause] of '.json_encode($steps).') { pause && await new Promise((r) => setTimeout(r, pause)); stage.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: id === 1, clientX: x, clientY: y, bubbles: true, cancelable: true })); } })()';
+        $this->doubleTap = fn (int $x, int $y = 400): string => ($this->gesture)([['pointerdown', $x, $y, 1, 0], ['pointerup', $x, $y, 1, 40], ['pointerdown', $x, $y, 1, 120], ['pointerup', $x, $y, 1, 40]]);
+        $this->tap = fn (int $x, int $y = 400): string => ($this->gesture)([['pointerdown', $x, $y, 1, 0], ['pointerup', $x, $y, 1, 40]]);
+        $this->swipe = fn (int $from, int $to, int $dy = 0, int $ms = 160): string => ($this->gesture)([['pointerdown', $from, 400, 1, 0], ['pointermove', intdiv($from + $to, 2), 400 + intdiv($dy, 2), 1, intdiv($ms, 2)], ['pointerup', $to, 400 + $dy, 1, intdiv($ms, 2)]]);
+    });
+
+    test('double-tap zooms to 2.5 on the side of the page without turning it, and a second double-tap returns to fit', function () {
+        $page = visit(($this->read)(), $this->touch)->waitForText('Page 1 of 5')->wait(0.6)->assertScript($this->zoom, '1');
+        $height = $page->script('document.querySelector("[data-reader=pages-row] img[data-page=\"1\"]").getBoundingClientRect().height');
+
+        $page->script(($this->doubleTap)(40));
+        $page->wait(0.6)->assertScript($this->zoom, '2.5')->assertScript($this->label, 'Page 1 of 5')
+            ->assertScript('document.querySelector("[data-reader=pages-stage]").style.touchAction', 'pan-x pan-y');
+
+        expect((float) $page->script('document.querySelector("[data-reader=pages-row] img[data-page=\"1\"]").getBoundingClientRect().height'))->toEqualWithDelta($height * 2.5, 2.0);
+
+        $page->script(($this->doubleTap)(40));
+        $page->wait(0.6)->assertScript($this->zoom, '1')->assertScript($this->label, 'Page 1 of 5')
+            ->assertScript('document.querySelector("[data-reader=pages-stage]").style.touchAction', 'pan-y');
+    });
+
+    test('a double-click zooms on a desktop, and every edge of the zoomed page can be scrolled to', function () {
+        $page = visit(($this->read)(), $this->desktop)->waitForText('Page 1 of 5')->wait(0.6);
+
+        // [left gap, top gap] with the stage scrolled to its start, [right gap, bottom gap] scrolled to its end, in px.
+        $gaps = 'JSON.stringify((() => { const stage = document.querySelector("[data-reader=pages-stage]"); const img = document.querySelector("[data-reader=pages-row] img[data-page=\"1\"]"); stage.scrollTo(0, 0); const box = stage.getBoundingClientRect(); const a = img.getBoundingClientRect(); stage.scrollTo(stage.scrollWidth, stage.scrollHeight); const b = img.getBoundingClientRect(); return [a.left - box.left, a.top - box.top, box.left + stage.clientWidth - b.right, box.top + stage.clientHeight - b.bottom].map(Math.round); })())';
+
+        $page->script('document.querySelector("[data-reader=pages-stage]").dispatchEvent(new MouseEvent("dblclick", { clientX: 720, clientY: 450, bubbles: true }))');
+        $page->wait(0.4)->assertScript($this->zoom, '2.5');
+
+        // 2.5 times 498 px is 1245 px: narrower than the stage, so centred across, and taller, so it scrolls from its top to its bottom.
+        [$left, $top, $right, $bottom] = json_decode((string) $page->script($gaps), true);
+        expect($left)->toBeGreaterThan(50)->and(abs($left - $right))->toBeLessThanOrEqual(1)->and($top)->toBe(0)->and($bottom)->toBe(0);
+
+        // At 4 it is wider than the stage too: the left edge is not cut off, and the right edge can be reached.
+        $page->script('document.querySelector("[data-reader=pages-stage]").dispatchEvent(new WheelEvent("wheel", { deltaY: -400, ctrlKey: true, clientX: 720, clientY: 450, bubbles: true, cancelable: true }))');
+        $page->wait(0.4)->assertScript($this->zoom, '4');
+
+        expect(json_decode((string) $page->script($gaps), true))->toBe([0, 0, 0, 0]);
+    });
+
+    test('ctrl and the wheel (a trackpad pinch) zoom in and out', function () {
+        $page = visit(($this->read)(), $this->desktop)->waitForText('Page 1 of 5')->wait(0.6);
+        $wheel = fn (int $dy) => 'document.querySelector("[data-reader=pages-stage]").dispatchEvent(new WheelEvent("wheel", { deltaY: '.$dy.', ctrlKey: true, clientX: 720, clientY: 450, bubbles: true, cancelable: true }))';
+
+        $page->script($wheel(-100));
+        expect((float) $page->wait(0.3)->script($this->zoom))->toBeGreaterThan(1.5);
+
+        $page->script($wheel(400));
+        $page->wait(0.3)->assertScript($this->zoom, '1');
+    });
+
+    test('pinching two pointers apart zooms in, capped at 4, and pinching together comes back to fit', function () {
+        $page = visit(($this->read)(), $this->touch)->waitForText('Page 1 of 5')->wait(0.6);
+
+        $page->script(($this->gesture)([['pointerdown', 140, 400, 1, 0], ['pointerdown', 240, 400, 2, 20], ['pointermove', 340, 400, 2, 30], ['pointermove', 740, 400, 2, 30], ['pointerup', 740, 400, 2, 30], ['pointerup', 140, 400, 1, 20]]));
+        $page->wait(0.6)->assertScript($this->zoom, '4')->assertScript($this->label, 'Page 1 of 5');
+
+        $page->script(($this->gesture)([['pointerdown', 40, 400, 1, 0], ['pointerdown', 640, 400, 2, 20], ['pointermove', 140, 400, 2, 30], ['pointerup', 140, 400, 2, 30], ['pointerup', 40, 400, 1, 20]]));
+        $page->wait(0.6)->assertScript($this->zoom, '1');
+    });
+
+    test('while zoomed a side tap and a swipe do not turn the page, the middle still shows the bars, and at fit a side tap turns', function () {
+        $page = visit(($this->read)(), $this->touch)->waitForText('Page 1 of 5')->wait(0.6);
+
+        $page->script(($this->doubleTap)(187));
+        $page->wait(0.6)->assertScript($this->zoom, '2.5')->assertScript('getComputedStyle(document.querySelector("[data-reader=toolbar]")).opacity', '1');
+
+        // The middle third still hides the bars (a double-tap there did not).
+        $page->script(($this->tap)(187));
+        $page->wait(0.8)->assertScript('getComputedStyle(document.querySelector("[data-reader=toolbar]")).opacity', '0');
+
+        $page->script(($this->tap)(30));
+        $page->wait(0.8)->assertScript($this->label, 'Page 1 of 5');
+        $page->script(($this->swipe)(80, 300));
+        $page->wait(0.8)->assertScript($this->label, 'Page 1 of 5')->assertScript($this->zoom, '2.5');
+
+        $page->script(($this->doubleTap)(187));
+        $page->wait(0.6)->assertScript($this->zoom, '1');
+
+        // Right to left: the left side goes forward.
+        $page->script(($this->tap)(30));
+        $page->wait(0.8)->assertScript($this->label, 'Page 2 of 5');
+    });
+
+    test('swiping turns the page the way the book reads, and a short, slow or mostly vertical swipe does nothing', function () {
+        $page = visit(($this->read)(), $this->touch)->waitForText('Page 1 of 5')->wait(0.6);
+
+        // Right to left: a swipe to the right is the next page.
+        $page->script(($this->swipe)(80, 300));
+        $page->wait(0.8)->assertScript($this->label, 'Page 2 of 5');
+
+        $page->script(($this->swipe)(300, 80));
+        $page->wait(0.8)->assertScript($this->label, 'Page 1 of 5');
+
+        $page->script(($this->swipe)(100, 150));
+        $page->wait(0.8)->assertScript($this->label, 'Page 1 of 5');
+
+        $page->script(($this->swipe)(80, 180, 160));
+        $page->wait(0.8)->assertScript($this->label, 'Page 1 of 5');
+
+        $page->script(($this->swipe)(80, 300, 0, 800));
+        $page->wait(0.8)->assertScript($this->label, 'Page 1 of 5');
+    });
+
+    test('a left to right comic swipes left for the next page', function () {
+        $page = visit(($this->read)(), $this->touch)->waitForText('Page 1 of 5')->wait(0.6);
+
+        $page->click('[data-reader=settings-button]')->wait(0.3)->click('[data-reader-option="direction:ltr"]')->wait(0.3)->keys(':root', 'Escape');
+        $page->wait(0.4)->script(($this->swipe)(300, 80));
+        $page->wait(0.8)->assertScript($this->label, 'Page 2 of 5');
+    });
+
+    test('turning a page resets the zoom', function () {
+        $page = visit(($this->read)(), $this->desktop)->waitForText('Page 1 of 5')->wait(0.6);
+
+        $page->script('document.querySelector("[data-reader=pages-stage]").dispatchEvent(new MouseEvent("dblclick", { clientX: 720, clientY: 450, bubbles: true }))');
+        $page->wait(0.4)->assertScript($this->zoom, '2.5');
+
+        $page->keys(':root', 'ArrowLeft')->wait(0.8)->assertScript($this->label, 'Page 2 of 5')->assertScript($this->zoom, '1')
+            ->assertNoJavaScriptErrors();
+    });
+});
+
 test('the reader runs clean and passes the accessibility audit on a desktop and on a phone', function (string $size) {
     visit(($this->read)(), $this->{$size})->waitForText('Page 1 of 5')->wait(0.8)
         ->assertNoJavaScriptErrors()

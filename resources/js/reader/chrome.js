@@ -54,6 +54,8 @@ export default function readerChrome(Alpine) {
         panel: null,
         state: config.state,
         finished: false,
+        // A comic page zoomed in (Task 7.3): its side taps and swipes do not turn it.
+        zoomed: false,
         chrome: true,
         toc: [],
         current: null,
@@ -89,6 +91,8 @@ export default function readerChrome(Alpine) {
             on(window, 'reader:error', (event) => this.onError(event.detail ?? {}));
             on(window, 'reader:activity', (event) => this.activity(event.detail?.pointerType));
             on(window, 'reader:tap', (event) => this.tap(event.detail?.x));
+            on(window, 'reader:zoom', (event) => (this.zoomed = Boolean(event.detail?.zoomed)));
+            on(window, 'reader:swipe', (event) => this.swipe(event.detail?.forward));
             on(window, 'keydown', (event) => this.onKey(event));
             on(window, 'pointermove', (event) => event.pointerType === 'mouse' && this.wake());
             on(this.$root, 'focusin', () => this.wake());
@@ -376,9 +380,10 @@ export default function readerChrome(Alpine) {
             this.chrome = false;
         },
 
-        // A tap on the page (touch only): the middle third shows or hides the bars, the sides turn the page of a paged format.
+        // A tap on the page (touch only): the middle third shows or hides the bars, the sides turn the page of a paged format. The paged comic
+        // tells a tap from a double-tap (zoom) itself and sends its taps as `reader:tap`.
         onPointerUp(event) {
-            if (event.pointerType !== 'touch' || event.target.closest('a, button, input, [role=dialog], [role=radio], .reader-chrome, [data-reader-state]')) {
+            if (event.pointerType !== 'touch' || event.target.closest('a, button, input, [role=dialog], [role=radio], .reader-chrome, [data-reader-state], [data-reader=pages-stage]')) {
                 return;
             }
 
@@ -392,10 +397,18 @@ export default function readerChrome(Alpine) {
 
             if (x > 1 / 3 && x < 2 / 3) {
                 this.chrome ? this.hideNow() : this.wake();
+            } else if (this.zoomed) {
+                // The reader is looking closely at a zoomed page: a side tap does not turn it.
             } else if (this.engine === 'epub' || this.engine === 'pages') {
                 this.turn((x >= 2 / 3) !== this.rtl);
             } else if (this.engine === 'webtoon') {
                 this.chrome ? this.hideNow() : this.wake();
+            }
+        },
+
+        swipe(forward) {
+            if (typeof forward === 'boolean' && this.state === 'ready' && this.panel === null && !this.finished && !this.zoomed) {
+                this.turn(forward);
             }
         },
 

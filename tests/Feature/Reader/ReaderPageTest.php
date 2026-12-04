@@ -217,6 +217,14 @@ describe('the engine container', function () {
             ->and(engineData($strip, 'data-page-count'))->toBe('3');
     });
 
+    test('a manga whose pages are tall strips opens the webtoon engine, an ordinary manga stays paged', function () {
+        // comicSource() fakes the disk afresh, so each comic is opened before the next is made.
+        $tall = ($this->open)(comicSource('manga', 5, [100, 250], title: 'Tall Tides')->media)->getContent();
+
+        expect($tall)->toContain('data-reader-engine="webtoon"')->and(engineData($tall, 'data-direction'))->toBe('vertical')
+            ->and(($this->open)(comicSource('manga', 5, [40, 60], title: 'Short Tides')->media)->getContent())->toContain('data-reader-engine="pages"');
+    });
+
     test('the end of the book card names the next story of the series, and offers Start reading when it can be opened', function () {
         $series = Series::factory()->create();
         $next = Media::factory()->novel()->create(['title' => 'Through the Looking-Glass', 'publication_year' => 1871]);

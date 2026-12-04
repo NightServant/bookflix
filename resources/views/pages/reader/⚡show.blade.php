@@ -8,6 +8,7 @@ use App\Models\ReadingProgress;
 use App\Models\Series;
 use App\Reader\Cbz\CbzExtractor;
 use App\Reader\Cbz\CbzPageUrl;
+use App\Reader\Cbz\WebtoonDetector;
 use App\Reader\ContentAccessGate;
 use App\Reader\ContentUrl;
 use App\Reader\SourceChooser;
@@ -140,16 +141,20 @@ new #[Layout('layouts::reader')] class extends Component {
     }
 
     /**
-     * Which engine runs: `epub`, `pdf`, `pages` (a comic one page at a time) or `webtoon` (one long strip, by the story type's reading mode).
+     * Which engine runs: `epub`, `pdf`, `pages` (a comic one page at a time) or `webtoon` (one long strip: by the story type's reading mode, or
+     * for a comic zip whose first pages are strips, P7-R2).
      */
     #[Computed]
     public function engine(): string
     {
+        $strip = $this->media->mediaType->reading_mode === ReadingMode::VerticalScroll;
+
         return match ($this->source->format) {
             // foliate reads all three book formats (Task 7.1); epub.js names the file by format so it picks the parser.
             ContentFormat::Epub, ContentFormat::Mobi, ContentFormat::Fb2 => 'epub',
             ContentFormat::Pdf => 'pdf',
-            default => $this->media->mediaType->reading_mode === ReadingMode::VerticalScroll ? 'webtoon' : 'pages',
+            ContentFormat::Cbz => $strip || app(WebtoonDetector::class)->isStrip($this->source) ? 'webtoon' : 'pages',
+            default => $strip ? 'webtoon' : 'pages',
         };
     }
 
