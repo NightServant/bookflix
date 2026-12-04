@@ -52,10 +52,12 @@ beforeEach(function () {
 
 test('a file that has no local path is checked and stored all the same, and the local copy goes', function () {
     $before = count(($this->leftovers)());
+    // Built once: a zip records the time, so two calls a second apart differ.
+    $bytes = tinyEpub();
 
-    $source = app(UploadContentSource::class)->handle($this->user, $this->media, ($this->bucketFile)(tinyEpub()));
+    $source = app(UploadContentSource::class)->handle($this->user, $this->media, ($this->bucketFile)($bytes));
 
-    expect($source->format->value)->toBe('epub')->and($source->byte_size)->toBe(strlen(tinyEpub()))->and($source->checksum)->toBe(hash('sha256', tinyEpub()))
+    expect($source->format->value)->toBe('epub')->and($source->byte_size)->toBe(strlen($bytes))->and($source->checksum)->toBe(hash('sha256', $bytes))
         ->and(Storage::disk(ContentSource::disk())->exists($source->storage_path))->toBeTrue()
         ->and(count(($this->leftovers)()))->toBe($before);
 });
