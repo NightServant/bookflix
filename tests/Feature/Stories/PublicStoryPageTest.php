@@ -32,7 +32,11 @@ test('an account that has not verified its email is sent to verify it, as before
 });
 
 test('a mature story is gated for a guest and a prohibited one is a 404 for everyone', function () {
-    $this->get(route('stories.show', matureStory()->slug))->assertForbidden()->assertDontSee('Erotic Tale');
+    $html = $this->get(route('stories.show', matureStory()->slug))->assertForbidden()->assertDontSee('Erotic Tale')->assertSee('This title is for adult readers')->getContent();
+
+    // A guest cannot open settings, so the gate offers sign-in instead.
+    expect(htmlQuery($html, '//a[@data-test="gated-sign-in"][@href="'.route('login').'"]')->length)->toBe(1)
+        ->and($html)->not->toContain(route('settings.edit').'#privacy');
 
     $prohibited = Media::factory()->create(['title' => 'Plain Title', 'description' => 'A lolicon story.']);
     $this->get(route('stories.show', $prohibited->slug))->assertNotFound();
