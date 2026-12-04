@@ -11,3 +11,5 @@ Disallow: /user/
 Disallow: /email/
 Disallow: /passkeys/
 Disallow: /livewire
+Disallow: /read/
+Disallow: /reader/
