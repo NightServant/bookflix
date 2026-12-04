@@ -143,7 +143,7 @@ new class extends SettingsSection {
 @php($reader = auth()->user()->can('use-reader-side'))
 
 <div>
-<x-settings.card>
+<x-settings.card bare>
     <x-settings.group plain :title="__('Name and Email')" :description="__('How you appear on Bookflix, and where we reach you.')">
         <form wire:submit="updateProfileInformation" class="w-full max-w-md space-y-6">
             <flux:input wire:model="name" :label="__('Name')" :description:trailing="$reader ? __('Shown on your profile and next to reviews you post.') : null" type="text" required autocomplete="name" />

@@ -7,7 +7,7 @@ use App\Models\User;
  * Security one card each and the other sections a card per group, all in one column, with fields a standard width (P4-R19);
  * the sticky bar of section links stays at the top and marks the section in view; a link, an anchor in the address and an old settings URL
  * each land on their section below the bar; deactivation still asks for the password; the page passes the shared checks and never scrolls
- * sideways; and every card has the Profile page's surface.
+ * sideways; and every card has the Profile page's surface except the Profile section's, which is bare (P4-R21).
  */
 
 beforeEach(function () {
@@ -127,14 +127,17 @@ test('the page never scrolls sideways', function (int $width) {
         ->assertNoJavaScriptErrors();
 })->with([320, 375, 1440]);
 
-test('every settings card has the Profile page surface', function () {
+test('every settings card but Profile\'s has the Profile page surface; Profile\'s has none', function () {
     $page = visit(route('profile.show'), ['viewport' => ['width' => 1280, 'height' => 800]])->wait(1);
     $surface = $page->script('getComputedStyle(document.querySelector("main .rounded-card.bg-surface-deep")).backgroundColor');
 
     expect($surface)->toBeString()->not->toBe('rgba(0, 0, 0, 0)');
 
     $page->navigate(route('settings.edit'))->wait(1)
-        ->assertScript('[...document.querySelectorAll("[data-settings-card], [data-test=settings-summary] > section")].map((card) => getComputedStyle(card).backgroundColor).every((color) => color === '.json_encode($surface).')', true)
+        ->assertScript('[...document.querySelectorAll("[data-settings-card]:not([data-bare]), [data-test=settings-summary] > section")].map((card) => getComputedStyle(card).backgroundColor).every((color) => color === '.json_encode($surface).')', true)
+        // Profile's card is bare (P4-R21): no background and no border, only the hairline between its groups.
+        ->assertScript('(() => { const card = getComputedStyle(document.querySelector("#profile [data-settings-card]")); return card.backgroundColor === "rgba(0, 0, 0, 0)" && card.borderTopWidth === "0px" && card.borderLeftWidth === "0px"; })()', true)
+        ->assertScript('document.querySelectorAll("[data-settings-card][data-bare]").length', 1)
         // Each section is a heading over its cards; the summary has its two.
         ->assertScript('[...document.querySelectorAll("[data-settings-section]")].every((section) => section.querySelector("[data-settings-card]") !== null)', true)
         ->assertScript('document.querySelectorAll("[data-test=settings-summary] > section").length', 2);
