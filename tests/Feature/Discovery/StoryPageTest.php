@@ -269,10 +269,12 @@ test('an unknown slug is a 404', function () {
     $this->actingAs(User::factory()->create())->get('/stories/nope')->assertNotFound();
 });
 
-test('guests are redirected to login', function () {
-    $m = Media::factory()->create();
+test('a guest can open a story page; the series and shelves it links to still ask them to sign in (P6-R5)', function () {
+    $media = fullMedia();
 
-    $this->get(route('stories.show', $m->slug))->assertRedirect(route('login'));
+    $this->get(route('stories.show', $media->slug))->assertOk()->assertSee('Dune');
+    $this->get(route('series.show', $media->series->first()->slug))->assertRedirect(route('login'));
+    $this->get(route('explore.show', '813'))->assertRedirect(route('login'));
 });
 
 test('similar media prefers series then shared genres and excludes itself', function () {

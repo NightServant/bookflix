@@ -1,11 +1,14 @@
 {{--
     One Bookflix reader's review on the story page's Reviews tab (<livewire:story-reviews>). The author shows by avatar, name and headline,
-    never as a link: there is no profile of anyone else. `own` gives the ⋯ menu Edit and Delete instead of Report, and shows the moderators
+    never as a link: there is no profile of anyone else. A guest sees "A Bookflix reader" with a plain icon instead (P6-R14). `own` gives the ⋯ menu Edit and Delete instead of Report, and shows the moderators
     notice on a hidden review (only its author still sees it). A review marked as spoilers stays shut in a <details> until it is opened.
 --}}
 @php
     $author = $review->user ?? auth()->user();
-    $headline = $author->profile?->headline;
+    // A guest sees no reader by name, photo or headline (P6-R14): every profile is private (P10-R3), and the story page is public.
+    $anonymous = auth()->guest();
+    $headline = $anonymous ? null : $author->profile?->headline;
+    $authorName = $anonymous ? __('A Bookflix reader') : $author->name;
 @endphp
 
 {{-- One card holds the whole review: avatar, name, headline, date and the review itself. --}}
@@ -13,10 +16,14 @@
     {{-- The avatar is as tall as the name, headline and date beside it: it ends level with "2 days ago". --}}
     <header class="flex items-start gap-3">
         {{-- 60px spans name, headline and date (three lines); 40px spans name and date. --}}
-        <flux:avatar :name="$author->name" :initials="$author->initials()" :src="$author->avatarUrl()" @class(['shrink-0 rounded-control!', 'size-15! text-lead!' => filled($headline), 'size-10! text-meta!' => blank($headline)]) />
+        @if ($anonymous)
+            <flux:avatar icon="user" class="size-10! shrink-0 rounded-control! text-meta!" />
+        @else
+            <flux:avatar :name="$author->name" :initials="$author->initials()" :src="$author->avatarUrl()" @class(['shrink-0 rounded-control!', 'size-15! text-lead!' => filled($headline), 'size-10! text-meta!' => blank($headline)]) />
+        @endif
 
         <div class="min-w-0 flex-1">
-            <p id="review-{{ $review->id }}-author" class="text-meta font-medium text-ink">{{ $author->name }}</p>
+            <p id="review-{{ $review->id }}-author" class="text-meta font-medium text-ink">{{ $authorName }}</p>
             @if (filled($headline))
                 <p class="text-legal text-ink-subtle">{{ $headline }}</p>
             @endif

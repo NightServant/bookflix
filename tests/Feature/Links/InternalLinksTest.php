@@ -13,6 +13,7 @@ use App\Models\User;
 use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\ExpectationFailedException;
 
 /*
  * Every internal link a visitor can see works for that visitor: each page of a role is opened as that role, every same-site link on it is opened
@@ -87,7 +88,10 @@ function linksPagesFor(string $role, ?array $seed = null): array
         // The landing page shows its Top 10 band (and its anchor) only when stories have covers.
         popularStories(12);
 
-        return ['/', route('login', absolute: false), route('register', absolute: false), route('password.request', absolute: false)];
+        // A story page is public (P6-R5): a guest starts from one too, and its links to sign-in-only pages are checked as sending them to sign in.
+        $story = fullMedia();
+
+        return ['/', route('login', absolute: false), route('register', absolute: false), route('password.request', absolute: false), route('stories.show', $story->slug, false)];
     }
 
     if ($role === 'admin') {
@@ -221,15 +225,16 @@ function linksAssertWork(array $pages, string $role): void
     expect($pages)->not->toBeEmpty();
 
     $problems = [];
+    $bounced = [];
     $opened = [];
-    $visit = function (string $path, ?string $from = null) use (&$opened, &$problems, $role): ?string {
+    $visit = function (string $path, ?string $from = null) use (&$opened, &$problems, &$bounced, $role): ?string {
         if (! array_key_exists($path, $opened)) {
             $opened[$path] = linksOpen($path);
 
             if ($opened[$path]['status'] >= 400) {
                 $problems[] = "{$path} ends at {$opened[$path]['final']} with {$opened[$path]['status']}";
             } elseif (linksBounced($path, $opened[$path]['final'], $role)) {
-                $problems[] = "{$path} bounces to {$opened[$path]['final']} for a {$role}";
+                $bounced[$path] = "{$path} bounces to {$opened[$path]['final']} for a {$role}";
             }
         }
 
@@ -263,6 +268,18 @@ function linksAssertWork(array $pages, string $role): void
 
     foreach (array_keys($found) as $path) {
         $visit((string) $path);
+    }
+
+    // A public story page keeps its links to the series, shelves and searches, which stay sign-in only (P6-R5): for a guest they go through
+    // sign-in, which then opens the page they asked for. That is the one place a guest's link may end at sign-in.
+    $storyPrefix = rtrim(route('stories.show', 'x', false), 'x');
+
+    foreach ($bounced as $path => $problem) {
+        $onlyFromStories = $role === 'guest' && collect($found[$path] ?? [])->every(fn (string $page) => str_starts_with($page, $storyPrefix));
+
+        if (! $onlyFromStories) {
+            $problems[] = $problem;
+        }
     }
 
     expect($problems)->toBe([]);
@@ -354,3 +371,9 @@ test('the bounce rule catches what a role must never be shown', function (string
     'an admin page with a query' => ['/admin/classifications?status=all', '/admin', 'admin', false],
     'the password confirmation step' => ['/settings/security', '/user/confirm-password', 'reader', false],
 ]);
+
+test('a guest link that ends at sign-in is still a problem anywhere but a story page', function () {
+    Route::middleware('web')->get('/links-probe', fn () => '<main><a href="'.route('library.index', absolute: false).'">Library</a></main>');
+
+    expect(fn () => linksAssertWork(['/links-probe'], 'guest'))->toThrow(ExpectationFailedException::class);
+});

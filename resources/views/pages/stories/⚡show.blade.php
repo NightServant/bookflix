@@ -1,5 +1,6 @@
 <?php
 
+use App\Catalog\Ingestion\ProhibitedContent;
 use App\Discovery\Recommendations\InteractionRecorder;
 use App\Discovery\Search\SearchLogger;
 use App\Discovery\SimilarMedia;
@@ -36,7 +37,15 @@ new #[Title('Story')] class extends Component {
      */
     public function mount(string $slug): void
     {
+        // The page is public now (P6-R5), so the route has no `verified`: a signed-in account that has not verified its email is still sent to do that first.
+        if (auth()->user() !== null && ! auth()->user()->hasVerifiedEmail()) {
+            abort(redirect()->route('verification.notice'));
+        }
+
         $media = Media::resolveSlug($slug) ?? abort(404);
+
+        // Never shown, to anyone: ingestion rejects such records, and this catches one that arrived another way (P6-R5).
+        abort_if(ProhibitedContent::matches($media->title) || ProhibitedContent::matches((string) $media->description), 404);
 
         if ($media->slug !== $slug) {
             abort(redirect()->route('stories.show', [...request()->query(), 'slug' => $media->slug], 301));
@@ -322,8 +331,6 @@ new #[Title('Story')] class extends Component {
         + ['reviews' => __('Reviews')];
     // `?tab=reviews` (the profile page's links to a reader's reviews) opens on that tab; anything else opens on Overview.
     $openTab = array_key_exists((string) request()->query('tab'), $tabs) ? (string) request()->query('tab') : 'overview';
-    // Until the series page exists (Phase 4.5) a series is named, not linked.
-    $linkSeries = Route::has('series.show');
 @endphp
 
 <div x-data>
@@ -403,9 +410,14 @@ new #[Title('Story')] class extends Component {
                             <x-cta icon="book-open" :href="route('reader.show', $media->slug)" data-test="read-action">{{ $this->readAction['label'] }}</x-cta>
                         @endif
 
-                        <livewire:library-controls :media="$media" />
+                        {{-- A guest gets a way in instead of the library controls (P6-R5); a reader's controls act only for a signed-in, verified reader. --}}
+                        @guest
+                            <x-cta variant="secondary" icon="plus" :href="route('login')" data-test="guest-sign-in">{{ __('Sign in to add to your library') }}</x-cta>
+                        @else
+                            <livewire:library-controls :media="$media" />
+                        @endguest
 
-                        @if ($neighbours && $linkSeries)
+                        @if ($neighbours)
                             <x-cta variant="secondary" icon="rectangle-stack" :href="route('series.show', $neighbours['series']->slug)" wire:navigate>{{ __('See the series') }}</x-cta>
                         @endif
                     </div>
@@ -415,10 +427,6 @@ new #[Title('Story')] class extends Component {
                     @endif
 
                     @if ($neighbours)
-                        @unless ($linkSeries)
-                            <p class="mt-6 text-meta text-ink-subtle">{{ __('Part of') }} <span class="text-ink">{{ $neighbours['series']->title }}</span></p>
-                        @endunless
-
                         @if ($neighbours['previous'] || $neighbours['next'])
                             <nav aria-label="{{ __('Series navigation') }}" class="mt-2 flex flex-wrap gap-x-6">
                                 @if ($neighbours['previous'])
@@ -512,11 +520,7 @@ new #[Title('Story')] class extends Component {
                     @foreach ($media->series as $series)
                         <section wire:key="series-{{ $series->id }}">
                             <h2 class="text-lead text-ink">
-                                @if ($linkSeries)
-                                    <a href="{{ route('series.show', $series->slug) }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control hover:underline">{{ $series->title }}</a>
-                                @else
-                                    {{ $series->title }}
-                                @endif
+                                <a href="{{ route('series.show', $series->slug) }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control hover:underline">{{ $series->title }}</a>
                             </h2>
 
                             @php
@@ -532,7 +536,7 @@ new #[Title('Story')] class extends Component {
                                 @endforeach
                             </ul>
 
-                            @if ($linkSeries && $series->volumes_count > $window->count())
+                            @if ($series->volumes_count > $window->count())
                                 <a href="{{ route('series.show', $series->slug) }}" wire:navigate class="focus-ring mt-2 inline-flex min-h-11 items-center gap-1 rounded-control text-meta text-link hover:underline">
                                     {{ trans_choice('All :count volume|All :count volumes', $series->volumes_count) }}<flux:icon name="arrow-right" variant="micro" class="size-4" />
                                 </a>
