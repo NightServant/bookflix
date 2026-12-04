@@ -125,9 +125,11 @@ export default function landing(Alpine) {
         },
     }));
 
-    // The FAQ: one answer open at a time, each a button (aria-expanded, aria-controls) over a region. Arrow keys, Home and End move between the questions.
+    // The FAQ: one answer open at a time across both columns, each a button (aria-expanded, aria-controls) over a region. Arrow keys, Home and End move
+    // between the questions in order (the DOM holds the left column, then the right, so Down from the third question goes to the fourth).
     Alpine.data('landingFaq', () => ({
-        open: null,
+        // "What is Bookflix?" starts open (A2); the server renders it open too, so nothing flashes before this runs.
+        open: 0,
 
         toggle(index) {
             this.open = this.open === index ? null : index;

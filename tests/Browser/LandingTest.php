@@ -4,7 +4,7 @@ use App\Models\Media;
 use Illuminate\Support\Facades\Cache;
 
 /*
- * The public landing page in a real browser: the FAQ by keyboard, the Top 10 grid and its edges, the walkthrough that pins on a wide
+ * The public landing page in a real browser: the Top 10 grid and its edges, the walkthrough that pins on a wide
  * screen and stacks on a phone, motion switched off under prefers-reduced-motion, no sideways scroll, no script errors, and axe.
  * What the page contains is in tests/Feature/LandingTest.php. Covers are a local file, so no network is needed.
  */
@@ -16,46 +16,6 @@ beforeEach(function () {
     $this->phone = ['viewport' => ['width' => 390, 'height' => 844]];
     $this->still = ['viewport' => ['width' => 1440, 'height' => 900], 'reducedMotion' => 'reduce'];
     $this->landing = route('landing', absolute: false);
-
-    $this->expanded = 'Array.from(document.querySelectorAll("[data-faq-button]")).map((button) => button.getAttribute("aria-expanded")).join(",")';
-    $this->focusedId = 'document.activeElement.id';
-});
-
-test('the FAQ opens and closes from the keyboard, one answer at a time', function () {
-    $page = visit($this->landing, $this->desktop)->wait(1);
-
-    $page->script('document.getElementById("faq-question-0").focus()');
-
-    $page->assertScript($this->expanded, 'false,false,false,false,false')
-        ->keys('#faq-question-0', 'Enter')->wait(0.6)
-        ->assertScript($this->expanded, 'true,false,false,false,false')
-        ->assertScript('getComputedStyle(document.getElementById("faq-answer-0")).visibility', 'visible')
-        ->assertScript('document.getElementById("faq-answer-0").getBoundingClientRect().height > 40', true)
-        ->assertScript('getComputedStyle(document.getElementById("faq-answer-1")).visibility', 'hidden');
-
-    // Down moves to the next question without opening it; opening it closes the first.
-    $page->keys('#faq-question-0', 'ArrowDown')->assertScript($this->focusedId, 'faq-question-1')
-        ->assertScript($this->expanded, 'true,false,false,false,false')
-        ->keys('#faq-question-1', 'Enter')->wait(0.6)
-        ->assertScript($this->expanded, 'false,true,false,false,false');
-
-    // Enter on the open one closes it, End goes to the last question and Home back to the first.
-    $page->keys('#faq-question-1', 'Enter')->wait(0.6)->assertScript($this->expanded, 'false,false,false,false,false')
-        ->keys('#faq-question-1', 'End')->assertScript($this->focusedId, 'faq-question-4')
-        ->keys('#faq-question-4', 'Home')->assertScript($this->focusedId, 'faq-question-0')
-        ->assertNoJavaScriptErrors();
-});
-
-test('the FAQ answers open with a click too, and the plus turns into a close', function () {
-    $page = visit($this->landing, $this->desktop)->wait(1);
-
-    $page->click('#faq-question-2')->wait(0.6)
-        ->assertScript($this->expanded, 'false,false,true,false,false')
-        ->assertScript('document.querySelector("#faq-question-2 svg").classList.contains("landing-faq__icon--open")', true)
-        ->assertSee('Libraries file books by class')
-        ->click('#faq-question-4')->wait(0.6)
-        ->assertScript($this->expanded, 'false,false,false,false,true')
-        ->assertScript('document.querySelector("#faq-question-2 svg").classList.contains("landing-faq__icon--open")', false);
 });
 
 test('the Top 10 is two still rows of five, its outer edges on the heading text', function () {

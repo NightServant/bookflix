@@ -162,12 +162,22 @@ test('the FAQ is exactly five questions, each a button over a region it names', 
         ->and(htmlQuery($html, '//section[@data-section="faq"]//h3/button[@data-faq-button]')->length)->toBe(5)
         ->and(landingTexts($html, '//section[@data-section="faq"]//h2'))->toBe(['Frequently Asked Questions']);
 
-    foreach (htmlQuery($html, '//section[@data-section="faq"]//button[@data-faq-button]') as $button) {
+    foreach (htmlQuery($html, '//section[@data-section="faq"]//button[@data-faq-button]') as $index => $button) {
         $answer = $button->getAttribute('aria-controls');
 
-        expect($button->getAttribute('aria-expanded'))->toBe('false')
-            ->and(htmlQuery($html, "//*[@id='{$answer}'][@role='region'][@aria-labelledby='{$button->getAttribute('id')}']")->length)->toBe(1);
+        // "What is Bookflix?" is open on load (A2), in the HTML itself.
+        expect($button->getAttribute('aria-expanded'))->toBe($index === 0 ? 'true' : 'false')
+            ->and(htmlQuery($html, "//*[@id='{$answer}'][@role='region'][@aria-labelledby='{$button->getAttribute('id')}']")->length)->toBe(1)
+            ->and(htmlQuery($html, "//*[@id='{$answer}'][@data-open]")->length)->toBe($index === 0 ? 1 : 0);
     }
+});
+
+test('the FAQ is two columns, the first three questions on the left and the last two on the right (A2)', function () {
+    $html = $this->get(route('landing'))->getContent();
+
+    expect(htmlQuery($html, '//section[@data-section="faq"]//*[@data-faq-column]')->length)->toBe(2)
+        ->and(collect(htmlQuery($html, '(//*[@data-faq-column])[1]//button[@data-faq-button]/@id'))->pluck('value')->all())->toBe(['faq-question-0', 'faq-question-1', 'faq-question-2'])
+        ->and(collect(htmlQuery($html, '(//*[@data-faq-column])[2]//button[@data-faq-button]/@id'))->pluck('value')->all())->toBe(['faq-question-3', 'faq-question-4']);
 });
 
 test('the call to action buttons go to register and login: the header, the closing section and the footer, never the hero', function () {

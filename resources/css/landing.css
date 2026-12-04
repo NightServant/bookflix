@@ -627,6 +627,22 @@
         line-height: 1.5;
         text-wrap: pretty;
     }
+
+    .landing-faq__link {
+        font-size: clamp(1.0625rem, 2vw, 1.375rem);
+    }
+}
+
+/* Two columns from 1024px (A2): half-width cards keep the question on one or two lines, and the answer one step below the question. */
+@media (width >= 64rem) {
+    .landing-faq__button {
+        font-size: clamp(1.0625rem, 1.6vw, 1.375rem);
+    }
+
+    .landing-faq__panel p,
+    .landing-faq__panel .landing-faq__link {
+        font-size: clamp(1.0625rem, 1.45vw, 1.25rem);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
