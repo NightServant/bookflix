@@ -7,7 +7,7 @@
 
     An admin account gets the admin shell instead (layouts/admin): it has none of the reader pages this one frames.
 --}}
-@if (auth()->user()?->can('access-admin'))<x-layouts::admin :title="$title ?? null">{{ $slot }}</x-layouts::admin>@else<x-layouts::app.header :title="$title ?? null" :band="$band ?? false">
+@if (auth()->user()?->can('access-admin'))<x-layouts::admin :title="$title ?? null" :description="$description ?? null">{{ $slot }}</x-layouts::admin>@else<x-layouts::app.header :title="$title ?? null" :description="$description ?? null" :band="$band ?? false">
     <main id="main" tabindex="-1" class="pb-24 outline-none lg:pb-12">
         @if ($flush ?? false)
             {{ $slot }}

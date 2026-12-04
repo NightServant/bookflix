@@ -10,6 +10,7 @@ use App\Library\WriteLimit;
 use App\Models\Collection;
 use App\Models\CollectionItem;
 use App\Models\Media;
+use App\Support\MetaDescription;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -61,7 +62,9 @@ new class extends Component {
      */
     public function render(): View
     {
-        return $this->view()->title($this->collection->name)->layoutData(['flush' => true]);
+        $description = MetaDescription::make($this->collection->description) ?? __('A collection of stories on Bookflix.');
+
+        return $this->view()->title($this->collection->name)->layoutData(['flush' => true, 'description' => $description]);
     }
 
     /**

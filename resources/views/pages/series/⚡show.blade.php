@@ -4,6 +4,7 @@ use App\Access\MatureAccess;
 use App\Models\Creator;
 use App\Models\Media;
 use App\Models\Series;
+use App\Support\MetaDescription;
 use Illuminate\Contracts\View\View;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -40,7 +41,9 @@ new #[Title('Series')] class extends Component {
      */
     public function render(): View
     {
-        return $this->view()->title($this->series->title)->layoutData(['flush' => true, 'band' => true]);
+        $description = MetaDescription::make($this->series->description) ?? __('Every volume of :title in reading order.', ['title' => $this->series->title]);
+
+        return $this->view()->title($this->series->title)->layoutData(['flush' => true, 'band' => true, 'description' => $description]);
     }
 
     #[Computed]

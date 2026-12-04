@@ -14,6 +14,7 @@ use App\Models\MediaDeweyClass;
 use App\Models\ReadingProgress;
 use App\Models\Series;
 use App\Reader\SourceChooser;
+use App\Support\MetaDescription;
 use App\Enums\AccessType;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Contracts\View\View;
@@ -84,9 +85,20 @@ new #[Title('Story')] class extends Component {
         }
     }
 
+    /**
+     * Titled "{title} by {first creator}" (P6-R4: the first by position; no creator, no "by") and described by its synopsis, else a plain
+     * sentence (Task 6.1).
+     */
     public function render(): View
     {
-        return $this->view()->title($this->media->title)->layoutData(['flush' => true, 'band' => true]);
+        $media = $this->media;
+        $author = $media->creators->sortBy('pivot.position')->first()?->name;
+        $description = MetaDescription::make($media->description)
+            ?? __(':title on Bookflix. See its summary, its series and where it sits in the library.', ['title' => $media->title]);
+
+        return $this->view()
+            ->title(filled($author) ? __(':title by :author', ['title' => $media->title, 'author' => $author]) : $media->title)
+            ->layoutData(['flush' => true, 'band' => true, 'description' => $description]);
     }
 
     /**
