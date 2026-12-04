@@ -21,8 +21,8 @@ State at writing:
 | Item | State |
 |---|---|
 | PR #47 (Phase 5) | Merged, `e2c11a0` on `main` |
-| PR #48 (Phase 6) | Open, head `a5c8f5b` (`main` merged in, tree unchanged). Local gate on `b1ab735`: 4032 tests passed. CI: `security` and `ml` green; `ci`, `browser` and `browser-gate` running, expected done around 16:00 UTC |
-| Phase 7 | Baseline re-check done (recorded in its ledger on `mp2-phase-7-reader-uploads`); tasks 7.1 to 7.10 not started |
+| PR #48 (Phase 6) | Merged 2026-12-04 at about 16:10 UTC once all five checks were green: `caa711a` on `main` |
+| Phase 7 | In progress on `mp2-phase-7-reader-uploads` (cloud session): tasks 7.1 to 7.3 done, `main` merged in; see its ledger |
 
 ## Where things stand
 
@@ -33,13 +33,13 @@ State at writing:
 | 3 Legal (+ Philippine law follow-up) | `mp2-phase-3-legal`, `mp2-phase-3-ph-law` | #44, #45 | Merged |
 | 4 Landing and settings | `mp2-phase-4-landing-settings` | #46 | Merged |
 | 5 Admin redesign | `mp2-phase-5-admin` | #47 | Merged |
-| 6 Pages, SEO and trust | `mp2-phase-6-pages-seo` | #48 | Open, merge approved once green (see above) |
+| 6 Pages, SEO and trust | `mp2-phase-6-pages-seo` | #48 | Merged |
 | 7 Reader and your own files | `mp2-phase-7-reader-uploads` | not opened | Next (cloud session) |
 | 8 Harvest system and sources | `mp2-phase-8-harvest` | not opened | After 7 |
 | 9 Official platforms and creator licensing | `mp2-phase-9-platforms-licensing` | not opened | After 8 |
 | 10 Motion, design-tells audit, final report | `mp2-phase-10-motion-report` | not opened | Last |
 
-`main` was at `e2c11a0` (Phase 5) when this was written. Leave PR #3 alone.
+`main` is at `caa711a` (Phase 6) since #48 merged. Leave PR #3 alone.
 
 The documents, in reading order:
 
