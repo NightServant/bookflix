@@ -191,7 +191,7 @@ new #[Title('Story')] class extends Component {
     }
 
     /**
-     * The classes beyond the primary one: the primary is the breadcrumb, so only these are listed, under "Also shelved in".
+     * The classes beyond the primary one, listed under "Also shelved in"; the primary has its own "Shelved in" link and ends the breadcrumb.
      *
      * @return Collection<int, MediaDeweyClass>
      */
@@ -470,6 +470,18 @@ new #[Title('Story')] class extends Component {
     <x-tabs :tabs="$tabs" :selected="$openTab" :label="__('Story sections')" class="mt-12 lg:mt-16">
         <x-slot:overview>
             <div class="flex max-w-prose flex-col gap-8">
+                {{-- The breadcrumb ends on the shelf as the current place, so the shelf itself is linked here (Task 6.5). --}}
+                @if ($this->primaryClass)
+                    <section data-test="primary-shelf">
+                        <h2 class="text-lead text-ink">{{ __('Shelved In') }}</h2>
+                        <p class="mt-1 text-meta text-ink-subtle">{{ __('Where this story lives in the library. Open the shelf to see its neighbours.') }}</p>
+                        <a href="{{ route('explore.show', $this->primaryClass->code) }}" wire:navigate class="focus-ring mt-2 inline-flex min-h-11 items-center gap-2 rounded-control text-body text-link hover:underline">
+                            <span class="tabular-nums">{{ $this->primaryClass->code }}</span>
+                            <span>{{ $this->primaryClass->name }}</span>
+                        </a>
+                    </section>
+                @endif
+
                 @if ($this->secondaryClasses->isNotEmpty())
                     <section>
                         <h2 class="text-lead text-ink">{{ __('Also Shelved In') }}</h2>

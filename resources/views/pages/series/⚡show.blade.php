@@ -2,7 +2,9 @@
 
 use App\Access\MatureAccess;
 use App\Models\Creator;
+use App\Models\DeweyClass;
 use App\Models\Media;
+use App\Models\MediaDeweyClass;
 use App\Models\Series;
 use App\Support\MetaDescription;
 use Illuminate\Contracts\View\View;
@@ -92,6 +94,17 @@ new #[Title('Series')] class extends Component {
     }
 
     /**
+     * The shelf the series sits on: its first volume's public primary class (Task 6.5), so a series links into the library as its stories do.
+     */
+    #[Computed]
+    public function shelf(): ?DeweyClass
+    {
+        $first = $this->stack->first();
+
+        return $first === null ? null : MediaDeweyClass::query()->where('media_id', $first->id)->publicPrimary()->with('deweyClass')->first()?->deweyClass;
+    }
+
+    /**
      * The people behind the volumes with the role they hold, each once: author and illustrator credits in the order they first appear.
      *
      * @return \Illuminate\Support\Collection<int, Creator>
@@ -166,6 +179,13 @@ new #[Title('Series')] class extends Component {
 
                 @if (filled($series->description) && ! $longDescription)
                     <p class="mt-2 max-w-prose text-body text-ink-subtle">{{ $series->description }}</p>
+                @endif
+
+                @if ($shelf = $this->shelf)
+                    <p class="mt-2 text-meta text-ink-subtle" data-test="series-shelf">
+                        {{ __('Shelved in') }}
+                        <a href="{{ route('explore.show', $shelf->code) }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control text-link hover:underline">{{ $shelf->code }} {{ $shelf->name }}</a>
+                    </p>
                 @endif
 
                 @if ($first)
