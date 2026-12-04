@@ -49,6 +49,9 @@ P6-R1 to P6-R13 are in the plan and hold as written. Added while building:
 | 6.6 Cover alt, WebP, srcset | `bab9358` | DONE: `Media::coverAlt`, `coverSrcset`, `?w=` widths in `CoverController`, `srcset` and `sizes` on the cover tile. |
 | 6.7 Livewire form errors | `b1444db` | DONE: `request-errors.js` (403, 429, network and server sentences; 419 left to Livewire), `FormErrorsTest` (10 cases). |
 | 6.8 Form states | `4721019` | DONE: `PlainFormsTest`, `LivewireFormsTest`; the silent no-JS add fixed (P6-R19). |
+| Exit: Phase 5's last owner changes | `ca11d32` | Merge of #47's `f058303` and `e521761` (P5-R40, P5-R41: larger figures, dropdowns on the toolbar's first row). Clean merge. |
+| Exit: limiter paragraph | `f9fbc36` | `story-guest` gets its own comment paragraph in `AppServiceProvider`, apart from the reader limiters. |
+| Exit: story tab test | `8ba14eb` | `StoryPageTest` named the Overview panel by its first heading, "Genres"; since 6.5 it opens on "Shelved In". Found by the browser run below. |
 
 ## Form table
 
@@ -99,3 +102,16 @@ The hook's own cases: `FormErrorsTest` "a refused action and a rate limit each s
 - **P6-R6 Proxy every cover: Needs decision.** Only covers the proxy already stores get WebP widths; routing hotlinked covers through our server costs bandwidth and storage. AVIF is not offered (GD support varies).
 - **P6-R12 Analytics: Needs decision.** Nothing added. Vercel Web Analytics if the site is hosted there, else a cookie-free counter on the real host; either needs a consent line in the privacy notice (Phase 3).
 - Author pages (open question 6) and making series and shelves public stay owner decisions (P6-R16).
+
+## Screenshots
+
+`docs/screenshots/mp2-phase-6/`: the 404, 429 and 500 pages at 375 by 667 and 1280 by 800, from the browser test database with factory data (one shelf, no account). Checked against `DESIGN.md`: one column, the heading at the page header's sizes, Go home as the primary button, no horizontal scroll. The 429 reads its wait from `Retry-After` ("about 42 seconds").
+
+## Phase exit (2026-12-04)
+
+- `composer test` (Pint, PHPStan level 7, Unit and Feature) on `8ba14eb`: passed, 4007 tests (15775 assertions) in 1052 s. The first attempt stalled in the recommendation tests: autovacuum had recorded `media_similarities` and `media_genres` as empty while a test still held them, so the planner chose nested loops over thousands of rows (a 2 s test took over 10 minutes). Nothing in the code had changed there. A `VACUUM` of the local test database put the page counts back to 0, and the rerun passed. Local only; CI starts from a fresh database.
+- Browser: every file under `tests/Browser` (71), one at a time on `bookflix_test_browser`: 694 passed, 3 failed, all three local only:
+  - `EpubReaderTest`, 2: timed out opening the book while the gate ran alongside; 13 of 13 pass when run alone.
+  - `AssistantModesUploadsTest`, 1: the check that an answer's lines stay under 70 characters assumes 9.5px a character. This container renders the stack's fallback in Inter, whose `ch` is 10.1px, so `max-w-[70ch]` is 706px. The markup is unchanged since Phase 4 and CI passes the file (PR #47's browser job on `e521761`).
+- Self-review: the 404, 429 and 500 pages at both sizes (above); `public/og-image.png` re-read, not blank and not clipped.
+- Needs decision: P6-R6 (proxy every cover), P6-R12 (analytics), and public series, shelves and author pages (P6-R16, open question 6).
