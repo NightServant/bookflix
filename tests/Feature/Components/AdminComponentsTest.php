@@ -69,6 +69,14 @@ test('the toolbar search is a debounced live input bound to the named property',
     expect(htmlQuery($html, '//input[@type="search"][@aria-label="Search names"][@*[name()="wire:model.live.debounce.300ms"]="search"]')->length)->toBe(1);
 });
 
+test('the toolbar sits on the page with no card behind it', function () {
+    view()->share('errors', new ViewErrorBag);
+
+    $class = htmlQuery(renderedComponent('<x-admin-toolbar search="search" placeholder="Search names" />'), '//body/div')->item(0)?->getAttribute('class');
+
+    expect($class)->toContain('flex')->not->toContain('bg-')->not->toContain('border')->not->toContain('rounded')->not->toMatch('/\bp-\d/');
+});
+
 test('the table footer says which rows are shown, of how many', function () {
     $page = new LengthAwarePaginator(range(1, 10), 43, 10, 2);
 
