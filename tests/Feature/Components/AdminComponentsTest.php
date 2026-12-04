@@ -11,9 +11,13 @@ test('a stat card shows title, big number and subtext; tone error colours the nu
     $html = renderedComponent('<x-admin.stat-card title="Duplicate pairs" :value="980" subtext="oldest waiting 4 weeks" />');
 
     expect(htmlQuery($html, '//*[@data-test="stat-card"]')->length)->toBe(1)
-        ->and(htmlQuery($html, '//*[@data-test="stat-card"]//p[contains(@class,"text-3xl")][normalize-space()="980"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-test="stat-card"]//p[@data-test="stat-value"][normalize-space()="980"]')->length)->toBe(1)
         ->and($html)->toContain('Duplicate pairs')->toContain('oldest waiting 4 weeks')->not->toContain('text-red-400')
         ->and(renderedComponent('<x-admin.stat-card title="Last sync" value="Failed" tone="error" />'))->toContain('text-red-400');
+
+    // Sized to its card and never split inside a word (P5-R40).
+    $value = htmlQuery($html, '//*[@data-test="stat-card"][contains(@class,"@container")]//p[@data-test="stat-value"]')->item(0)?->getAttribute('class');
+    expect($value)->toContain('text-[clamp(1.75rem,18cqi,3rem)]')->toContain('break-normal')->not->toContain('wrap-anywhere');
 });
 
 test('a stat card formats a large number and leaves out an empty subtext', function () {
@@ -77,14 +81,17 @@ test('the toolbar sits on the page with no card behind it', function () {
     expect($class)->toContain('flex')->not->toContain('bg-')->not->toContain('border')->not->toContain('rounded')->not->toMatch('/\bp-\d/');
 });
 
-test('the toolbar puts the search and the slot on its first row and the filters on a second row from the left', function () {
+test('the toolbar puts the search and the filters on its first row, from the left, and the slot (the status tabs) on a second row (P5-R41)', function () {
     view()->share('errors', new ViewErrorBag);
 
     $html = renderedComponent('<x-admin-toolbar search="search" placeholder="Search names"><nav>Tabs</nav><x-slot:filters><select data-test="role"></select></x-slot:filters></x-admin-toolbar>');
+    $main = '//body/div/div[1][@data-test="admin-toolbar-main"]';
 
-    expect(htmlQuery($html, '//body/div/div[1][@data-test="admin-toolbar-main"][.//input[@data-test="admin-search"]][nav]')->length)->toBe(1)
-        ->and(htmlQuery($html, '//body/div/div[2][@data-test="admin-filters"][contains(@class,"justify-start")]/select[@data-test="role"]')->length)->toBe(1)
-        ->and(htmlQuery(renderedComponent('<x-admin-toolbar search="search" />'), '//*[@data-test="admin-filters"]')->length)->toBe(0);
+    expect(htmlQuery($html, $main.'/*[.//input[@data-test="admin-search"]]/following-sibling::div[@data-test="admin-filters"][contains(@class,"justify-start")]/select[@data-test="role"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $main.'//nav')->length)->toBe(0)
+        ->and(htmlQuery($html, '//body/div/div[2][@data-test="admin-toolbar-tabs"]/nav')->length)->toBe(1)
+        ->and(htmlQuery(renderedComponent('<x-admin-toolbar search="search" />'), '//*[@data-test="admin-filters" or @data-test="admin-toolbar-tabs"]')->length)->toBe(0)
+        ->and(htmlQuery(renderedComponent('<x-admin-toolbar><nav>Tabs</nav></x-admin-toolbar>'), '//*[@data-test="admin-toolbar-main"]')->length)->toBe(0);
 });
 
 test('the figures sit beside the chart only from 1536px, the cards one row from 1280px, and every card is the height of the tallest', function () {
@@ -93,7 +100,8 @@ test('the figures sit beside the chart only from 1536px, the cards one row from 
     $stats = htmlQuery($html, '//*[@data-test="admin-stats"]')->item(0)?->getAttribute('class');
 
     expect($outer)->toContain('2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')->not->toContain('lg:grid-cols')
-        ->and($stats)->toContain('auto-rows-fr')->toContain('xl:flex')->toContain('xl:[&>*]:flex-1')->toContain('2xl:grid')->not->toContain('content-start')->not->toContain('lg:flex');
+        ->and($stats)->toContain('auto-rows-fr')->toContain('xl:flex')->toContain('xl:[&>*]:flex-1')->toContain('2xl:grid')->not->toContain('content-start')->not->toContain('lg:flex')
+        ->and($stats)->toContain('grid-cols-1')->toContain('sm:grid-cols-2')->toContain('sm:[&>:nth-child(odd):last-child]:col-span-2');
 });
 
 test('the table footer says which rows are shown, of how many', function () {
