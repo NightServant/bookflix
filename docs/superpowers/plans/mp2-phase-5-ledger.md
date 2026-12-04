@@ -47,6 +47,7 @@ After the phase: 0 `wire:confirm` or `<flux:button` under `pages/admin`; `x-cta`
 - **P5-R32 The pager is a little tighter below 640px; long pipeline names wrap in their button.** Ten rows a page gives Media a pager, which was 17px too wide at 320 inside the admin gutter, and "Run Embeddings and summaries" was 12px too wide (`NoHorizontalScrollTest`, which also checks 320). The shared pager's gap and button padding shrink under `sm` (reader pages get the same, slightly tighter pager on phones); the Models run buttons may wrap. *Cost:* none.
 - **P5-R33 The Overview's sync row says "Last sync partial" after a partial run.** It said "Healthy" beside a "Last sync: Partial" figure. A partial run is still not a failure (P5-R10), so the row stays `info`. *Cost:* none.
 - **P5-R34 The admin table toolbar has no card.** By the owner's request, `x-admin-toolbar` has no fill, border, radius or padding; its search and filters sit straight on the page and line up with the table's left edge. A component test holds it. *Cost:* none.
+- **P5-R35 A phone card's muted lines use the subtle ink.** CI's `SocialPagesTest` audit found Reports' "Oldest 3 seconds ago" in `text-ink-muted` (#808080) on a phone card's fill (#232323): 3.97:1, under AA's 4.5:1 for 14px text. Below 768px, an admin table card's column labels and any `text-ink-muted` line inside it now use `ink-subtle`, as a stat card's subtext does; the desktop table is unchanged. The same test's Hide step now confirms in the dialog Hide opens (A4), a step it never reached before. *Cost:* none.
 - **P5-R8 (unchanged) "Active readers" is omitted.** No last-seen column exists and none is added; the fourth Overview chart is sign-ups. **Needs decision** if the owner wants active readers tracked.
 
 ## Task log
@@ -65,6 +66,7 @@ After the phase: 0 `wire:confirm` or `<flux:button` under `pages/admin`; `x-cta`
 | Static analysis | 03bbf75 | P5-R27, P5-R28; `composer test`'s PHPStan step had failed on the trait and the work-queue types. |
 | Review fixes | 9329b45, 5b9fa1f, fe172e2, 5cc09ae | P5-R30, P5-R31, P5-R33, P5-R32. |
 | Owner request: toolbar | 61b3fff | P5-R34; Overview, Users, Reports and Sync screenshots retaken; `AdminLayoutTest` 46 and `NoHorizontalScrollTest` 35 pass. |
+| CI: phone card contrast | 59438f5 | P5-R35; `SocialPagesTest` 4 and `AdminShellTest` 5 pass. |
 
 ## Screenshots
 
