@@ -109,7 +109,7 @@ test('the policy covers each inventory group, export, uploads and deactivation, 
         expect($html)->toContain(e(__($group['title'])))->toContain(e(__($group['what']), false));
     }
 
-    expect($html)->toContain('Export my data')->toContain(route('privacy.edit'))
+    expect($html)->toContain('Export my data')->toContain(route('settings.edit').'#export')
         ->toContain('9 days')->toContain('31 hours')->toContain(Number::fileSize(4321 * 1048576, precision: 0))->toContain('77 days')->toContain('95 minutes')
         ->and(htmlQuery($html, '//*[@id="deactivation"]')->length)->toBe(1)
         ->and(htmlQuery($html, '//*[@id="uploads"]')->length)->toBe(1)

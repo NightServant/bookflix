@@ -5,12 +5,21 @@ use App\Jobs\ExportUserData;
 use App\Library\ExportStorage;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\Title;
-use Livewire\Component;
+use App\Livewire\SettingsSection;
 
-new #[Title('Privacy settings')] class extends Component {
+/*
+ * Settings › Privacy, a section of the settings page (pages::settings.index): personalization, AI explanations, mature titles and the data export.
+ * A reader's section with a verified email: an admin, or an account that is not verified yet, is refused on every request, not only when the page
+ * leaves it out (the route now carries only `auth`).
+ *
+ * The switches save the moment they change (SavesToggles): each says "Saved.", and a save that fails puts the switch back and says so. Turning
+ * mature titles on waits for the 18-or-older confirmation; ticking it saves both.
+ */
+new class extends SettingsSection {
+
     public bool $personalizationEnabled = true;
 
     public bool $aiExplanationsEnabled = false;
@@ -18,6 +27,12 @@ new #[Title('Privacy settings')] class extends Component {
     public bool $showMature = false;
 
     public bool $confirmAdult = false;
+
+    public function boot(): void
+    {
+        Gate::authorize('use-reader-side');
+        abort_unless(Auth::user()->hasVerifiedEmail(), 403);
+    }
 
     /**
      * Mount the component.
@@ -32,8 +47,45 @@ new #[Title('Privacy settings')] class extends Component {
         $this->confirmAdult = $this->showMature;
     }
 
+    public function updatedPersonalizationEnabled(bool $value): void
+    {
+        $this->saveToggle('personalizationEnabled', ! $value, fn () => $this->updatePrivacy());
+    }
+
+    public function updatedAiExplanationsEnabled(bool $value): void
+    {
+        $this->saveToggle('aiExplanationsEnabled', ! $value, fn () => $this->updateAi());
+    }
+
     /**
-     * Update the privacy settings for the currently authenticated user.
+     * Off saves at once and forgets the confirmation. On without the confirmation saves nothing: the error under the box asks for it.
+     */
+    public function updatedShowMature(bool $value): void
+    {
+        $this->saveToggle('showMature', ! $value, fn () => $this->updateMature());
+    }
+
+    /**
+     * Ticking the confirmation with the switch on saves both. If that save fails, the switch and the box go back to what is stored, so the
+     * confirmation is asked for again.
+     */
+    public function updatedConfirmAdult(): void
+    {
+        if (! $this->showMature) {
+            return;
+        }
+
+        $stored = MatureAccess::allows(Auth::user());
+
+        $this->saveToggle('showMature', $stored, fn () => $this->updateMature());
+
+        if (! $this->toggleResult['showMature']['ok']) {
+            $this->confirmAdult = $stored;
+        }
+    }
+
+    /**
+     * Turn personalization on or off for the signed-in reader.
      */
     public function updatePrivacy(): void
     {
@@ -41,11 +93,11 @@ new #[Title('Privacy settings')] class extends Component {
             'personalizationEnabled' => ['boolean'],
         ]);
 
-        Auth::user()->profile()->updateOrCreate([], [
-            'personalization_enabled' => $validated['personalizationEnabled'],
-        ]);
+        $user = Auth::user();
 
-        Flux::toast(variant: 'success', text: __('Privacy settings updated.'));
+        $user->setRelation('profile', $user->profile()->updateOrCreate([], [
+            'personalization_enabled' => $validated['personalizationEnabled'],
+        ]));
     }
 
     /**
@@ -55,13 +107,12 @@ new #[Title('Privacy settings')] class extends Component {
     {
         $validated = $this->validate(['aiExplanationsEnabled' => ['boolean']]);
 
-        $on = $validated['aiExplanationsEnabled'] && Auth::user()->personalizationEnabled();
+        $user = Auth::user();
+        $on = $validated['aiExplanationsEnabled'] && $user->personalizationEnabled();
 
-        Auth::user()->profile()->updateOrCreate([], ['ai_explanations_enabled' => $on]);
+        $user->setRelation('profile', $user->profile()->updateOrCreate([], ['ai_explanations_enabled' => $on]));
 
         $this->aiExplanationsEnabled = $on;
-
-        Flux::toast(variant: 'success', text: __('AI settings updated.'));
     }
 
     /**
@@ -77,14 +128,12 @@ new #[Title('Privacy settings')] class extends Component {
             'confirmAdult.accepted_if' => __('Confirm that you are 18 or older to show mature and adult titles.'),
         ]);
 
-        $profile = Auth::user()->profile;
-        $confirmedAt = $this->showMature ? ($profile->adult_confirmed_at ?? now()) : null;
+        $user = Auth::user();
+        $confirmedAt = $this->showMature ? ($user->profile->adult_confirmed_at ?? now()) : null;
 
-        Auth::user()->profile()->updateOrCreate([], ['show_mature' => $this->showMature, 'adult_confirmed_at' => $confirmedAt]);
+        $user->setRelation('profile', $user->profile()->updateOrCreate([], ['show_mature' => $this->showMature, 'adult_confirmed_at' => $confirmedAt]));
 
         $this->confirmAdult = $this->showMature;
-
-        Flux::toast(variant: 'success', text: $this->showMature ? __('Mature and adult titles are now shown.') : __('Mature and adult titles are hidden.'));
     }
 
     /**
@@ -153,112 +202,102 @@ new #[Title('Privacy settings')] class extends Component {
     }
 }; ?>
 
-<section class="w-full">
-    @include('partials.settings-heading', ['title' => __('Privacy'), 'description' => __('Your profile, library and collections are private. Choose whether mature titles are shown and take a copy of your data.')])
+<div>
+<x-settings.cards>
+    <x-settings.group :title="__('Personalization')" :description="__('What Bookflix learns from what you read and search. It stays private to you.')">
+    <div class="w-full" data-test="personalization-setting">
+        <flux:switch
+            wire:model.live="personalizationEnabled"
+            :label="__('Personalization')"
+            :description="__('Use your activity to recommend books. Turn off to stop recording it.')"
+        />
 
-    <flux:heading level="2" class="sr-only">{{ __('Privacy settings') }}</flux:heading>
+        <x-settings.toggle-status :result="$toggleResult['personalizationEnabled'] ?? null" class="mt-2" />
+    </div>
 
-    <x-pages::settings.layout>
-        <x-settings-card :title="__('Personalization')" :description="__('Your profile, library and collections are private: only you can see them.')">
-        <form wire:submit="updatePrivacy" class="w-full space-y-6">
-            <flux:switch
-                wire:model="personalizationEnabled"
-                :label="__('Personalization')"
-                :description="__('Use your activity to recommend books. Turn off to stop recording it.')"
-            />
+    <p class="mt-4 max-w-prose text-meta text-ink-subtle text-pretty">
+        {{ __('What Bookflix keeps about you, and for how long, is in the') }}
+        <a href="{{ route('legal.privacy') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Privacy Policy') }}</a>.
+    </p>
+    </x-settings.group>
 
-            <x-cta variant="secondary" type="submit" icon="check" icon:variant="outline" data-test="update-privacy-button">
-                {{ __('Save') }}
-            </x-cta>
-        </form>
-
-        <p class="mt-6 max-w-prose text-meta text-ink-subtle text-pretty">
-            {{ __('What Bookflix keeps about you, and for how long, is in the') }}
-            <a href="{{ route('legal.privacy') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Privacy Policy') }}</a>.
-        </p>
-        </x-settings-card>
-
-        @if (config('bookflix.ai.enabled'))
-            <x-settings-card id="ai" :title="__('AI features')" :description="__('An outside AI service answers Ask, helps with search and writes summaries and explanations.')">
-                <form wire:submit="updateAi" class="w-full space-y-6">
-                    <flux:switch
-                        wire:model="aiExplanationsEnabled"
-                        :label="__('AI explanations')"
-                        :description="auth()->user()->personalizationEnabled() ? __('Adds a “Why this?” note to recommended stories. Off by default.') : __('Turn on Personalization to use this.')"
-                        :disabled="! auth()->user()->personalizationEnabled()"
-                    />
-
-                    <x-cta variant="secondary" type="submit" icon="check" icon:variant="outline" data-test="update-ai-button">
-                        {{ __('Save') }}
-                    </x-cta>
-                </form>
-
-                <div class="mt-8 max-w-prose space-y-3 border-t border-hairline pt-6 text-meta text-ink-subtle text-pretty">
-                    @include('legal.sections.ai-what-we-send')
-                </div>
-            </x-settings-card>
-        @endif
-
-        <x-settings-card :title="__('Mature and Adult Titles')" :description="__('Adult-rated titles and the mature, erotic and controversial genres stay hidden everywhere in Bookflix until you turn this on.')">
-            <form wire:submit="updateMature" class="w-full space-y-6">
+    @if (config('bookflix.ai.enabled'))
+        <x-settings.group id="ai" :title="__('AI features')" :description="__('An outside AI service answers Ask, helps with search and writes summaries and explanations.')">
+            <div class="w-full" data-test="ai-setting">
                 <flux:switch
-                    wire:model="showMature"
-                    :label="__('Show mature and adult titles')"
-                    :description="__('Off by default. When on, they appear in search, Discover, shelves and recommendations. Filters never show them on their own.')"
+                    wire:model.live="aiExplanationsEnabled"
+                    :label="__('AI explanations')"
+                    :description="auth()->user()->personalizationEnabled() ? __('Adds a “Why this?” note to recommended stories. Off by default.') : __('Turn on Personalization to use this.')"
+                    :disabled="! auth()->user()->personalizationEnabled()"
                 />
 
-                <div x-data x-show="$wire.showMature" style="display: none">
-                    <flux:field variant="inline">
-                        <flux:checkbox wire:model="confirmAdult" />
-                        <flux:label>{{ __('I confirm that I am 18 years of age or older.') }}</flux:label>
-                        <flux:error name="confirmAdult" />
-                    </flux:field>
-                </div>
-
-                <x-cta variant="secondary" type="submit" icon="check" icon:variant="outline" data-test="update-mature-button">
-                    {{ __('Save') }}
-                </x-cta>
-            </form>
-        </x-settings-card>
-
-        @php($export = $this->export)
-
-        <x-settings-card id="export" :title="__('Export Your Data')" :description="__('Take a copy of what Bookflix holds about you: your profile, preferences, library, collections, ratings, reading progress, history, activity, searches, reviews, reports and Ask conversations, as JSON files in one zip. We email you a link when it is ready. It works for :hours hours, and the file is deleted after :days days.', ['hours' => config('bookflix.exports.link_hours'), 'days' => config('bookflix.exports.retention_days')])">
-            <div class="space-y-4">
-                <x-cta variant="secondary" icon="arrow-down-tray" icon:variant="outline" wire:click="exportData" :disabled="$export['wait'] > 0" data-test="export-data-button">
-                    {{ __('Export my data') }}
-                </x-cta>
-
-                <div role="status" aria-live="polite" @if ($export['preparing']) wire:poll.5s @endif class="max-w-prose space-y-2 text-meta text-ink-subtle text-pretty empty:hidden">
-                    @if ($export['preparing'])
-                        <p>{{ __('Preparing your export. We will email :email when it is ready, usually within a few minutes.', ['email' => auth()->user()->email]) }}</p>
-                    @endif
-
-                    @if ($export['ready'])
-                        <p class="text-ink">{{ __('Your export is ready.') }} <span class="text-ink-subtle">{{ __('Prepared :when. We emailed a link to :email; this one works for :hours hours.', ['when' => $export['at']->diffForHumans(), 'email' => auth()->user()->email, 'hours' => config('bookflix.exports.link_hours')]) }}</span></p>
-                    @elseif ($export['previous'])
-                        <p>{{ __('Your previous export, prepared :when, stays available until the new one is ready.', ['when' => $export['at']->diffForHumans()]) }}</p>
-                    @endif
-
-                    @if ($export['link'])
-                        <p>
-                            <a href="{{ $export['link'] }}" data-test="export-download-link" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-control text-body font-medium text-ink underline underline-offset-4 hover:text-ink-subtle">
-                                <flux:icon name="arrow-down-tray" variant="outline" class="size-5" />
-                                {{ __('Download the zip') }}
-                            </a>
-                        </p>
-                    @endif
-
-                    @if ($export['wait'] > 0)
-                        <p>{{ __('You can ask for another in :wait.', ['wait' => $export['waitText']]) }}</p>
-                    @endif
-                </div>
-
-                <p class="max-w-prose text-meta text-ink-subtle text-pretty">
-                    {{ __('Everything else Bookflix keeps, and for how long, is in the') }}
-                    <a href="{{ route('legal.privacy') }}#collected" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Privacy Policy') }}</a>.
-                </p>
+                <x-settings.toggle-status :result="$toggleResult['aiExplanationsEnabled'] ?? null" class="mt-2" />
             </div>
-        </x-settings-card>
-    </x-pages::settings.layout>
-</section>
+
+            <div class="mt-6 max-w-prose space-y-3 border-t border-hairline pt-6 text-meta text-ink-subtle text-pretty">
+                @include('legal.sections.ai-what-we-send')
+            </div>
+        </x-settings.group>
+    @endif
+
+    <x-settings.group :title="__('Mature and Adult Titles')" :description="__('Adult-rated titles and the mature, erotic and controversial genres stay hidden everywhere in Bookflix until you turn this on.')">
+        <div class="w-full space-y-4" data-test="mature-setting">
+            <flux:switch
+                wire:model.live="showMature"
+                :label="__('Show mature and adult titles')"
+                :description="__('Off by default. When on, they appear in search, Discover, shelves and recommendations. Filters never show them on their own.')"
+            />
+
+            <div x-data x-show="$wire.showMature" @if (! $showMature) style="display: none" @endif>
+                <flux:field variant="inline">
+                    <flux:checkbox wire:model.live="confirmAdult" />
+                    <flux:label>{{ __('I confirm that I am 18 years of age or older.') }}</flux:label>
+                    <flux:error name="confirmAdult" />
+                </flux:field>
+            </div>
+
+            <x-settings.toggle-status :result="$toggleResult['showMature'] ?? null" />
+        </div>
+    </x-settings.group>
+
+    @php($export = $this->export)
+
+    <x-settings.group id="export" :title="__('Export Your Data')" :description="__('Take a copy of what Bookflix holds about you: your profile, preferences, library, collections, ratings, reading progress, history, activity, searches, reviews, reports and Ask conversations, as JSON files in one zip. We email you a link when it is ready. It works for :hours hours, and the file is deleted after :days days.', ['hours' => config('bookflix.exports.link_hours'), 'days' => config('bookflix.exports.retention_days')])">
+        <div class="space-y-4">
+            <x-cta variant="secondary" icon="arrow-down-tray" icon:variant="outline" wire:click="exportData" :disabled="$export['wait'] > 0" data-test="export-data-button">
+                {{ __('Export my data') }}
+            </x-cta>
+
+            <div role="status" aria-live="polite" @if ($export['preparing']) wire:poll.5s @endif class="max-w-prose space-y-2 text-meta text-ink-subtle text-pretty empty:hidden">
+                @if ($export['preparing'])
+                    <p>{{ __('Preparing your export. We will email :email when it is ready, usually within a few minutes.', ['email' => auth()->user()->email]) }}</p>
+                @endif
+
+                @if ($export['ready'])
+                    <p class="text-ink">{{ __('Your export is ready.') }} <span class="text-ink-subtle">{{ __('Prepared :when. We emailed a link to :email; this one works for :hours hours.', ['when' => $export['at']->diffForHumans(), 'email' => auth()->user()->email, 'hours' => config('bookflix.exports.link_hours')]) }}</span></p>
+                @elseif ($export['previous'])
+                    <p>{{ __('Your previous export, prepared :when, stays available until the new one is ready.', ['when' => $export['at']->diffForHumans()]) }}</p>
+                @endif
+
+                @if ($export['link'])
+                    <p>
+                        <a href="{{ $export['link'] }}" data-test="export-download-link" class="focus-ring inline-flex min-h-11 items-center gap-2 rounded-control text-body font-medium text-ink underline underline-offset-4 hover:text-ink-subtle">
+                            <flux:icon name="arrow-down-tray" variant="outline" class="size-5" />
+                            {{ __('Download the zip') }}
+                        </a>
+                    </p>
+                @endif
+
+                @if ($export['wait'] > 0)
+                    <p>{{ __('You can ask for another in :wait.', ['wait' => $export['waitText']]) }}</p>
+                @endif
+            </div>
+
+            <p class="max-w-prose text-meta text-ink-subtle text-pretty">
+                {{ __('Everything else Bookflix keeps, and for how long, is in the') }}
+                <a href="{{ route('legal.privacy') }}#collected" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Privacy Policy') }}</a>.
+            </p>
+        </div>
+    </x-settings.group>
+</x-settings.cards>
+</div>

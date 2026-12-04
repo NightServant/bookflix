@@ -3,10 +3,10 @@
 use App\Models\User;
 use Livewire\Livewire;
 
-test('profile page is displayed', function () {
+test('the profile section is on the settings page', function () {
     $this->actingAs($user = User::factory()->create());
 
-    $this->get(route('profile.edit'))->assertOk();
+    $this->get(route('settings.edit'))->assertOk()->assertSee('id="profile"', false);
 });
 
 test('profile information can be updated', function () {

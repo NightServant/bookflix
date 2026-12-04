@@ -12,6 +12,7 @@ import landing from './landing';
 import versionChart from './version-chart';
 import readerChrome from './reader/chrome';
 import assistantAttach from './assistant-attach';
+import settings from './settings';
 
 // Plugins must be registered before Livewire.start() boots Alpine.
 Alpine.plugin(ui);
@@ -24,5 +25,6 @@ Alpine.plugin(landing);
 Alpine.plugin(versionChart);
 Alpine.plugin(readerChrome);
 Alpine.plugin(assistantAttach);
+Alpine.plugin(settings);
 
 Livewire.start();

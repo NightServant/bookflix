@@ -24,7 +24,7 @@
     <p>
         <span class="text-ink">{{ __('To get a copy.') }}</span>
         {{ __('Export my data puts your profile, preferences, library, collections, ratings, reading progress and history, activity, searches, reviews, reports and Ask conversations into one zip of JSON files, a common format other services can read. We email you a link that works for :hours hours, and the file is deleted after :days days. You find it in', ['hours' => config('bookflix.exports.link_hours'), 'days' => config('bookflix.exports.retention_days')]) }}
-        <a href="{{ route('privacy.edit') }}#export" class="{{ $link }}">{{ __('Settings › Privacy') }}</a>.
+        <a href="{{ route('settings.edit') }}#export" class="{{ $link }}">{{ __('Settings › Privacy') }}</a>.
     </p>
     <p>
         <span class="text-ink">{{ __('To correct it.') }}</span>

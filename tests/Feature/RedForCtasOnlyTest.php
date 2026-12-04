@@ -21,7 +21,18 @@ test('settings save buttons are not styled with the red accent', function (strin
 })->with([
     ['pages::settings.profile', 'update-profile-button'],
     ['pages::settings.profile', 'update-reading-profile-button'],
-    ['pages::settings.privacy', 'update-privacy-button'],
     ['pages::settings.preferences', 'update-preferences-button'],
-    ['pages::settings.security', 'update-password-button'],
 ]);
+
+test('nothing on the settings page is a red call to action', function () {
+    $this->actingAs(User::factory()->create());
+
+    $html = $this->get(route('settings.edit'))->getContent();
+    preg_match_all('#<(?:button|a)\b[^>]*data-flux-button[^>]*>#s', $html, $buttons);
+
+    expect($buttons[0])->not->toBeEmpty();
+
+    foreach ($buttons[0] as $button) {
+        expect($button)->not->toContain('--color-accent');
+    }
+});

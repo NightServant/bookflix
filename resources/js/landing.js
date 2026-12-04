@@ -6,6 +6,39 @@ const reducedMotion = '(prefers-reduced-motion: reduce)';
 
 export default function landing(Alpine) {
     /*
+     * The landing chrome (A1, C4): the header and the phone's sticky Get started leave once the FAQ reaches the top, and come back above it.
+     * `pastFaq` is fed by one IntersectionObserver (never a scroll listener) on a box that ends at a 1px sentinel just before the FAQ and reaches up
+     * past the top of the page: anywhere above the FAQ it is on screen, so every move across the line, even a jump, changes its state and calls back
+     * (a 1px target is missed by a jump from far below it to far above it). The observer's root is the viewport minus the header and 8px (P4-R5), so
+     * the header is gone exactly where an anchor link lands the FAQ under it. Its first callback runs on load, so a reload mid-page starts right.
+     */
+    Alpine.store('landingChrome', { pastFaq: false });
+
+    Alpine.data('landingSentinel', () => ({
+        init() {
+            const chrome = Alpine.store('landingChrome');
+            const header = document.querySelector('body > header, body > div > header');
+            const offset = (header?.offsetHeight ?? 64) + 8;
+
+            chrome.pastFaq = false;
+            this.observer = new IntersectionObserver(
+                ([entry]) => {
+                    // Everything above the FAQ has left the root through its top edge: the FAQ (or what follows it) owns the screen.
+                    chrome.pastFaq = !entry.isIntersecting && entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? offset) + 1;
+                },
+                { rootMargin: `-${offset}px 0px 0px 0px`, threshold: [0, 1] },
+            );
+            this.observer.observe(this.$el.querySelector('[data-faq-region]') ?? this.$el);
+        },
+
+        destroy() {
+            this.observer?.disconnect();
+            // A wire:navigate away leaves a clean state for the next page.
+            Alpine.store('landingChrome').pastFaq = false;
+        },
+    }));
+
+    /*
      * The walkthrough: on a wide screen with motion allowed, the product preview pins beside a column of statements and swaps as each
      * statement passes a line a third of the way down the viewport (`data-live` turns the pinned layout on in CSS, and `data-current` marks the step
      * and the preview in view). On a phone, with reduced motion or without this script, every statement sits above its own preview and
@@ -92,9 +125,11 @@ export default function landing(Alpine) {
         },
     }));
 
-    // The FAQ: one answer open at a time, each a button (aria-expanded, aria-controls) over a region. Arrow keys, Home and End move between the questions.
+    // The FAQ: one answer open at a time across both columns, each a button (aria-expanded, aria-controls) over a region. Arrow keys, Home and End move
+    // between the questions in order (the DOM holds the left column, then the right, so Down from the third question goes to the fourth).
     Alpine.data('landingFaq', () => ({
-        open: null,
+        // "What is Bookflix?" starts open (A2); the server renders it open too, so nothing flashes before this runs.
+        open: 0,
 
         toggle(index) {
             this.open = this.open === index ? null : index;

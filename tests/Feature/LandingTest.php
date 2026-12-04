@@ -162,12 +162,22 @@ test('the FAQ is exactly five questions, each a button over a region it names', 
         ->and(htmlQuery($html, '//section[@data-section="faq"]//h3/button[@data-faq-button]')->length)->toBe(5)
         ->and(landingTexts($html, '//section[@data-section="faq"]//h2'))->toBe(['Frequently Asked Questions']);
 
-    foreach (htmlQuery($html, '//section[@data-section="faq"]//button[@data-faq-button]') as $button) {
+    foreach (htmlQuery($html, '//section[@data-section="faq"]//button[@data-faq-button]') as $index => $button) {
         $answer = $button->getAttribute('aria-controls');
 
-        expect($button->getAttribute('aria-expanded'))->toBe('false')
-            ->and(htmlQuery($html, "//*[@id='{$answer}'][@role='region'][@aria-labelledby='{$button->getAttribute('id')}']")->length)->toBe(1);
+        // "What is Bookflix?" is open on load (A2), in the HTML itself.
+        expect($button->getAttribute('aria-expanded'))->toBe($index === 0 ? 'true' : 'false')
+            ->and(htmlQuery($html, "//*[@id='{$answer}'][@role='region'][@aria-labelledby='{$button->getAttribute('id')}']")->length)->toBe(1)
+            ->and(htmlQuery($html, "//*[@id='{$answer}'][@data-open]")->length)->toBe($index === 0 ? 1 : 0);
     }
+});
+
+test('the FAQ is two columns, the first three questions on the left and the last two on the right (A2)', function () {
+    $html = $this->get(route('landing'))->getContent();
+
+    expect(htmlQuery($html, '//section[@data-section="faq"]//*[@data-faq-column]')->length)->toBe(2)
+        ->and(collect(htmlQuery($html, '(//*[@data-faq-column])[1]//button[@data-faq-button]/@id'))->pluck('value')->all())->toBe(['faq-question-0', 'faq-question-1', 'faq-question-2'])
+        ->and(collect(htmlQuery($html, '(//*[@data-faq-column])[2]//button[@data-faq-button]/@id'))->pluck('value')->all())->toBe(['faq-question-3', 'faq-question-4']);
 });
 
 test('the call to action buttons go to register and login: the header, the closing section and the footer, never the hero', function () {
@@ -228,4 +238,24 @@ test('the page loads no script from another origin, and nothing three.js on firs
     }
 
     expect($html)->not->toContain('three.module');
+});
+
+test('the closing section has an id, and one sentinel stands right before the FAQ for the header to leave at (A1)', function () {
+    popularStories(45);
+    $html = $this->get(route('landing'))->assertOk()->getContent();
+
+    expect(htmlQuery($html, '//section[@data-section="closing" and @id="closing"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//div[@data-faq-sentinel]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//div[@data-faq-sentinel]/following-sibling::*[1][self::section and @data-section="faq"]')->length)->toBe(1);
+});
+
+test('a guest gets one sticky Get started outside the header, and only the landing page draws under the safe areas (C4, P4-R10)', function () {
+    $html = $this->get(route('landing'))->getContent();
+
+    expect(htmlQuery($html, '//*[@data-test="sticky-cta"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//div[@data-test="sticky-cta"][not(ancestor::header)][not(ancestor::main)][not(ancestor::footer)]//a[@href="'.route('register').'"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-test="sticky-cta"]//a')->length)->toBe(1)
+        ->and(htmlQuery($html, '//meta[@name="viewport"]/@content')->item(0)->value)->toContain('viewport-fit=cover');
+
+    expect(htmlQuery($this->get(route('login'))->getContent(), '//meta[@name="viewport"]/@content')->item(0)->value)->not->toContain('viewport-fit');
 });

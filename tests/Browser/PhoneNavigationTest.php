@@ -60,8 +60,8 @@ test('a reader on a phone reaches Settings and signs out in two taps or fewer', 
     $page->assertScript(($this->inside)('[data-test="sidebar-menu-button"]'), 'ok')
         ->click('[data-test="sidebar-menu-button"]')->assertScript(browserUntil($this->menuOpen), true)
         ->assertScript('Array.from(document.querySelectorAll("ui-menu a, ui-menu button")).filter((el) => el.offsetParent !== null).map((el) => el.textContent.trim()).filter(Boolean).join("|")', 'Settings|Log out')
-        ->click('ui-menu a[href$="/settings/profile"]')->assertScript(browserUntil('location.pathname === "/settings/profile"'), true)
-        ->assertPathIs('/settings/profile');
+        ->click('ui-menu a[href$="/settings"]')->assertScript(browserUntil('location.pathname === "/settings"'), true)
+        ->assertPathIs('/settings');
 
     $page->click('[data-test="sidebar-menu-button"]')->assertScript(browserUntil($this->menuOpen), true)
         ->click('[data-test="logout-button"]')->assertScript(browserUntil('location.pathname === "/"'), true)
@@ -153,8 +153,8 @@ test('the admin drawer lock is lifted when the window grows, and when a link lea
     $again = visit('/admin/users', ['viewport' => ['width' => 375, 'height' => 667], 'reducedMotion' => 'reduce']);
     $again->assertScript(browserUntil($this->ready), true);
     $again->click($toggle)->assertScript(browserUntil($this->drawerOpen), true)
-        ->click('[data-flux-sidebar] a[href$="/settings/profile"]')->assertScript(browserUntil('location.pathname === "/settings/profile"'), true)
-        ->assertPathIs('/settings/profile')
+        ->click('[data-flux-sidebar] a[href$="/settings"]')->assertScript(browserUntil('location.pathname === "/settings"'), true)
+        ->assertPathIs('/settings')
         ->assertScript($unlocked, true);
 });
 

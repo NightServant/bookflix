@@ -212,10 +212,8 @@ dataset('nhs pages', [
     'reader collection' => ['reader', '/collections/long-collection'],
     'reader history' => ['reader', '/history'],
     'reader assistant' => ['reader', '/assistant'],
-    'reader settings profile' => ['reader', '/settings/profile'],
-    'reader settings preferences' => ['reader', '/settings/preferences'],
-    'reader settings privacy' => ['reader', '/settings/privacy'],
-    'reader settings security' => ['reader', '/settings/security'],
+    'reader settings' => ['reader', '/settings'],
+    'reader settings, old privacy URL' => ['reader', '/settings/privacy'],
 
     'admin dashboard' => ['admin', '/admin'],
     'admin providers' => ['admin', '/admin/providers'],
@@ -229,6 +227,7 @@ dataset('nhs pages', [
     'admin models compare' => ['admin', '/admin/models/compare'],
     'admin users' => ['admin', '/admin/users'],
     'admin reports' => ['admin', '/admin/reports'],
+    'admin settings' => ['admin', '/settings'],
 ]);
 
 test('no page scrolls sideways', function (string $role, string $path) {
@@ -243,12 +242,6 @@ test('no page scrolls sideways', function (string $role, string $path) {
     }
 
     [$width, $height] = NHS_WIDTHS[0];
-
-    if ($path === '/settings/security') {
-        // The security page asks for the password first; confirm it once, then go there.
-        visit('/user/confirm-password', ['viewport' => ['width' => $width, 'height' => $height]])
-            ->fill('password', 'password')->click('[data-test="confirm-password-button"]')->wait(1.5);
-    }
 
     $page = visit($path, ['viewport' => ['width' => $width, 'height' => $height], 'reducedMotion' => 'reduce']);
 

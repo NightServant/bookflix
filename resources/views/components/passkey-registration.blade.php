@@ -39,9 +39,13 @@
 
             window.addEventListener('passkeys:ready', () => this.updateSupport(), { once: true });
         },
-        async register() {
+        // Adding a passkey needs a recent password confirmation (Fortify's passkey routes carry password.confirm): the gate asks for it first.
+        register() {
             if (!this.name.trim()) return;
 
+            this.$store.passwordGate.run(() => this.registerNow());
+        },
+        async registerNow() {
             this.loading = true;
             this.error = null;
 
@@ -72,9 +76,11 @@
     <template x-if="supported && !showForm">
         <div>
             <x-cta
+                variant="secondary"
                 icon="plus"
                 icon:variant="outline"
                 x-on:click="showForm = true"
+                data-test="add-passkey-button"
             >
                 {{ __('Add passkey') }}
             </x-cta>
@@ -97,10 +103,12 @@
 
             <div class="flex gap-2">
                 <x-cta
+                    variant="light"
                     icon="check"
                     icon:variant="outline"
                     x-on:click="register()"
                     x-bind:disabled="loading || !name.trim()"
+                    data-test="register-passkey-button"
                 >
                     <span x-show="!loading">{{ __('Register passkey') }}</span>
                     <span x-show="loading" x-cloak>{{ __('Registering...') }}</span>

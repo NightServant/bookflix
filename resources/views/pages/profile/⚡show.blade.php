@@ -272,11 +272,11 @@ new #[Title('Your profile')] class extends Component {
         $library = route('library.index', ['status' => ReadingStatus::Completed->value]);
 
         return [
-            ['label' => __('Add a photo'), 'done' => filled($profile->avatar_path), 'href' => route('profile.edit')],
-            ['label' => __('Write a short bio'), 'done' => filled($profile->bio), 'href' => route('profile.edit')],
-            ['label' => __('Choose favourite genres'), 'done' => $this->genres !== [], 'href' => route('preferences.edit')],
+            ['label' => __('Add a photo'), 'done' => filled($profile->avatar_path), 'href' => route('settings.edit').'#profile'],
+            ['label' => __('Write a short bio'), 'done' => filled($profile->bio), 'href' => route('settings.edit').'#profile'],
+            ['label' => __('Choose favourite genres'), 'done' => $this->genres !== [], 'href' => route('settings.edit').'#reading'],
             ['label' => __('Rate 5 stories'), 'done' => Rating::query()->where('user_id', $this->reader()->id)->count() >= 5, 'href' => $library],
-            ['label' => __('Add a headline'), 'done' => filled($profile->headline), 'href' => route('profile.edit')],
+            ['label' => __('Add a headline'), 'done' => filled($profile->headline), 'href' => route('settings.edit').'#profile'],
             ['label' => __('Write your first review'), 'done' => $this->reviews['total'] > 0, 'href' => $library],
         ];
     }
@@ -343,7 +343,7 @@ new #[Title('Your profile')] class extends Component {
                         class="size-24! rounded-card! text-3xl! ring-4 ring-surface-deep lg:size-36! lg:text-5xl!"
                     />
 
-                    <x-cta variant="secondary" icon="pencil-square" :href="route('profile.edit')" wire:navigate :aria-label="__('Edit profile')" class="bg-transparent! hover:bg-surface-card!" />
+                    <x-cta variant="secondary" icon="pencil-square" :href="route('settings.edit').'#profile'" wire:navigate :aria-label="__('Edit profile')" class="bg-transparent! hover:bg-surface-card!" />
                 </div>
 
                 <h1 id="profile-name" class="mt-4 text-[1.625rem] leading-tight font-black tracking-tight text-ink lg:text-[2rem]">{{ $user->name }}</h1>
@@ -360,9 +360,9 @@ new #[Title('Your profile')] class extends Component {
                 </p>
 
                 <div class="mt-5 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
-                    <x-cta variant="light" icon="pencil-square" :href="route('profile.edit')" wire:navigate>{{ __('Edit profile') }}</x-cta>
-                    <x-cta variant="secondary" :href="route('privacy.edit').'#export'" wire:navigate class="hidden! sm:inline-flex!">{{ __('Download my data') }}</x-cta>
-                    <x-cta variant="secondary" icon="lock-closed" :href="route('privacy.edit')" wire:navigate>{{ __('Privacy') }}</x-cta>
+                    <x-cta variant="light" icon="pencil-square" :href="route('settings.edit').'#profile'" wire:navigate>{{ __('Edit profile') }}</x-cta>
+                    <x-cta variant="secondary" :href="route('settings.edit').'#export'" wire:navigate class="hidden! sm:inline-flex!">{{ __('Download my data') }}</x-cta>
+                    <x-cta variant="secondary" icon="lock-closed" :href="route('settings.edit').'#privacy'" wire:navigate>{{ __('Privacy') }}</x-cta>
                 </div>
             </div>
         </section>
@@ -411,7 +411,7 @@ new #[Title('Your profile')] class extends Component {
         <section aria-labelledby="about-title" class="{{ $card }} p-5 sm:p-6">
             <header class="flex items-start justify-between gap-4">
                 <h2 id="about-title" class="text-lead text-ink">{{ __('About') }}</h2>
-                <x-cta variant="secondary" icon="pencil-square" :href="route('profile.edit')" wire:navigate :aria-label="__('Edit your bio')" class="-mt-2 -me-2 bg-transparent! hover:bg-surface-card!" />
+                <x-cta variant="secondary" icon="pencil-square" :href="route('settings.edit').'#profile'" wire:navigate :aria-label="__('Edit your bio')" class="-mt-2 -me-2 bg-transparent! hover:bg-surface-card!" />
             </header>
 
             @if (filled($profile->bio))
@@ -419,7 +419,7 @@ new #[Title('Your profile')] class extends Component {
             @else
                 <p class="mt-3 text-body text-ink-subtle">
                     {{ __('Add a few lines about what you like to read.') }}
-                    <a href="{{ route('profile.edit') }}" wire:navigate class="focus-ring rounded-control text-link hover:underline">{{ __('Profile settings') }}</a>
+                    <a href="{{ route('settings.edit') }}#profile" wire:navigate class="focus-ring rounded-control text-link hover:underline">{{ __('Profile settings') }}</a>
                 </p>
             @endif
 
@@ -432,7 +432,7 @@ new #[Title('Your profile')] class extends Component {
                 </ul>
             @else
                 <p class="mt-2 text-meta text-ink-subtle">
-                    <a href="{{ route('preferences.edit') }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control text-link hover:underline">{{ __('Choose the genres you like') }}</a>
+                    <a href="{{ route('settings.edit') }}#reading" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control text-link hover:underline">{{ __('Choose the genres you like') }}</a>
                 </p>
             @endif
         </section>
@@ -629,7 +629,7 @@ new #[Title('Your profile')] class extends Component {
         <section aria-labelledby="private-title" class="{{ $card }} p-5">
             <h2 id="private-title" class="flex items-center gap-2 text-lead text-ink"><flux:icon name="lock-closed" class="size-5 text-ink-subtle" />{{ __('Private by design') }}</h2>
             <p class="mt-2 text-meta text-ink-subtle">{{ __('Bookflix has no public profiles. Your library, collections and reading stay yours. Reviews you post show your name and headline on that story’s page.') }}</p>
-            <a href="{{ route('privacy.edit') }}" wire:navigate class="focus-ring mt-1 inline-flex min-h-11 items-center gap-2 rounded-control text-meta text-link hover:underline">{{ __('Privacy settings') }}<flux:icon name="arrow-right" variant="micro" class="size-4" /></a>
+            <a href="{{ route('settings.edit') }}#privacy" wire:navigate class="focus-ring mt-1 inline-flex min-h-11 items-center gap-2 rounded-control text-meta text-link hover:underline">{{ __('Privacy settings') }}<flux:icon name="arrow-right" variant="micro" class="size-4" /></a>
         </section>
     </aside>
 </div>

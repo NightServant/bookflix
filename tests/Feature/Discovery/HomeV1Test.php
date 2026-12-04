@@ -51,7 +51,7 @@ test('a reader with an empty catalog gets the explanation and the way to their p
     $this->actingAs(User::factory()->create())->get(route('home'))
         ->assertSee('Stories appear here once the catalog has been synced')
         ->assertDontSee('Sync providers')
-        ->assertSee(route('profile.edit'));
+        ->assertSee(route('settings.edit').'#reading');
 });
 
 test('the empty state has the one h1 of the page and no shelves', function () {

@@ -188,10 +188,10 @@ it('offers Why this? on reasoned tiles only with AI and the opt-in on, and the r
     expect($this->actingAs($user->refresh())->get(route('home'))->getContent())->not->toContain('Why this?');
 });
 
-it('shows the AI features section on the privacy page and saves the toggle', function () {
+it('shows the AI features group in the privacy section of settings and saves the toggle', function () {
     $this->actingAs($user = User::factory()->create());
 
-    $this->get(route('privacy.edit'))->assertOk()->assertSee('id="ai"', false)->assertSee('AI explanations')->assertSee('What we send')->assertSee('outside AI service')->assertSee('words you search for go to the AI service')->assertDontSee('nothing is sent');
+    $this->get(route('settings.edit'))->assertOk()->assertSee('id="ai"', false)->assertSee('AI explanations')->assertSee('What we send')->assertSee('outside AI service')->assertSee('words you search for go to the AI service')->assertDontSee('nothing is sent');
 
     Livewire::test('pages::settings.privacy')->set('aiExplanationsEnabled', true)->call('updateAi')->assertHasNoErrors();
     expect($user->refresh()->profile->ai_explanations_enabled)->toBeTrue();
@@ -201,5 +201,5 @@ it('shows the AI features section on the privacy page and saves the toggle', fun
     expect($user->refresh()->profile->ai_explanations_enabled)->toBeFalse();
 
     config()->set('bookflix.ai.enabled', false);
-    $this->get(route('privacy.edit'))->assertDontSee('What we send');
+    $this->get(route('settings.edit'))->assertDontSee('What we send');
 });

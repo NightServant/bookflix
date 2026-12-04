@@ -7,7 +7,7 @@ use App\Models\User;
 use Database\Seeders\MediaTypeSeeder;
 
 /*
- * Settings, Preferences in a real browser: the page with the shared checks, choosing and saving, and the way back to onboarding.
+ * Settings › Reading in a real browser: the page with the shared checks, choosing and saving, and the way back to onboarding.
  */
 
 beforeEach(function () {
@@ -22,12 +22,12 @@ beforeEach(function () {
 
     $this->desktop = ['viewport' => ['width' => 1440, 'height' => 900]];
     $this->phone = ['viewport' => ['width' => 390, 'height' => 844]];
-    $this->path = route('preferences.edit', absolute: false);
+    $this->path = route('settings.edit', absolute: false);
 });
 
-test('the preferences page passes the shared checks on desktop and on a phone and never scrolls sideways', function (string $size) {
+test('the settings page with its reading section passes the shared checks on desktop and on a phone and never scrolls sideways', function (string $size) {
     visit($this->path, $this->{$size})->wait(1)
-        ->assertSee('Preferences')->assertSee('Take the setup again')
+        ->assertSee('Reading')->assertSee('Take the setup again')
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
         ->assertNoJavaScriptErrors()->assertNoAccessibilityIssues();
 })->with(['desktop', 'phone']);

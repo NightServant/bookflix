@@ -2,28 +2,53 @@
 
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Livewire\Attributes\Locked;
-use Livewire\Component;
+use App\Livewire\SettingsSection;
 
-new class extends Component {
+/*
+ * The two-factor recovery codes in Settings › Security. They are secrets, so none of them is in the page or its snapshot until the person asks to
+ * see them with a recent password confirmation (RequiresRecentPassword); hiding them drops them from the component's state again.
+ */
+new class extends SettingsSection {
     #[Locked]
     public array $recoveryCodes = [];
 
+    #[Locked]
+    public bool $shown = false;
+
     /**
-     * Mount the component.
+     * Show the recovery codes, after a recent password confirmation.
      */
-    public function mount(): void
+    public function showCodes(): void
     {
+        if (! $this->requirePassword()) {
+            return;
+        }
+
         $this->loadRecoveryCodes();
+        $this->shown = true;
     }
 
     /**
-     * Generate new recovery codes for the user.
+     * Hide the recovery codes and forget them.
+     */
+    public function hideCodes(): void
+    {
+        $this->reset('recoveryCodes', 'shown');
+    }
+
+    /**
+     * Generate new recovery codes for the user, after a recent password confirmation, and show them.
      */
     public function regenerateRecoveryCodes(GenerateNewRecoveryCodes $generateNewRecoveryCodes): void
     {
+        if (! $this->requirePassword()) {
+            return;
+        }
+
         $generateNewRecoveryCodes(auth()->user());
 
         $this->loadRecoveryCodes();
+        $this->shown = true;
     }
 
     /**
@@ -45,11 +70,7 @@ new class extends Component {
     }
 }; ?>
 
-<div
-    class="space-y-6 rounded-card border border-hairline py-6"
-    wire:cloak
-    x-data="{ showRecoveryCodes: false }"
->
+<div class="space-y-6 rounded-card border border-hairline py-6">
     <div class="px-6 space-y-2">
         <div class="flex items-center gap-2">
             <flux:icon.lock-closed variant="outline" class="size-4"/>
@@ -63,52 +84,46 @@ new class extends Component {
     <div class="px-6">
         {{-- Two equal columns on a wide screen, two full-width rows on a phone. White, not red: red is kept for reading. --}}
         <div class="grid gap-3 sm:grid-cols-2" data-test="recovery-code-actions">
-            <x-cta
-                x-show="!showRecoveryCodes"
-                variant="light"
-                class="w-full"
-                icon="eye"
-                icon:variant="outline"
-                @click="showRecoveryCodes = true;"
-                aria-expanded="false"
-                aria-controls="recovery-codes-section"
-            >
-                {{ __('View recovery codes') }}
-            </x-cta>
-
-            <x-cta
-                x-show="showRecoveryCodes"
-                variant="light"
-                class="w-full"
-                icon="eye-slash"
-                icon:variant="outline"
-                @click="showRecoveryCodes = false"
-                aria-expanded="true"
-                aria-controls="recovery-codes-section"
-            >
-                {{ __('Hide recovery codes') }}
-            </x-cta>
-
-            @if (filled($recoveryCodes))
+            @if ($shown)
                 <x-cta
-                    x-show="showRecoveryCodes"
+                    variant="light"
+                    class="w-full"
+                    icon="eye-slash"
+                    icon:variant="outline"
+                    wire:click="hideCodes"
+                    aria-expanded="true"
+                    aria-controls="recovery-codes-section"
+                    data-test="hide-recovery-codes"
+                >
+                    {{ __('Hide recovery codes') }}
+                </x-cta>
+
+                <x-cta
                     icon="arrow-path"
                     variant="secondary"
                     class="w-full"
-                    wire:click="regenerateRecoveryCodes"
+                    x-on:click="$store.passwordGate.run(() => $wire.regenerateRecoveryCodes())"
+                    data-test="regenerate-recovery-codes"
                 >
                     {{ __('Regenerate codes') }}
+                </x-cta>
+            @else
+                <x-cta
+                    variant="light"
+                    class="w-full"
+                    icon="eye"
+                    icon:variant="outline"
+                    x-on:click="$store.passwordGate.run(() => $wire.showCodes())"
+                    aria-expanded="false"
+                    aria-controls="recovery-codes-section"
+                    data-test="show-recovery-codes"
+                >
+                    {{ __('View recovery codes') }}
                 </x-cta>
             @endif
         </div>
 
-        <div
-            x-show="showRecoveryCodes"
-            x-transition
-            id="recovery-codes-section"
-            class="relative overflow-hidden"
-            x-bind:aria-hidden="!showRecoveryCodes"
-        >
+        <div id="recovery-codes-section" @class(['relative overflow-hidden', 'hidden' => ! $shown])>
             <div class="mt-3 space-y-3">
                 @error('recoveryCodes')
                     <flux:callout variant="danger" icon="x-circle" heading="{{$message}}"/>

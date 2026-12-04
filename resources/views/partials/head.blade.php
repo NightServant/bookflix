@@ -1,5 +1,6 @@
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+{{-- `viewportFit` lets a layout draw under the safe areas so it can pad its own fixed bars with env(safe-area-inset-*): only the landing page does (P4-R10). --}}
+<meta name="viewport" content="width=device-width, initial-scale=1.0{{ ($viewportFit ?? false) ? ', viewport-fit=cover' : '' }}" />
 
 <title>
     {{ filled($title ?? null) ? $title.' - '.config('app.name', 'Laravel') : config('app.name', 'Laravel') }}

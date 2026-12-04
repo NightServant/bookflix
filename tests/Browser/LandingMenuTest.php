@@ -65,7 +65,10 @@ test('a menu link closes the drawer, unlocks scrolling and lands its section jus
         ->click('#landing-menu a[href="#faq"]')->assertScript(browserUntil($this->closed.' && window.scrollY > 0'), true)
         ->assertScript($this->visible->__invoke('#landing-menu'), false)
         ->assertScript('getComputedStyle(document.documentElement).overflow !== "hidden" && getComputedStyle(document.body).overflow !== "hidden"', true)
-        ->assertScript($this->marks, $before)
+        // The drawer leaves no marks behind. The two new inert elements are the landing chrome, the header and the phone's sticky Get started,
+        // which leave at the FAQ (A1, C4).
+        ->assertScript('Alpine.store("landingChrome").pastFaq && document.querySelector("header").inert && document.querySelector(\'[data-test="sticky-cta"]\').inert', true)
+        ->assertScript($this->marks, $before + 2)
         ->assertScript('window.scrollY > 0', true)
         ->assertScript('Math.abs(document.getElementById("faq").getBoundingClientRect().top - document.querySelector("header").getBoundingClientRect().height) <= 2', true);
 });

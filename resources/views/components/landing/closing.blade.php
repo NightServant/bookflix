@@ -9,7 +9,7 @@
     $widths = [9.5, 10.5, 9, 11, 10, 9.5, 10.5, 9, 10];
 @endphp
 
-<section data-section="closing" aria-labelledby="closing-title" class="overflow-hidden border-t border-hairline pt-20 lg:pt-32">
+<section id="closing" data-section="closing" aria-labelledby="closing-title" class="scroll-mt-[calc(4rem+1px)] overflow-hidden border-t border-hairline pt-20 lg:pt-32">
     <div class="px-gutter text-center">
         <h2 id="closing-title" class="mx-auto max-w-[16ch] text-[clamp(2.5rem,6.4vw,6rem)] leading-[1.02] font-black tracking-tight text-balance text-ink">{{ __('Start your library today.') }}</h2>
         <p class="mx-auto mt-6 max-w-xl text-lead font-normal text-ink-subtle text-pretty">{{ __('Create an account, set up your reading profile and let Bookflix keep every story you love in one place.') }}</p>

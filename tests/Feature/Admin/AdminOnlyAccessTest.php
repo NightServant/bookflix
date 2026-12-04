@@ -57,8 +57,7 @@ dataset('admin pages', [
     'admin.models.compare' => ['admin.models.compare', fn () => []],
     'admin.staff-picks' => ['admin.staff-picks', fn () => []],
     'admin.content' => ['admin.content', fn () => []],
-    'profile.edit' => ['profile.edit', fn () => []],
-    'security.edit' => ['security.edit', fn () => []],
+    'settings.edit' => ['settings.edit', fn () => []],
 ]);
 
 test('an admin is sent to the admin dashboard from every reader page', function (string $name, Closure $parameters) {
@@ -68,7 +67,8 @@ test('an admin is sent to the admin dashboard from every reader page', function 
 })->with('reader pages');
 
 test('a reader still gets every reader page', function (string $name, Closure $parameters) {
-    $response = $this->actingAs(User::factory()->create())->get(route($name, $parameters()));
+    // The old settings URLs redirect to their section of the one settings page (P4-R8).
+    $response = $this->actingAs(User::factory()->create())->followingRedirects()->get(route($name, $parameters()));
 
     $response->assertOk();
 })->with('reader pages');
@@ -94,20 +94,17 @@ test('an admin is turned away from the data export download', function () {
     $this->actingAs($admin)->get($link)->assertRedirect(route('admin.index'));
 });
 
-test('an admin reaches every admin page and the account pages', function (string $name, Closure $parameters) {
+test('an admin reaches every admin page and the settings page', function (string $name, Closure $parameters) {
     $this->actingAs(User::factory()->admin()->create());
-
-    if ($name === 'security.edit') {
-        $this->withSession(['auth.password_confirmed_at' => time()]);
-    }
 
     $this->get(route($name, $parameters()))->assertOk();
 })->with('admin pages');
 
-test('an admin still sees covers and the settings redirect', function () {
+test('an admin still sees covers and the old settings URLs', function () {
     $this->actingAs(User::factory()->admin()->create());
 
-    $this->get('/settings')->assertRedirect('settings/profile');
+    $this->get('/settings/profile')->assertRedirect('/settings#profile');
+    $this->get('/settings/security')->assertRedirect('/settings#security');
     expect($this->get(route('covers.show', Media::factory()->create()))->getStatusCode())->not->toBe(403);
 });
 
@@ -162,7 +159,7 @@ test('an admin keeps the admin components', function () {
 test('an admin has no reading profile on the profile page and cannot save one', function () {
     $admin = User::factory()->admin()->create();
 
-    $this->actingAs($admin)->get(route('profile.edit'))->assertOk()
+    $this->actingAs($admin)->get(route('settings.edit'))->assertOk()
         ->assertSee('Name and Email')
         ->assertDontSee('Reading Profile')
         ->assertDontSee('how you like to read');
@@ -176,7 +173,7 @@ test('an admin has no reading profile on the profile page and cannot save one', 
 });
 
 test('a reader keeps the reading profile on the profile page', function () {
-    $this->actingAs(User::factory()->create())->get(route('profile.edit'))->assertOk()
+    $this->actingAs(User::factory()->create())->get(route('settings.edit'))->assertOk()
         ->assertSee('Name and Email')
         ->assertSee('Reading Profile');
 });

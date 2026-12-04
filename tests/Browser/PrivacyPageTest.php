@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 /*
- * Settings, Privacy in a real browser: the export card with its button and the status it keeps, the audit, the page width and the keyboard.
+ * Settings › Privacy in a real browser: the export card with its button and the status it keeps, the audit, the page width and the keyboard.
  */
 
 beforeEach(function () {
@@ -19,19 +19,19 @@ beforeEach(function () {
     $this->desktop = ['viewport' => ['width' => 1440, 'height' => 900]];
     $this->phone = ['viewport' => ['width' => 390, 'height' => 844]];
 
-    $this->status = 'document.querySelector("[role=status]").textContent.replace(/\s+/g, " ").trim()';
+    $this->status = 'document.querySelector("#export [role=status]").textContent.replace(/\s+/g, " ").trim()';
     $this->button = 'document.querySelector("[data-test=export-data-button]")';
 
     // The export answers in its own time: wait (up to 12 s) for the ready line and its link instead of a fixed pause, which raced on a busy
     // runner. The link alone is not enough: while the new export still counts as preparing, the card shows the previous-export line with
     // the same link until its next poll. Then let the fade-in finish before an audit reads colours.
     $this->settled = 'Promise.all(document.getAnimations().filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map((animation) => animation.finished.catch(() => null))).then(() => true)';
-    $this->ready = 'new Promise((resolve) => { const end = Date.now() + 12000; (function check() { if (document.querySelector("[data-test=export-download-link]") && document.querySelector("[role=status]")?.textContent.includes("Your export is ready")) { resolve(true); } else if (Date.now() > end) { resolve(false); } else { setTimeout(check, 100); } })(); })';
+    $this->ready = 'new Promise((resolve) => { const end = Date.now() + 12000; (function check() { if (document.querySelector("[data-test=export-download-link]") && document.querySelector("#export [role=status]")?.textContent.includes("Your export is ready")) { resolve(true); } else if (Date.now() > end) { resolve(false); } else { setTimeout(check, 100); } })(); })';
 });
 
 test('the privacy page with the export card passes the shared checks on desktop and on a phone, at rest and after asking', function () {
     foreach ([$this->desktop, $this->phone] as $viewport) {
-        visit(route('privacy.edit'), $viewport)->wait(1)
+        visit(route('settings.edit'), $viewport)->wait(1)
             ->assertSee('Export Your Data')
             ->assertScript($this->status, '')
             ->assertNoJavaScriptErrors()
@@ -43,7 +43,7 @@ test('the privacy page with the export card passes the shared checks on desktop 
     foreach ([$this->desktop, $this->phone] as $viewport) {
         $this->actingAs(User::factory()->create());
 
-        $page = visit(route('privacy.edit'), $viewport)->wait(1);
+        $page = visit(route('settings.edit'), $viewport)->wait(1);
         $page->click('[data-test=export-data-button]')->wait(1)
             ->assertSee('Preparing your export')
             ->assertScript($this->button.'.disabled', true)
@@ -55,7 +55,7 @@ test('the privacy page with the export card passes the shared checks on desktop 
 test('asking for the export says it is being prepared, and the button waits', function () {
     Queue::fake();
 
-    $page = visit(route('privacy.edit'), $this->desktop)->wait(1);
+    $page = visit(route('settings.edit'), $this->desktop)->wait(1);
 
     $page->click('[data-test=export-data-button]')->wait(1)
         ->assertScript($this->status, 'Preparing your export. We will email reader@example.test when it is ready, usually within a few minutes. You can ask for another in 10 minutes.')
@@ -68,7 +68,7 @@ test('asking for the export says it is being prepared, and the button waits', fu
 test('an export that has been made shows its download link, and the link sends a zip', function () {
     Rating::factory()->create(['user_id' => $this->user->id, 'media_id' => Media::factory()->create(['title' => 'Kept Tale'])->id, 'score' => 8]);
 
-    $page = visit(route('privacy.edit'), $this->desktop)->wait(1);
+    $page = visit(route('settings.edit'), $this->desktop)->wait(1);
 
     // The queue runs jobs at once here, so the export is written while the button's request is answered.
     $page->click('[data-test=export-data-button]')
@@ -82,7 +82,7 @@ test('an export that has been made shows its download link, and the link sends a
 });
 
 test('the export button is a 44px target that the keyboard reaches and works', function () {
-    $page = visit(route('privacy.edit'), $this->desktop)->wait(1);
+    $page = visit(route('settings.edit'), $this->desktop)->wait(1);
 
     $page->assertScript($this->button.'.getBoundingClientRect().height >= 44', true)
         ->script($this->button.'.focus()');
@@ -95,7 +95,7 @@ test('the export button is a 44px target that the keyboard reaches and works', f
 });
 
 test('the privacy page does not overflow at 390px with the export card in any state', function () {
-    $page = visit(route('privacy.edit'), $this->phone)->wait(1);
+    $page = visit(route('settings.edit'), $this->phone)->wait(1);
     $page->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
         ->click('[data-test=export-data-button]')
         ->assertScript($this->ready, true)

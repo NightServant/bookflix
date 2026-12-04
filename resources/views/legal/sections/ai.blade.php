@@ -14,7 +14,7 @@
 
         <p>
             {{ __('You can turn AI explanations off in') }}
-            <a href="{{ route('privacy.edit') }}" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Settings › Privacy') }}</a>.
+            <a href="{{ route('settings.edit') }}#ai" class="focus-ring rounded-control text-ink underline underline-offset-4 hover:text-ink-subtle">{{ __('Settings › Privacy') }}</a>.
             {{ __('Ask only sends something when you write to it. Search has no separate switch while AI is on, as the list above says. Turning Personalization off stops suggestions based on your activity.') }}
         </p>
         {{-- Task 3.7: App\Ai\Safety\SafetyCheck runs before any model call (tests/Feature/Ai/AssistantSafetyTest.php). --}}

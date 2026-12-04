@@ -3,17 +3,22 @@
 use App\Concerns\ProfileValidationRules;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Flux\Flux;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\Title;
-use Livewire\Component;
+use App\Livewire\SettingsSection;
 use Livewire\WithFileUploads;
 
-new #[Title('Profile settings')] class extends Component {
+/*
+ * Settings › Profile, a section of the settings page (pages::settings.index): the name and email on the account, and a reader's avatar, headline
+ * and bio. Languages and reading length are in the Reading section (P4-R2); deactivation is in the Account section. Each form saves with its
+ * own Save button and confirms with a toast and a line under the button.
+ */
+new class extends SettingsSection {
     use ProfileValidationRules, WithFileUploads;
 
     public string $name = '';
@@ -22,11 +27,6 @@ new #[Title('Profile settings')] class extends Component {
     public string $headline = '';
 
     public string $bio = '';
-
-    /** @var list<string> */
-    public array $preferredLanguages = [];
-
-    public string $readingLength = 'any';
 
     public $avatar = null;
 
@@ -46,8 +46,6 @@ new #[Title('Profile settings')] class extends Component {
         $profile = Auth::user()->profile;
         $this->headline = $profile->headline ?? '';
         $this->bio = $profile->bio ?? '';
-        $this->preferredLanguages = $profile->preferred_languages;
-        $this->readingLength = $profile->reading_length->value;
     }
 
     /**
@@ -67,11 +65,13 @@ new #[Title('Profile settings')] class extends Component {
 
         $user->save();
 
+        $this->markSaved('profile');
+
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }
 
     /**
-     * Update the reading profile (headline, bio, languages, reading length, avatar).
+     * Update the reading profile (avatar, headline, bio).
      *
      * ponytail: avatar is stored as uploaded, no resizing; add an image library if avatar bandwidth becomes a problem.
      */
@@ -83,7 +83,7 @@ new #[Title('Profile settings')] class extends Component {
         // Spaces around the line are not part of it, and a line of nothing but spaces is no line.
         $this->headline = trim($this->headline);
 
-        $validated = $this->validate($this->readingProfileRules());
+        $validated = $this->validate(Arr::only($this->readingProfileRules(), ['headline', 'bio', 'avatar']));
 
         $user = Auth::user();
         $disk = Storage::disk(config('bookflix.avatar_disk'));
@@ -92,8 +92,6 @@ new #[Title('Profile settings')] class extends Component {
         $data = [
             'headline' => $validated['headline'] ?: null,
             'bio' => $validated['bio'] ?: null,
-            'preferred_languages' => array_values($validated['preferredLanguages']),
-            'reading_length' => $validated['readingLength'],
         ];
 
         if ($this->avatar) {
@@ -111,6 +109,8 @@ new #[Title('Profile settings')] class extends Component {
         }
 
         $this->reset('avatar');
+
+        $this->markSaved('readingProfile');
 
         Flux::toast(variant: 'success', text: __('Reading profile updated.'));
     }
@@ -138,28 +138,15 @@ new #[Title('Profile settings')] class extends Component {
     {
         return Auth::user() instanceof MustVerifyEmail && ! Auth::user()->hasVerifiedEmail();
     }
-
-    #[Computed]
-    public function showDeactivateAccount(): bool
-    {
-        return ! Auth::user() instanceof MustVerifyEmail
-            || (Auth::user() instanceof MustVerifyEmail && Auth::user()->hasVerifiedEmail());
-    }
 }; ?>
 
-<section class="w-full">
-    @php($reader = auth()->user()->can('use-reader-side'))
+@php($reader = auth()->user()->can('use-reader-side'))
 
-    @include('partials.settings-heading', ['title' => __('Profile'), 'description' => $reader
-        ? __('What your own profile page shows. Only you can see it.')
-        : __('Update the name and email on your account. Your password and sign-in options are under Security.')])
-
-    <flux:heading level="2" class="sr-only">{{ __('Profile settings') }}</flux:heading>
-
-    <x-pages::settings.layout>
-        <x-settings-card :title="__('Name and Email')" :description="__('How you appear on Bookflix, and where we reach you.')">
-        <form wire:submit="updateProfileInformation" class="w-full space-y-6">
-            <flux:input wire:model="name" :label="__('Name')" :description:trailing="$reader ? __('Shown on your profile and next to reviews you post.') : null" type="text" required autofocus autocomplete="name" />
+<div>
+<x-settings.card bare>
+    <x-settings.group plain :title="__('Name and Email')" :description="__('How you appear on Bookflix, and where we reach you.')">
+        <form wire:submit="updateProfileInformation" class="w-full max-w-md space-y-6">
+            <flux:input wire:model="name" :label="__('Name')" :description:trailing="$reader ? __('Shown on your profile and next to reviews you post.') : null" type="text" required autocomplete="name" />
 
             <div>
                 <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
@@ -183,57 +170,46 @@ new #[Title('Profile settings')] class extends Component {
                 @endif
             </div>
 
-            <x-cta variant="secondary" type="submit" icon="check" icon:variant="outline" data-test="update-profile-button">
-                {{ __('Save') }}
-            </x-cta>
-        </form>
-        </x-settings-card>
+            <div class="space-y-2">
+                <x-cta variant="light" type="submit" icon="check" icon:variant="outline" data-test="update-profile-button">
+                    {{ __('Save') }}
+                </x-cta>
 
-        {{-- A reader's section: an admin account has no reading side to describe. --}}
-        @if ($reader)
-        <x-settings-card :title="__('Reading Profile')" :description="__('Your avatar, a short bio and how you like to read. This shapes what we suggest.')">
-        <form wire:submit="updateReadingProfile" class="w-full space-y-6">
-            <div class="flex items-center gap-4">
-                <flux:avatar
-                    size="lg"
-                    :name="auth()->user()->name"
-                    :initials="auth()->user()->initials()"
-                    :src="$avatar?->isPreviewable() ? $avatar->temporaryUrl() : auth()->user()->avatarUrl()"
-                />
-
-                <div class="min-w-0 flex-1 [&_ui-field>*]:min-w-0">
-                    <flux:input wire:model="avatar" :label="__('Avatar')" type="file" accept="image/jpeg,image/png,image/webp" />
-                </div>
+                <x-settings.toggle-status :result="$toggleResult['profile'] ?? null" />
             </div>
-
-            <flux:input wire:model="headline" :label="__('Headline (optional)')" :description:trailing="__('Shown under your name on your profile and next to reviews you post. Up to 120 characters.')" maxlength="120" autocomplete="off" />
-
-            <flux:textarea wire:model="bio" :label="__('Bio')" rows="3" maxlength="1000" />
-
-            <flux:checkbox.group wire:model="preferredLanguages" :label="__('Preferred languages')">
-                @foreach (config('bookflix.languages') as $code)
-                    <flux:checkbox
-                        :value="$code"
-                        :label="class_exists(Locale::class) ? ucfirst(Locale::getDisplayLanguage($code, app()->getLocale())) : strtoupper($code)"
-                    />
-                @endforeach
-            </flux:checkbox.group>
-
-            <flux:radio.group wire:model="readingLength" :label="__('Preferred reading length')">
-                @foreach (App\Enums\ReadingLength::cases() as $length)
-                    <flux:radio :value="$length->value" :label="__(ucfirst($length->value))" />
-                @endforeach
-            </flux:radio.group>
-
-            <x-cta variant="secondary" type="submit" icon="check" icon:variant="outline" data-test="update-reading-profile-button">
-                {{ __('Save') }}
-            </x-cta>
         </form>
-        </x-settings-card>
-        @endif
+    </x-settings.group>
 
-        @if ($this->showDeactivateAccount)
-            <livewire:pages::settings.deactivate-account-form />
-        @endif
-    </x-pages::settings.layout>
-</section>
+    {{-- A reader's group: an admin account has no reading side to describe. --}}
+    @if ($reader)
+        <x-settings.group plain :title="__('Reading Profile')" :description="__('Your avatar, a short bio and a headline. They show on your profile, and your name and headline go next to reviews you post.')">
+            <form wire:submit="updateReadingProfile" class="w-full max-w-md space-y-6">
+                <div class="flex items-center gap-4">
+                    <flux:avatar
+                        size="lg"
+                        :name="auth()->user()->name"
+                        :initials="auth()->user()->initials()"
+                        :src="$avatar?->isPreviewable() ? $avatar->temporaryUrl() : auth()->user()->avatarUrl()"
+                    />
+
+                    <div class="min-w-0 flex-1 [&_ui-field>*]:min-w-0">
+                        <flux:input wire:model="avatar" :label="__('Avatar')" type="file" accept="image/jpeg,image/png,image/webp" />
+                    </div>
+                </div>
+
+                <flux:input wire:model="headline" :label="__('Headline (optional)')" :description:trailing="__('Shown under your name on your profile and next to reviews you post. Up to 120 characters.')" maxlength="120" autocomplete="off" />
+
+                <flux:textarea wire:model="bio" :label="__('Bio')" rows="3" maxlength="1000" />
+
+                <div class="space-y-2">
+                    <x-cta variant="light" type="submit" icon="check" icon:variant="outline" data-test="update-reading-profile-button">
+                        {{ __('Save') }}
+                    </x-cta>
+
+                    <x-settings.toggle-status :result="$toggleResult['readingProfile'] ?? null" />
+                </div>
+            </form>
+        </x-settings.group>
+    @endif
+</x-settings.card>
+</div>
