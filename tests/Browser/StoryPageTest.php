@@ -132,8 +132,9 @@ test('the library controls pass the audit on a phone too, and their menu items a
 test('the tabs switch between overview, series and related', function () {
     $page = visit(route('stories.show', $this->story->slug), $this->desktop)->wait(1);
 
+    // The Overview panel opens on the story's shelf (Task 6.5), then its genres.
     $page->assertScript($this->tabs, 'Overview')
-        ->assertScript($this->visiblePanel, 'Genres')
+        ->assertScript($this->visiblePanel, 'Shelved In')
         ->click('[role=tab]:has-text("Series")')->wait(0.5)
         ->assertScript($this->tabs, 'Series')
         ->assertScript($this->visiblePanel, 'Dune Chronicles')
