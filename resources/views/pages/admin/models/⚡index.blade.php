@@ -3,7 +3,7 @@
 use App\Admin\Metrics\DailySeries;
 use App\Enums\ModelStatus;
 use App\Jobs\RunMlJob;
-use App\Livewire\Concerns\AdminTable;
+use App\Livewire\AdminTablePage;
 use App\Ml\MlClient;
 use App\Models\MlJobRun;
 use App\Models\ModelVersion;
@@ -17,15 +17,12 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
 /*
  * Models (A4): the ML service's health, the pipelines an admin can start, the model versions (the page's table: by status, a search over the
  * name, ten a page) and the latest ten job runs.
  */
-new #[Title('Models')] class extends Component {
-    use AdminTable;
-
+new #[Title('Models')] class extends AdminTablePage {
     /** The pipelines an admin can start: name and icon. */
     private const PIPELINES = [
         'item-cf' => ['Readers also read', 'arrow-path'],

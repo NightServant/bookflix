@@ -8,7 +8,7 @@ use App\Enums\ClassificationMethod;
 use App\Enums\ClassificationType;
 use App\Admin\Metrics\DailySeries;
 use App\Enums\ReviewStatus;
-use App\Livewire\Concerns\AdminTable;
+use App\Livewire\AdminTablePage;
 use App\Models\DeweyClass;
 use App\Models\Media;
 use App\Models\MediaDeweyClass;
@@ -22,16 +22,13 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
 /*
  * Classification review (A4): the classes the sync suggested for each story, least confident first. Pending by default, the other statuses under
  * their tabs, a filter by class (`class` in the query string) and a search over the story's title. Accept and Reject act at once; Remove, which
  * takes a class off a story, asks first in a dialog of its own per row.
  */
-new #[Title('Classification review')] class extends Component {
-    use AdminTable;
-
+new #[Title('Classification review')] class extends AdminTablePage {
     private const STATUSES = ['pending', 'accepted', 'rejected', 'all'];
 
     #[Url]

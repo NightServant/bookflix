@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Livewire\Attributes\Url;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\Support\AdminTableProbe;
 
@@ -10,7 +11,7 @@ use Tests\Support\AdminTableProbe;
  * whitelist, back to page 1 when the list changes, and a search that takes % and _ literally.
  */
 
-function probe(array $query = []): \Livewire\Features\SupportTesting\Testable
+function probe(array $query = []): Testable
 {
     return Livewire::withQueryParams($query)->test(AdminTableProbe::class);
 }

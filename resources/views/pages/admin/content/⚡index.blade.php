@@ -6,7 +6,7 @@ use App\Admin\Metrics\DailySeries;
 use App\Enums\AccessType;
 use App\Enums\ContentFormat;
 use App\Enums\ContentStatus;
-use App\Livewire\Concerns\AdminTable;
+use App\Livewire\AdminTablePage;
 use App\Models\ContentSource;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,16 +17,13 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
 /*
  * Reading files: the sources an admin may vouch for. Nothing is streamed to readers until a source is verified here, with the license text and the
  * rights holder on record. A reader's own upload (user_owned) is private: it is never listed or counted and its id answers 404 on every action.
  * The list (A4) is newest first, ten a page, by state and format, with a search over the story's title.
  */
-new #[Title('Reading files')] class extends Component {
-    use AdminTable;
-
+new #[Title('Reading files')] class extends AdminTablePage {
     #[Url(as: 'show')]
     public string $show = 'all';
 

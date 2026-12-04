@@ -17,7 +17,7 @@ final class ReportWorkQueueSource implements WorkQueueSource
 {
     public function items(): iterable
     {
-        $waiting = (int) (AdminCounts::get()['reports'] ?? 0);
+        $waiting = AdminCounts::get()['reports'];
         $oldest = $waiting > 0 ? Report::query()->where('status', ReportStatus::Open->value)->min('created_at') : null;
 
         yield new WorkQueueItem(

@@ -8,7 +8,7 @@ use App\Admin\Metrics\DailySeries;
 use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Enums\ReviewState;
-use App\Livewire\Concerns\AdminTable;
+use App\Livewire\AdminTablePage;
 use App\Models\ExternalReview;
 use App\Models\ExternalSource;
 use App\Models\Report;
@@ -23,7 +23,6 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
 /*
  * Admin, Reports (P10-R10): what readers reported, one card per reported thing (a reader's review or an outside review). Hide takes it off every
@@ -31,9 +30,7 @@ use Livewire\Component;
  * back. Nothing is deleted. The cards are one grouped query, their targets three more, so the page costs the same however many it shows. The
  * list is the shared admin table (A4): ten cards a page, by status, type and reason, and a search over what readers wrote.
  */
-new #[Title('Reports')] class extends Component {
-    use AdminTable;
-
+new #[Title('Reports')] class extends AdminTablePage {
     private const TYPES = ['review', 'external_review'];
 
     private const STATUSES = ['open', 'actioned', 'dismissed', 'all'];

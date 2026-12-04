@@ -14,8 +14,21 @@ use InvalidArgumentException;
 final class DailySeries
 {
     /**
+     * The timestamps a series is read from, each as the SQL that gives its UTC day. The column is the one part of the query that is not bound,
+     * so it is one of these, never a string that came from elsewhere.
+     */
+    private const DAYS = [
+        'created_at' => "to_char(created_at, 'YYYY-MM-DD')",
+        'handled_at' => "to_char(handled_at, 'YYYY-MM-DD')",
+        'reviewed_at' => "to_char(reviewed_at, 'YYYY-MM-DD')",
+        'started_at' => "to_char(started_at, 'YYYY-MM-DD')",
+        'updated_at' => "to_char(updated_at, 'YYYY-MM-DD')",
+        'verified_at' => "to_char(verified_at, 'YYYY-MM-DD')",
+    ];
+
+    /**
      * How many rows of the query have `$column` on each of the last `$days` days, oldest first. The query is cloned, never changed, and the
-     * column must be a bare column name: it is the one part of the SQL that is not bound.
+     * column is one of DAYS.
      *
      * @template TModel of Model
      *
@@ -24,8 +37,8 @@ final class DailySeries
      */
     public static function count(Builder $query, string $column, int $days = 30): array
     {
-        if (preg_match('/^[a-z_]+$/', $column) !== 1) {
-            throw new InvalidArgumentException("[{$column}] is not a column name.");
+        if (! array_key_exists($column, self::DAYS)) {
+            throw new InvalidArgumentException("[{$column}] is not a timestamp a series is read from.");
         }
 
         $series = self::days($days);
@@ -33,9 +46,8 @@ final class DailySeries
 
         $base = $query->clone()->reorder()->where($column, '>=', $first)->where($column, '<', now('UTC')->addDay()->startOfDay())->toBase();
         $base->columns = null;
-        $wrapped = $base->getGrammar()->wrap($column);
 
-        $rows = $base->selectRaw("to_char({$wrapped}, 'YYYY-MM-DD') as day, count(*) as total")->groupByRaw('1')->pluck('total', 'day');
+        $rows = $base->selectRaw(self::DAYS[$column].' as day, count(*) as total')->groupByRaw('1')->pluck('total', 'day');
 
         foreach ($rows as $day => $total) {
             if (array_key_exists((string) $day, $series)) {

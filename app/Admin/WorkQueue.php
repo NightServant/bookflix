@@ -21,19 +21,8 @@ final class WorkQueue
      */
     public function items(): Collection
     {
-        return $this->items ??= collect(config('bookflix.admin_work_queue_sources', []))
-            ->flatMap(function (string $class): array {
-                try {
-                    $source = app($class);
-
-                    return $source instanceof WorkQueueSource ? collect($source->items())->values()->all() : [];
-                } catch (Throwable $e) {
-                    report($e);
-
-                    return [];
-                }
-            })
-            ->filter(fn (mixed $item): bool => $item instanceof WorkQueueItem)
+        return $this->items ??= collect(config()->array('bookflix.admin_work_queue_sources', []))
+            ->flatMap(fn (mixed $class): array => $this->itemsFrom($class))
             ->sort(function (WorkQueueItem $a, WorkQueueItem $b): int {
                 return [self::rank($a->severity), $a->count > 0 ? 0 : 1, $a->oldestAt === null ? 1 : 0, $a->oldestAt?->getTimestamp() ?? 0, $a->label]
                     <=> [self::rank($b->severity), $b->count > 0 ? 0 : 1, $b->oldestAt === null ? 1 : 0, $b->oldestAt?->getTimestamp() ?? 0, $b->label];
@@ -52,6 +41,29 @@ final class WorkQueue
             ->when(in_array($area, WorkQueueItem::AREAS, true), fn (Collection $items) => $items->where('area', $area))
             ->when(in_array($severity, WorkQueueItem::SEVERITIES, true), fn (Collection $items) => $items->where('severity', $severity))
             ->values();
+    }
+
+    /**
+     * One source's rows, or none when it is not a work-queue source or throws (reported, so the rest of the queue still shows).
+     *
+     * @return list<WorkQueueItem>
+     */
+    private function itemsFrom(mixed $class): array
+    {
+        try {
+            $source = is_string($class) ? app($class) : null;
+            $items = [];
+
+            foreach ($source instanceof WorkQueueSource ? $source->items() : [] as $item) {
+                $items[] = $item;
+            }
+
+            return $items;
+        } catch (Throwable $e) {
+            report($e);
+
+            return [];
+        }
     }
 
     private static function rank(string $severity): int

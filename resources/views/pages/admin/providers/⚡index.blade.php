@@ -3,7 +3,7 @@
 use App\Admin\Metrics\DailySeries;
 use App\Enums\IngestionStatus;
 use App\Jobs\SyncProvider;
-use App\Livewire\Concerns\AdminTable;
+use App\Livewire\AdminTablePage;
 use App\Models\ExternalSource;
 use App\Models\IngestionRun;
 use App\Models\MediaExternalId;
@@ -15,15 +15,12 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
 /*
  * Sync (A4): the metadata sources that fill the catalog, each with its switch and Sync now, then every run, newest first, ten a page: by how
  * it ended (`status`), by source (`source`, a provider key), and a search over the source's name and the run's error.
  */
-new #[Title('Sync')] class extends Component {
-    use AdminTable;
-
+new #[Title('Sync')] class extends AdminTablePage {
     private const STATUSES = ['succeeded', 'partial', 'failed', 'running'];
 
     #[Url]

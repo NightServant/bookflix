@@ -2,20 +2,17 @@
 
 namespace Tests\Support;
 
-use App\Livewire\Concerns\AdminTable;
+use App\Livewire\AdminTablePage;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
 /**
  * A bare Livewire component over User that uses AdminTable the way an admin page does: a search on the name, a role filter, two sortable
  * columns and a default sort. tests/Feature/Admin/AdminTableTraitTest.php drives it.
  */
-class AdminTableProbe extends Component
+class AdminTableProbe extends AdminTablePage
 {
-    use AdminTable;
-
     #[Url]
     public string $role = '';
 

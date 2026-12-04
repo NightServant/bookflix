@@ -3,7 +3,7 @@
 use App\Admin\Metrics\DailySeries;
 use App\Catalog\Ingestion\Deduplicator;
 use App\Enums\DuplicateStatus;
-use App\Livewire\Concerns\AdminTable;
+use App\Livewire\AdminTablePage;
 use App\Models\DuplicateCandidate;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,16 +14,13 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
 /*
  * Duplicate review (A4): pairs the sync found similar but not certain. Waiting pairs by default; merged and dismissed ones under their tabs, a
  * band filter for the near-certain (95% and up), and a search over either record's title. Keeping one record merges the other into it, behind
  * a dialog of its own per pair and side.
  */
-new #[Title('Duplicates')] class extends Component {
-    use AdminTable;
-
+new #[Title('Duplicates')] class extends AdminTablePage {
     private const STATUSES = ['pending', 'merged', 'dismissed'];
 
     private const RELATIONS = ['mediaType', 'creators', 'externalIds.externalSource'];

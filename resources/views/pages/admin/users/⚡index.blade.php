@@ -1,7 +1,7 @@
 <?php
 
 use App\Admin\Metrics\DailySeries;
-use App\Livewire\Concerns\AdminTable;
+use App\Livewire\AdminTablePage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -9,15 +9,12 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
 /*
  * Users (A4): everyone with an account, newest first, ten a page; a search over the name and email, active or deactivated (`status`), and
  * readers or admins (`role`). Read-only: an account is deactivated by its owner or the system, never deleted here.
  */
-new #[Title('Users')] class extends Component {
-    use AdminTable;
-
+new #[Title('Users')] class extends AdminTablePage {
     #[Url]
     public string $status = '';
 

@@ -9,6 +9,7 @@ use App\Enums\IngestionStatus;
 use App\Models\ExternalSource;
 use App\Models\IngestionRun;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 
 /**
@@ -19,14 +20,15 @@ final class IngestionWorkQueueSource implements WorkQueueSource
 {
     public function items(): iterable
     {
-        $failing = IngestionRun::query()->toBase()
+        // Each enabled provider's latest run, then only those that failed.
+        $latest = IngestionRun::query()->toBase()
             ->selectRaw('distinct on (external_source_id) external_source_id, id, status, started_at')
             ->whereIn('external_source_id', ExternalSource::providers()->where('enabled', true)->select('id'))
             ->orderBy('external_source_id')
             ->orderByDesc('started_at')
-            ->orderByDesc('id')
-            ->get()
-            ->where('status', IngestionStatus::Failed->value);
+            ->orderByDesc('id');
+
+        $failing = DB::query()->fromSub($latest, 'latest')->where('status', IngestionStatus::Failed->value)->get();
 
         if ($failing->isNotEmpty()) {
             yield new WorkQueueItem(

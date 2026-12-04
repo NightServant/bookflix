@@ -16,7 +16,7 @@ final class ClassificationWorkQueueSource implements WorkQueueSource
     public function items(): iterable
     {
         $counts = AdminCounts::get();
-        $waiting = (int) ($counts['classifications'] ?? 0);
+        $waiting = $counts['classifications'];
 
         yield new WorkQueueItem(
             area: 'review',

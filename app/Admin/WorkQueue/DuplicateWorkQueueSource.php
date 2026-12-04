@@ -16,7 +16,7 @@ final class DuplicateWorkQueueSource implements WorkQueueSource
     public function items(): iterable
     {
         $counts = AdminCounts::get();
-        $waiting = (int) ($counts['duplicates'] ?? 0);
+        $waiting = $counts['duplicates'];
 
         yield new WorkQueueItem(
             area: 'review',

@@ -1,7 +1,7 @@
 <?php
 
 use App\Admin\Metrics\DailySeries;
-use App\Livewire\Concerns\AdminTable;
+use App\Livewire\AdminTablePage;
 use App\Models\Media;
 use App\Models\MediaType;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,15 +11,12 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
-use Livewire\Component;
 
 /*
  * Media (A4): every story in the catalog, by title, ten a page. A search over the title, a filter by type, and the removed and merged records on
  * their own; each live record opens its edit page.
  */
-new #[Title('Media')] class extends Component {
-    use AdminTable;
-
+new #[Title('Media')] class extends AdminTablePage {
     #[Url]
     public bool $trashed = false;
 
