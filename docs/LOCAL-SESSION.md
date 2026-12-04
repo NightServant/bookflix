@@ -16,13 +16,17 @@ State at writing:
 |---|---|
 | PR #47 (Phase 5) | Merged, `e2c11a0` on `main` |
 | PR #48 (Phase 6) | Merged 2026-12-04 at about 16:10 UTC once all five checks were green: `caa711a` on `main` |
-| Phase 7 | Tasks 7.1 to 7.10 done and pushed on `mp2-phase-7-reader-uploads` (latest `f650ef8` and this file). Not merged, no PR. The local full gate was still running at writing; see the ledger's exit section when it's written |
+| Phase 7 | Tasks 7.1 to 7.10 done and pushed on `mp2-phase-7-reader-uploads` (latest `f650ef8` and this file). Not merged, no PR. The local full gate has one failure to fix first (below) |
 
 ## Phase 7: what's left
 
 The tasks are done; the exit isn't. In order:
 
-1. **Full gate** (`composer test`, VACUUM the test database first; see "Known local quirks"). At writing, a run was past 690 tests with no failure but hadn't finished.
+1. **Full gate** (`composer test`, VACUUM the test database first; see "Known local quirks"). The run on `f650ef8` passed Pint and PHPStan, then Unit and Feature gave **1 failed, 4,204 passed** (380 s). The failure is real, from Task 7.8:
+   - `tests/Feature/Components/NoRawColorsTest.php`, "only chips, markers and thumbs are fully rounded".
+   - Cause: the new `resources/views/components/upload-quota-meter.blade.php` draws its storage bar with `rounded-full`, and the design rule allows full rounding only on chips, step markers and slider thumbs.
+   - Recommended fix: drop `rounded-full` from the meter's track, and from the per-file progress bars in `resources/views/pages/library/⚡upload.blade.php` so the two match. (The test only scans `components/`, so the page's bars don't fail it.) The other way is to add the meter to the test's allow-list with a reason, but a meter isn't a chip, marker or thumb.
+   - After the fix, run `NoRawColorsTest`, the Settings and upload feature tests, then the gate again.
 2. **Browser files, one at a time.** Already run green in this phase's exit: `UploadPageTest`, `AccessibilityTest`, `SettingsPageTest`, `GuestReaderTest`, `EpubReaderTest`, `MangaReaderTest`, `ReaderChromeTest`. Still to run: `BookFormatsReaderTest`, `WebtoonReaderTest`, `PdfReaderTest`, `NoHorizontalScrollTest`, `StoryPageTest`. Stop each `playwright run-server` by its PID.
 3. **Self-review** of `git diff origin/main...mp2-phase-7-reader-uploads`. The last fix from the first pass was `f650ef8`: the reader paths (`/read/`, `/reader/`) are now in `robots.txt`, because guests can reach them.
 4. **Ledger exit section** in `docs/superpowers/plans/mp2-phase-7-ledger.md` (append-only). It should cover:
