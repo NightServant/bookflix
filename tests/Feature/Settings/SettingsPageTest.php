@@ -77,7 +77,7 @@ test('the texts of the four old pages are all still on it', function () {
         ->assertSee('Name and Email')->assertSee('Reading Profile')->assertSee('Preferred languages')->assertSee('Preferred reading length')
         ->assertSee('Formats')->assertSee('Genres')->assertSee('Themes')->assertSee('Start Over')
         ->assertSee('Personalization')->assertSee('AI explanations')->assertSee('Mature and Adult Titles')->assertSee('Export Your Data')
-        ->assertSee('Two-Factor Authentication')->assertSee('Enable 2FA')->assertSee('Passkeys')->assertSee('No passkeys yet')
+        ->assertSee('Two-Factor Authentication')->assertSee('Turn on two-factor')->assertSee('Passkeys')->assertSee('No passkeys yet')
         ->assertSee('Deactivate account')->assertSee('Please enter your password to confirm.');
 });
 

@@ -8,6 +8,11 @@
  *
  * `settingToggle(ok)`: the line under a setting that saves on its own (<x-settings.toggle-status>). "Saved." fades after three seconds; an error
  * stays. The server draws the line anew for each save, so each one starts its own timer.
+ *
+ * `$store.passwordGate`: the actions that weaken sign-in go through `run(callback)`. It asks Fortify whether the password was confirmed in the last
+ * three hours; if so the action runs at once, else the "Confirm your password" dialog (<x-settings.password-dialog>) opens and the action runs
+ * after Fortify accepts the password. The server checks again on every one of those actions (RequiresRecentPassword) and, when the confirmation
+ * has run out, sends `password-confirmation-required`: the dialog then opens with nothing to replay, and the person clicks again.
  */
 export default function settings(Alpine) {
     Alpine.data('settingsNav', () => ({
@@ -82,6 +87,107 @@ export default function settings(Alpine) {
             this.end?.disconnect();
         },
     }));
+
+    Alpine.store('passwordGate', {
+        busy: false,
+        error: '',
+        pending: null,
+        trigger: null,
+
+        dialog() {
+            return document.querySelector('[data-password-dialog]');
+        },
+
+        async run(callback) {
+            if (await this.confirmed()) {
+                return callback();
+            }
+
+            this.ask(callback);
+        },
+
+        async confirmed() {
+            const form = this.dialog();
+
+            // No dialog on this page: go ahead, and the server answers for itself.
+            if (!form) {
+                return true;
+            }
+
+            try {
+                const response = await fetch(form.dataset.statusUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+
+                return response.ok && (await response.json()).confirmed === true;
+            } catch {
+                return false;
+            }
+        },
+
+        ask(callback = null) {
+            if (!this.dialog()) {
+                return;
+            }
+
+            this.pending = callback;
+            this.error = '';
+            this.trigger = document.activeElement;
+            window.Flux.modal('confirm-password').show();
+        },
+
+        async submit(form) {
+            if (this.busy) {
+                return;
+            }
+
+            this.busy = true;
+            this.error = '';
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                });
+
+                if (response.ok) {
+                    const callback = this.pending;
+
+                    this.pending = null;
+                    window.Flux.modal('confirm-password').close();
+
+                    if (callback) {
+                        await callback();
+                    }
+
+                    return;
+                }
+
+                this.error = { 422: form.dataset.wrongPassword, 429: form.dataset.throttled }[response.status] ?? form.dataset.failed;
+            } catch {
+                this.error = form.dataset.failed;
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        // The dialog closed (Cancel, Escape, or after a confirmation): forget the password and the action, and give focus back to the button.
+        closed() {
+            this.dialog()?.reset();
+            this.error = '';
+            this.pending = null;
+
+            const trigger = this.trigger;
+
+            this.trigger = null;
+
+            if (trigger?.isConnected) {
+                trigger.focus();
+            }
+        },
+    });
+
+    window.addEventListener('password-confirmation-required', () => Alpine.store('passwordGate').ask());
 
     Alpine.data('settingToggle', (ok) => ({
         shown: true,

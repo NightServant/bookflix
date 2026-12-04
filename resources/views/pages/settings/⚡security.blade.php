@@ -15,7 +15,9 @@ use Livewire\Attributes\On;
 /*
  * Settings › Security, a section of the settings page (pages::settings.index): the password, two-factor sign-in and passkeys. Needs a verified
  * email, checked on every request (the route now carries only `auth`); an admin keeps this section. The page is no longer behind
- * password.confirm, so every action that weakens sign-in first asks for a recent password confirmation (RequiresRecentPassword).
+ * password.confirm, so every action that weakens sign-in first asks for a recent password confirmation (RequiresRecentPassword); the buttons go
+ * through `$store.passwordGate`, which asks for the password in a dialog when it is needed. Changing the password asks for the current one in its
+ * own dialog instead.
  */
 new class extends SettingsSection {
     use PasswordValidationRules;
@@ -94,7 +96,17 @@ new class extends SettingsSection {
 
         $this->reset('current_password', 'password', 'password_confirmation');
 
+        Flux::modal('change-password')->close();
         Flux::toast(variant: 'success', text: __('Password updated.'));
+    }
+
+    /**
+     * Forget what was typed into the change-password dialog when it closes.
+     */
+    public function resetPasswordForm(): void
+    {
+        $this->reset('current_password', 'password', 'password_confirmation');
+        $this->resetErrorBag();
     }
 
     /**
@@ -176,12 +188,27 @@ new class extends SettingsSection {
         $disableTwoFactorAuthentication(auth()->user());
 
         $this->twoFactorEnabled = false;
+
+        Flux::toast(variant: 'success', text: __('Two-factor sign-in is off.'));
     }
 }; ?>
 
 <div>
     <x-settings.group :title="__('Password')" :description="__('Use a long, random password that you do not use anywhere else.')">
+        <flux:modal.trigger name="change-password">
+            <x-cta variant="secondary" icon="key" icon:variant="outline" data-test="change-password-button">
+                {{ __('Change password') }}
+            </x-cta>
+        </flux:modal.trigger>
+    </x-settings.group>
+
+    <flux:modal name="change-password" class="max-w-md md:min-w-md" x-on:close="$wire.resetPasswordForm()">
     <form method="POST" wire:submit="updatePassword" class="space-y-6">
+        <div class="space-y-2">
+            <flux:heading size="lg" level="2">{{ __('Change password') }}</flux:heading>
+            <flux:text>{{ __('Enter your current password, then the new one twice.') }}</flux:text>
+        </div>
+
         <flux:input
             wire:model="current_password"
             :label="__('Current password')"
@@ -209,11 +236,17 @@ new class extends SettingsSection {
             viewable
         />
 
-        <x-cta variant="secondary" type="submit" icon="check" icon:variant="outline" data-test="update-password-button">
-            {{ __('Save') }}
-        </x-cta>
+        <div class="flex flex-wrap justify-end gap-3">
+            <flux:modal.close>
+                <x-cta variant="secondary" type="button" icon="x-mark">{{ __('Cancel') }}</x-cta>
+            </flux:modal.close>
+
+            <x-cta variant="light" type="submit" icon="check" icon:variant="outline" data-test="update-password-button">
+                {{ __('Save') }}
+            </x-cta>
+        </div>
     </form>
-    </x-settings.group>
+    </flux:modal>
 
     @if ($canManageTwoFactor)
         <x-settings.group :title="__('Two-Factor Authentication')" :description="__('Ask for a code from your phone as well as your password when you log in.')">
@@ -229,9 +262,10 @@ new class extends SettingsSection {
                                 variant="danger"
                                 icon="shield-exclamation"
                                 icon:variant="outline"
-                                wire:click="disable"
+                                x-on:click="$store.passwordGate.run(() => $wire.disable())"
+                                data-test="disable-two-factor-button"
                             >
-                                {{ __('Disable 2FA') }}
+                                {{ __('Turn off two-factor') }}
                             </x-cta>
                         </div>
 
@@ -243,16 +277,15 @@ new class extends SettingsSection {
                             {{ __('When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.') }}
                         </flux:text>
 
-                        <flux:modal.trigger name="two-factor-setup-modal">
-                            <x-cta
-                                variant="secondary"
-                                icon="shield-check"
-                                icon:variant="outline"
-                                wire:click="$dispatch('start-two-factor-setup')"
-                            >
-                                {{ __('Enable 2FA') }}
-                            </x-cta>
-                        </flux:modal.trigger>
+                        <x-cta
+                            variant="secondary"
+                            icon="shield-check"
+                            icon:variant="outline"
+                            x-on:click="$store.passwordGate.run(() => { $flux.modal('two-factor-setup-modal').show(); $wire.$dispatch('start-two-factor-setup'); })"
+                            data-test="enable-two-factor-button"
+                        >
+                            {{ __('Turn on two-factor') }}
+                        </x-cta>
 
                         <livewire:pages::settings.two-factor-setup-modal :requires-confirmation="$requiresConfirmation" />
                     </div>
@@ -340,7 +373,8 @@ new class extends SettingsSection {
                     variant="danger"
                     icon="trash"
                     icon:variant="outline"
-                    wire:click="deletePasskey"
+                    x-on:click="$store.passwordGate.run(() => $wire.deletePasskey())"
+                    data-test="confirm-remove-passkey-button"
                 >
                     {{ __('Remove passkey') }}
                 </x-cta>

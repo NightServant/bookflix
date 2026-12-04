@@ -118,5 +118,10 @@ new #[Title('Settings')] class extends Component {
         {{-- Where the sections end: the nav marks the last section once this line is on screen (it may be too short to reach the nav's band). --}}
         <div data-settings-end aria-hidden="true" class="h-px"></div>
     </div>
+
+    {{-- The password check for the Security section's actions, outside the sections so their updates never redraw it. --}}
+    @if (isset($this->sections['security']))
+        <x-settings.password-dialog />
+    @endif
 </div>
 </div>
