@@ -21,8 +21,23 @@ Plan: `mp2-phase-4-landing-settings.md`. Branch `mp2-phase-4-landing-settings` f
 ## Rulings
 
 - **P4-R11 Crunchyroll stands in by Tubi and Tapas.** Its home page answered the screenshot with a Cloudflare bot check, so it is not a usable public reference; Tubi (named shelf rows on a dark canvas) and Tapas (comic tiles) cover the same pattern. *Cost:* none.
+- **P4-R12 The settings components extend `App\Livewire\SettingsSection`.** PHPStan reads `app/` only, so a trait used only from the single-file components under `resources/views` is reported as unused and never analysed (`trait.unused`), which would fail `composer test`. The abstract base class uses `SavesToggles` and `RequiresRecentPassword`, so both are analysed; the traits keep the names Phase 7 and 9 expect. *Cost:* none.
+- **P4-R13 The D2-18 storyboard shows the real dialog, not a throwaway static page.** The phase was built in one run with no owner answer pending (P4-R9), so the four frames were taken from the implemented flow at 1280 and 375 (`mp2-phase-4-flow/`). *Cost:* none; if the owner wants another flow, only the prompt moves.
+- **P4-R14 The "Saved." line is keyed per save.** `<x-settings.toggle-status>` keeps one `role=status` live region and draws the line inside it with `wire:key` set to a save counter, so each save is announced again and `settingToggle` starts a fresh 3 s timer (an Alpine component on the wrapper would keep its old state through a morph). *Cost:* none.
+- **P4-R15 Signing out other sessions also replaces the remember-me token.** There is no `AuthenticateSession` middleware, so deleting the other session rows alone would let a device with a remember-me cookie sign itself back in. The action replaces the token, then `logoutOtherDevices` re-issues this device's cookie with it, then the other rows are deleted. The password is asked in the action's own dialog after the gate (the gate first, so the password field cannot be used to guess passwords without a recent confirmation). *Cost:* a second password prompt when the confirmation has run out.
+- **P4-R16 Plain-language security labels.** "Enable 2FA" and "Disable 2FA" read "Turn on two-factor" and "Turn off two-factor", as in the storyboard; turning it off now says "Two-factor sign-in is off." *Cost:* none.
 
 ## Task log
 
 | Task | Commits | Notes |
 |---|---|---|
+| 4.1 Design references | 33143f8 | 18 notes in four groups (settings, admin, reader, shelves) and the README; screenshots stay local (`.gitignore`). P4-R11. |
+| 4.2 Header leaves at the FAQ | f8d138e | `landingChrome.pastFaq` from one observer on a tall invisible region below the sentinel (a 1px target was missed on long jumps); header inert and hidden past the FAQ. |
+| 4.3 Two-column FAQ | 82a2743 | First question open; one card open across both columns; new `LandingFaqTest`. |
+| 4.4 Sticky CTA | 3a8f7f9 | Guests on phones; hidden with the header; `viewport-fit=cover` on the landing layout only (P4-R10); scroll padding so it never covers a focused control. |
+| 4.5 One settings page | 29b1eff | Five sections, old URLs redirect with their guards (P4-R8); each section refuses in `boot()`; security actions need a recent confirmation server-side; recovery codes load only on request. |
+| 4.6 Toggles save at once | 35e9b95 | `SavesToggles`, roll back on failure, white Save buttons (P4-R3), 44px switch rows. P4-R12, P4-R14. |
+| 4.7 Password dialog | d94543f | `$store.passwordGate`, `<x-settings.password-dialog>`, change password in its own dialog; storyboard in `mp2-phase-4-flow/`. P4-R13, P4-R16. |
+| 4.8 Summary column | b096345 | "Your account" and "Your choices", following `setting-saved`; page-level browser checks. |
+| 4.9 Active sessions | cea119c | `DeviceLabel`, the Sessions group, "Sign out other sessions". P4-R15. |
+| Review fix | 9e0fa45 | "Add passkey" and "Register passkey" were still red; a test now reads every button on the settings page. |
