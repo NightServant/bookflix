@@ -111,7 +111,7 @@ new #[Title('Settings')] class extends Component {
                 </ul>
             </nav>
 
-            <div class="flex min-w-0 flex-col gap-4">
+            <div class="flex min-w-0 flex-col gap-10">
                 @foreach ($this->sections as $id => $section)
                     <x-settings.section :id="$id" :title="$section['label']" :description="$section['description']" wire:key="section-{{ $id }}">
                         <livewire:dynamic-component :is="$section['component']" :key="'settings-'.$id" />

@@ -3,10 +3,10 @@
 use App\Models\User;
 
 /*
- * The one settings page in a real browser (A3): the summary column beside the sections from 1024px and under them below that; the sticky bar of
- * section links stays at the top and marks the section in view; a link, an anchor in the address and an old settings URL each land on their
- * section below the bar; deactivation still asks for the password; the page passes the shared checks and never scrolls sideways; and every card
- * has the Profile page's surface.
+ * The one settings page in a real browser (A3): the summary column beside the sections from 1024px and under them below that; each section's
+ * cards two to a row where there is room, so fields keep a standard width; the sticky bar of section links stays at the top and marks the
+ * section in view; a link, an anchor in the address and an old settings URL each land on their section below the bar; deactivation still asks
+ * for the password; the page passes the shared checks and never scrolls sideways; and every card has the Profile page's surface.
  */
 
 beforeEach(function () {
@@ -133,6 +133,31 @@ test('every settings card has the Profile page surface', function () {
     expect($surface)->toBeString()->not->toBe('rgba(0, 0, 0, 0)');
 
     $page->navigate(route('settings.edit'))->wait(1)
-        ->assertScript('[...document.querySelectorAll("[data-settings-section], [data-test=settings-summary] > section")].map((card) => getComputedStyle(card).backgroundColor).every((color) => color === '.json_encode($surface).')', true)
-        ->assertScript('document.querySelectorAll("[data-settings-section], [data-test=settings-summary] > section").length', 7);
+        ->assertScript('[...document.querySelectorAll("[data-settings-card], [data-test=settings-summary] > section")].map((card) => getComputedStyle(card).backgroundColor).every((color) => color === '.json_encode($surface).')', true)
+        // Each section is a heading over its cards; the summary has its two.
+        ->assertScript('[...document.querySelectorAll("[data-settings-section]")].every((section) => section.querySelector("[data-settings-card]") !== null)', true)
+        ->assertScript('document.querySelectorAll("[data-test=settings-summary] > section").length', 2);
+});
+
+test('the cards sit two to a row from 1280px, one beside the summary at 1024px, two on a tablet and one on a phone, and no field is wider than 448px', function (int $width, int $columns) {
+    $page = visit(route('settings.edit'), ['viewport' => ['width' => $width, 'height' => 800]])->wait(1);
+
+    // As many columns as there are distinct left edges among the Profile section's two cards.
+    $page->assertScript('new Set([...document.querySelectorAll("#profile [data-settings-card]")].map((card) => Math.round(card.getBoundingClientRect().left))).size', $columns)
+        ->assertScript('[...document.querySelectorAll("main input[type=text], main input[type=email], main textarea")].every((field) => field.getBoundingClientRect().width <= 448)', true)
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true);
+})->with([
+    'phone' => [375, 1],
+    'tablet' => [768, 2],
+    'beside the summary' => [1024, 1],
+    '1280' => [1280, 2],
+    '1440' => [1440, 2],
+]);
+
+test('a card left alone at the end of its section takes the whole row', function () {
+    $page = visit(route('settings.edit'), ['viewport' => ['width' => 1280, 'height' => 800]])->wait(1);
+    $width = fn (string $selector) => 'Math.round(document.querySelector("'.$selector.'").getBoundingClientRect().width)';
+
+    $page->assertScript($width('#account [data-settings-card]').' === '.$width('#account'), true)
+        ->assertScript($width('#reading [data-settings-card]').' * 2 < '.$width('#reading'), true);
 });

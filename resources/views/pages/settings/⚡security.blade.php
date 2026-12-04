@@ -289,6 +289,7 @@ new class extends SettingsSection {
 }; ?>
 
 <div>
+<x-settings.cards>
     <x-settings.group :title="__('Password')" :description="__('Use a long, random password that you do not use anywhere else.')">
         <flux:modal.trigger name="change-password">
             <x-cta variant="secondary" icon="key" icon:variant="outline" data-test="change-password-button">
@@ -296,52 +297,6 @@ new class extends SettingsSection {
             </x-cta>
         </flux:modal.trigger>
     </x-settings.group>
-
-    <flux:modal name="change-password" class="max-w-md md:min-w-md" x-on:close="$wire.resetPasswordForm()">
-    <form method="POST" wire:submit="updatePassword" class="space-y-6">
-        <div class="space-y-2">
-            <flux:heading size="lg" level="2">{{ __('Change password') }}</flux:heading>
-            <flux:text>{{ __('Enter your current password, then the new one twice.') }}</flux:text>
-        </div>
-
-        <flux:input
-            wire:model="current_password"
-            :label="__('Current password')"
-            type="password"
-            required
-            autocomplete="current-password"
-            viewable
-        />
-        <flux:input
-            wire:model="password"
-            :label="__('New password')"
-            type="password"
-            required
-            autocomplete="new-password"
-            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-            viewable
-        />
-        <flux:input
-            wire:model="password_confirmation"
-            :label="__('Confirm password')"
-            type="password"
-            required
-            autocomplete="new-password"
-            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-            viewable
-        />
-
-        <div class="flex flex-wrap justify-end gap-3">
-            <flux:modal.close>
-                <x-cta variant="secondary" type="button" icon="x-mark">{{ __('Cancel') }}</x-cta>
-            </flux:modal.close>
-
-            <x-cta variant="light" type="submit" icon="check" icon:variant="outline" data-test="update-password-button">
-                {{ __('Save') }}
-            </x-cta>
-        </div>
-    </form>
-    </flux:modal>
 
     @if ($canManageTwoFactor)
         <x-settings.group :title="__('Two-Factor Authentication')" :description="__('Ask for a code from your phone as well as your password when you log in.')">
@@ -488,7 +443,57 @@ new class extends SettingsSection {
                 @endif
             </div>
         </x-settings.group>
+    @endif
+</x-settings.cards>
 
+    {{-- The dialogs sit after the cards, so none of them takes a cell of the grid. --}}
+    <flux:modal name="change-password" class="max-w-md md:min-w-md" x-on:close="$wire.resetPasswordForm()">
+    <form method="POST" wire:submit="updatePassword" class="space-y-6">
+        <div class="space-y-2">
+            <flux:heading size="lg" level="2">{{ __('Change password') }}</flux:heading>
+            <flux:text>{{ __('Enter your current password, then the new one twice.') }}</flux:text>
+        </div>
+
+        <flux:input
+            wire:model="current_password"
+            :label="__('Current password')"
+            type="password"
+            required
+            autocomplete="current-password"
+            viewable
+        />
+        <flux:input
+            wire:model="password"
+            :label="__('New password')"
+            type="password"
+            required
+            autocomplete="new-password"
+            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
+            viewable
+        />
+        <flux:input
+            wire:model="password_confirmation"
+            :label="__('Confirm password')"
+            type="password"
+            required
+            autocomplete="new-password"
+            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
+            viewable
+        />
+
+        <div class="flex flex-wrap justify-end gap-3">
+            <flux:modal.close>
+                <x-cta variant="secondary" type="button" icon="x-mark">{{ __('Cancel') }}</x-cta>
+            </flux:modal.close>
+
+            <x-cta variant="light" type="submit" icon="check" icon:variant="outline" data-test="update-password-button">
+                {{ __('Save') }}
+            </x-cta>
+        </div>
+    </form>
+    </flux:modal>
+
+    @if ($this->sessions !== null)
         <flux:modal name="sign-out-sessions" class="max-w-md md:min-w-md" x-on:close="$wire.resetSessionsForm()">
             <form wire:submit="signOutOtherSessions" class="space-y-6">
                 <div class="space-y-2">

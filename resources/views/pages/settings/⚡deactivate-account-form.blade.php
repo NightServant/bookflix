@@ -15,6 +15,7 @@ new class extends Component {
 }; ?>
 
 <div>
+<x-settings.cards>
     <x-settings.group danger :title="__('Deactivate account')" :description="__('Deactivate your account and sign out everywhere. Its data is permanently deleted after :days days.', ['days' => config('bookflix.privacy.deactivated_retention_days')])">
         <flux:modal.trigger name="confirm-account-deactivation">
             <x-cta variant="danger" icon="trash" icon:variant="outline" data-test="deactivate-account-button">
@@ -24,4 +25,5 @@ new class extends Component {
 
         <livewire:pages::settings.deactivate-account-modal />
     </x-settings.group>
+</x-settings.cards>
 </div>

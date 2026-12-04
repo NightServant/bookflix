@@ -203,6 +203,7 @@ new class extends SettingsSection {
 }; ?>
 
 <div>
+<x-settings.cards>
     <x-settings.group :title="__('Personalization')" :description="__('What Bookflix learns from what you read and search. It stays private to you.')">
     <div class="w-full" data-test="personalization-setting">
         <flux:switch
@@ -298,4 +299,5 @@ new class extends SettingsSection {
             </p>
         </div>
     </x-settings.group>
+</x-settings.cards>
 </div>

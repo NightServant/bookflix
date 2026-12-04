@@ -79,11 +79,12 @@ new class extends SettingsSection {
     $families = $choices->genres($user);
 @endphp
 
-<div>
-    <form wire:submit="save">
+<div class="space-y-4">
+    <form wire:submit="save" class="space-y-4">
+        <x-settings.cards>
         <x-settings.group :title="__('Languages and Length')" :description="__('The languages you read in, and how long you like a story to be.')">
             <div class="space-y-6">
-                <flux:checkbox.group wire:model="preferredLanguages" :label="__('Preferred languages')">
+                <flux:checkbox.group wire:model="preferredLanguages" :label="__('Preferred languages')" class="grid grid-cols-2 items-start gap-x-6 gap-y-3 *:data-flux-field:mb-0!">
                     @foreach (config('bookflix.languages') as $code)
                         <flux:checkbox
                             :value="$code"
@@ -114,17 +115,20 @@ new class extends SettingsSection {
             <x-choice-chips :legend="__('Themes')" :hide-legend="true" :options="$choices->themes()" wire:model="themes" data-test="themes" />
             <flux:error name="themes.*" />
         </x-settings.group>
+        </x-settings.cards>
 
         {{-- Phase 7: storage quota card; Phase 9: country field --}}
 
-        <div class="mt-6 space-y-2">
+        <div class="space-y-2">
             <x-cta variant="light" type="submit" icon="check" data-test="update-preferences-button">{{ __('Save') }}</x-cta>
 
             <x-settings.toggle-status :result="$toggleResult['preferences'] ?? null" />
         </div>
     </form>
 
+    <x-settings.cards>
     <x-settings.group :title="__('Start Over')" :description="__('Go through the short setup again. It starts from what you chose, and lets you add more stories you have read to your library.')">
         <x-cta variant="secondary" icon="arrow-path" :href="route('onboarding')" wire:navigate data-test="retake-onboarding">{{ __('Take the setup again') }}</x-cta>
     </x-settings.group>
+    </x-settings.cards>
 </div>
