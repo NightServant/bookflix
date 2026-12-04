@@ -229,3 +229,12 @@ test('the page loads no script from another origin, and nothing three.js on firs
 
     expect($html)->not->toContain('three.module');
 });
+
+test('the closing section has an id, and one sentinel stands right before the FAQ for the header to leave at (A1)', function () {
+    popularStories(45);
+    $html = $this->get(route('landing'))->assertOk()->getContent();
+
+    expect(htmlQuery($html, '//section[@data-section="closing" and @id="closing"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//div[@data-faq-sentinel]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//div[@data-faq-sentinel]/following-sibling::*[1][self::section and @data-section="faq"]')->length)->toBe(1);
+});

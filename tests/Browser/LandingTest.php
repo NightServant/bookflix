@@ -297,7 +297,11 @@ test('the header links and the skip link reach the sections and the sign-in page
     $page = visit($this->landing, $this->desktop)->wait(1);
 
     $page->click('header nav a[href="#faq"]')->wait(1)
-        ->assertScript('document.getElementById("faq").getBoundingClientRect().top < 200', true)
+        ->assertScript('document.getElementById("faq").getBoundingClientRect().top < 200', true);
+
+    // The header leaves at the FAQ (A1), so the way back to it is up the page.
+    $page->script('window.scrollTo({ top: 0, behavior: "instant" })');
+    $page->assertScript(browserUntil('!document.querySelector("body header").inert'), true)
         ->click('header a[href$="/login"]')->assertPathIs('/login');
 });
 

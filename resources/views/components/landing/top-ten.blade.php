@@ -12,7 +12,7 @@
         id="top-10"
         data-section="top-ten"
         aria-labelledby="top-ten-title"
-        class="scroll-mt-16 bg-linear-to-r from-featured-from via-featured-via to-featured-to py-16 lg:py-24"
+        class="scroll-mt-[calc(4rem+1px)] bg-linear-to-r from-featured-from via-featured-via to-featured-to py-16 lg:py-24"
     >
         <div class="mx-auto max-w-[100rem] px-gutter">
             <div class="max-w-2xl">

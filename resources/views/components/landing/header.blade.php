@@ -17,8 +17,9 @@
         x-data="{ scrolled: false }"
         x-init="scrolled = window.scrollY > 8"
         @scroll.window.passive="scrolled = window.scrollY > 8"
-        class="fixed inset-x-0 top-0 z-40 border-b border-transparent motion-safe:transition-[background-color,border-color] motion-safe:duration-(--motion-base)"
-        :class="scrolled && 'border-hairline! bg-canvas/80 backdrop-blur-md'"
+        class="fixed inset-x-0 top-0 z-40 border-b border-transparent motion-safe:transition-[transform,opacity,background-color,border-color] motion-safe:duration-(--motion-base)"
+        :class="{ 'border-hairline! bg-canvas/80 backdrop-blur-md': scrolled, '-translate-y-full opacity-0 pointer-events-none': $store.landingChrome.pastFaq }"
+        :inert="$store.landingChrome.pastFaq"
     >
         <div class="flex min-h-16 items-center justify-between gap-4 px-gutter">
             <x-app-logo href="{{ route('landing') }}" data-test="logo" />

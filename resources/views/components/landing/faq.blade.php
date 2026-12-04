@@ -16,7 +16,7 @@
     ];
 @endphp
 
-<section id="faq" data-section="faq" aria-labelledby="faq-title" class="scroll-mt-16 py-20 lg:py-28">
+<section id="faq" data-section="faq" aria-labelledby="faq-title" class="scroll-mt-[calc(4rem+1px)] py-20 lg:py-28">
     <noscript><style>.landing-faq__panel { grid-template-rows: 1fr; visibility: visible; }</style></noscript>
 
     <div class="px-gutter"><div class="mx-auto max-w-[52rem]">

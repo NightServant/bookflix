@@ -65,7 +65,9 @@ test('a menu link closes the drawer, unlocks scrolling and lands its section jus
         ->click('#landing-menu a[href="#faq"]')->assertScript(browserUntil($this->closed.' && window.scrollY > 0'), true)
         ->assertScript($this->visible->__invoke('#landing-menu'), false)
         ->assertScript('getComputedStyle(document.documentElement).overflow !== "hidden" && getComputedStyle(document.body).overflow !== "hidden"', true)
-        ->assertScript($this->marks, $before)
+        // The drawer leaves no marks behind. The one new inert element is the header itself, which leaves at the FAQ (A1).
+        ->assertScript('Alpine.store("landingChrome").pastFaq && document.querySelector("header").inert', true)
+        ->assertScript($this->marks, $before + 1)
         ->assertScript('window.scrollY > 0', true)
         ->assertScript('Math.abs(document.getElementById("faq").getBoundingClientRect().top - document.querySelector("header").getBoundingClientRect().height) <= 2', true);
 });

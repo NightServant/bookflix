@@ -16,7 +16,7 @@
     ];
 @endphp
 
-<section id="together" data-section="together" aria-labelledby="together-title" class="scroll-mt-16 py-20 lg:py-32">
+<section id="together" data-section="together" aria-labelledby="together-title" class="scroll-mt-[calc(4rem+1px)] py-20 lg:py-32">
     <div class="mx-auto max-w-[100rem] px-gutter">
         <header class="max-w-3xl">
             <p class="text-legal font-medium tracking-[0.18em] text-ink-subtle uppercase">{{ __('One library') }}</p>
