@@ -134,7 +134,7 @@ test('the admin drawer locks the page, closes after navigating, and Escape gives
         ->assertScript('getComputedStyle(document.documentElement).overflow !== "hidden" && getComputedStyle(document.body).overflow !== "hidden"', true);
 })->with([320, 375]);
 
-test('the admin drawer lock is lifted when the window grows, and when a link leaves the admin shell', function () {
+test('the admin drawer lock is lifted when the window grows, and when its Settings link navigates', function () {
     Http::fake(['*/health' => Http::response(['status' => 'ok'])]);
     $this->actingAs(User::factory()->admin()->create());
 
@@ -149,13 +149,16 @@ test('the admin drawer lock is lifted when the window grows, and when a link lea
         ->resize(1280, 800)->assertScript(browserUntil('document.documentElement.style.overflow === ""'), true)
         ->assertScript($unlocked, true);
 
-    // Following the Account link from the open drawer to a page that is not an admin page.
+    // Following the Settings link at the top of the open drawer (wire:navigate keeps the document, so the lock must be cleared by the new page),
+    // and the page behind the drawer is no longer inert.
     $again = visit('/admin/users', ['viewport' => ['width' => 375, 'height' => 667], 'reducedMotion' => 'reduce']);
     $again->assertScript(browserUntil($this->ready), true);
     $again->click($toggle)->assertScript(browserUntil($this->drawerOpen), true)
-        ->click('[data-flux-sidebar] a[href$="/settings"]')->assertScript(browserUntil('location.pathname === "/settings"'), true)
-        ->assertPathIs('/settings')
-        ->assertScript($unlocked, true);
+        ->assertScript('document.querySelector("[data-flux-main]").inert', true)
+        ->click('[data-flux-sidebar] [data-test="admin-settings-link"]')->assertScript(browserUntil('location.pathname === "/admin/settings"'), true)
+        ->assertPathIs('/admin/settings')
+        ->assertScript($unlocked, true)
+        ->assertScript('document.querySelector("[data-flux-main]").inert', false);
 });
 
 test('the assistant History drawer closes on Escape and returns focus, with its controls on screen', function (int $width) {
