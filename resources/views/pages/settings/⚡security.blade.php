@@ -1,6 +1,11 @@
 <?php
 
 use App\Concerns\PasswordValidationRules;
+use App\Support\DeviceLabel;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Livewire\Attributes\Computed;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +23,9 @@ use Livewire\Attributes\On;
  * password.confirm, so every action that weakens sign-in first asks for a recent password confirmation (RequiresRecentPassword); the buttons go
  * through `$store.passwordGate`, which asks for the password in a dialog when it is needed. Changing the password asks for the current one in its
  * own dialog instead.
+ *
+ * Sessions (P4-R6): where the account is signed in now, from the `sessions` table (the database session driver), and one action that signs out
+ * every other one.
  */
 new class extends SettingsSection {
     use PasswordValidationRules;
@@ -45,6 +53,13 @@ new class extends SettingsSection {
 
     #[Locked]
     public string $deletingPasskeyName = '';
+
+    /** The password typed into the "Sign out other sessions" dialog. */
+    public string $sessionsPassword = '';
+
+    /** What the last sign-out did, for the line under the list. */
+    #[Locked]
+    public string $sessionsStatus = '';
 
     public function boot(): void
     {
@@ -165,6 +180,85 @@ new class extends SettingsSection {
         $this->showDeleteModal = false;
         $this->deletingPasskeyId = null;
         $this->deletingPasskeyName = '';
+    }
+
+    /**
+     * Where this account is signed in, newest first, from the database session store; null when sessions are kept elsewhere and cannot be listed.
+     *
+     * @return list<array{id: string, label: string, mobile: bool, ip: string, lastActive: string, current: bool}>|null
+     */
+    #[Computed]
+    public function sessions(): ?array
+    {
+        if (config('session.driver') !== 'database') {
+            return null;
+        }
+
+        return DB::table(config('session.table', 'sessions'))
+            ->where('user_id', Auth::id())
+            ->orderByDesc('last_activity')
+            ->get(['id', 'ip_address', 'user_agent', 'last_activity'])
+            ->map(fn (object $session): array => [
+                'id' => (string) $session->id,
+                'label' => DeviceLabel::fromUserAgent($session->user_agent),
+                'mobile' => DeviceLabel::isMobile($session->user_agent),
+                'ip' => (string) ($session->ip_address ?? __('Unknown address')),
+                'lastActive' => Carbon::createFromTimestamp((int) $session->last_activity)->diffForHumans(),
+                'current' => $session->id === session()->getId(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Sign out of every other session: after a recent password confirmation, and with the password typed again (it re-keys the account).
+     * The remember-me token is replaced first, so a device that ticked "Remember me" cannot sign itself back in; logoutOtherDevices then
+     * gives this device a cookie with the new token, and the other sessions' rows are deleted.
+     */
+    public function signOutOtherSessions(?string $password = null): void
+    {
+        if (! $this->requirePassword()) {
+            return;
+        }
+
+        $this->sessionsPassword = $password ?? $this->sessionsPassword;
+
+        try {
+            $this->validate(['sessionsPassword' => $this->currentPasswordRules()], [], ['sessionsPassword' => __('password')]);
+        } catch (ValidationException $e) {
+            $this->reset('sessionsPassword');
+
+            throw $e;
+        }
+
+        $user = Auth::user();
+
+        $user->setRememberToken(Str::random(60));
+        $user->save();
+
+        Auth::logoutOtherDevices($this->sessionsPassword);
+
+        $signedOut = DB::table(config('session.table', 'sessions'))
+            ->where('user_id', $user->id)
+            ->where('id', '!=', session()->getId())
+            ->delete();
+
+        $this->reset('sessionsPassword');
+        unset($this->sessions);
+
+        $this->sessionsStatus = trans_choice('Signed out of :count other session.|Signed out of :count other sessions.', $signedOut);
+
+        Flux::modal('sign-out-sessions')->close();
+        Flux::toast(variant: 'success', text: $this->sessionsStatus);
+    }
+
+    /**
+     * Forget the password typed into the sign-out dialog when it closes.
+     */
+    public function resetSessionsForm(): void
+    {
+        $this->reset('sessionsPassword');
+        $this->resetErrorBag('sessionsPassword');
     }
 
     /**
@@ -346,6 +440,75 @@ new class extends SettingsSection {
                 <x-passkey-registration />
             </div>
         </x-settings.group>
+    @endif
+
+    @if ($this->sessions !== null)
+        @php($others = collect($this->sessions)->where('current', false)->count())
+
+        <x-settings.group :title="__('Sessions')" :description="__('Where your account is signed in now. Sign out the others if you do not recognise one, or after using a shared computer.')">
+            <div class="space-y-4">
+                <ul class="overflow-hidden rounded-card border border-hairline" data-test="sessions">
+                    @foreach ($this->sessions as $session)
+                        <li @class(['flex items-start gap-4 p-4', 'border-b border-hairline' => ! $loop->last]) data-test="session-row" wire:key="session-{{ $loop->index }}">
+                            <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-input">
+                                <flux:icon :name="$session['mobile'] ? 'device-phone-mobile' : 'computer-desktop'" variant="outline" class="size-5 text-ink-subtle" />
+                            </div>
+
+                            <div class="min-w-0 flex-1 space-y-1">
+                                <p class="flex flex-wrap items-center gap-2 font-medium tracking-tight">
+                                    {{ $session['label'] }}
+                                    @if ($session['current'])
+                                        <flux:badge size="sm" data-test="this-device">{{ __('This device') }}</flux:badge>
+                                    @endif
+                                </p>
+                                <p class="text-meta break-words text-ink-subtle">
+                                    {{ $session['ip'] }}
+                                    <span aria-hidden="true" class="mx-1 opacity-50">/</span>
+                                    {{ $session['current'] ? __('Active now') : __('Last active :time', ['time' => $session['lastActive']]) }}
+                                </p>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+
+                <p role="status" aria-live="polite" class="text-meta text-ink-subtle empty:hidden" data-test="sessions-status">{{ $sessionsStatus }}</p>
+
+                @if ($others > 0)
+                    <x-cta
+                        variant="secondary"
+                        icon="arrow-right-start-on-rectangle"
+                        icon:variant="outline"
+                        x-on:click="$store.passwordGate.run(() => $flux.modal('sign-out-sessions').show())"
+                        data-test="sign-out-other-sessions-button"
+                    >
+                        {{ __('Sign out other sessions') }}
+                    </x-cta>
+                @else
+                    <p class="text-meta text-ink-subtle">{{ __('Only this device is signed in.') }}</p>
+                @endif
+            </div>
+        </x-settings.group>
+
+        <flux:modal name="sign-out-sessions" class="max-w-md md:min-w-md" x-on:close="$wire.resetSessionsForm()">
+            <form wire:submit="signOutOtherSessions" class="space-y-6">
+                <div class="space-y-2">
+                    <flux:heading size="lg" level="2">{{ __('Sign out other sessions') }}</flux:heading>
+                    <flux:text>{{ __('Every other device signed in to your account is signed out, including ones that were remembered. Enter your password to go ahead.') }}</flux:text>
+                </div>
+
+                <flux:input wire:model="sessionsPassword" name="sessionsPassword" :label="__('Password')" type="password" required autocomplete="current-password" viewable data-test="sessions-password-input" />
+
+                <div class="flex flex-wrap justify-end gap-3">
+                    <flux:modal.close>
+                        <x-cta variant="secondary" type="button" icon="x-mark">{{ __('Cancel') }}</x-cta>
+                    </flux:modal.close>
+
+                    <x-cta variant="light" type="submit" icon="arrow-right-start-on-rectangle" icon:variant="outline" data-test="confirm-sign-out-sessions-button">
+                        {{ __('Sign out') }}
+                    </x-cta>
+                </div>
+            </form>
+        </flux:modal>
     @endif
 
     <flux:modal

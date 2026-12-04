@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /*
@@ -158,3 +159,37 @@ test('adding a passkey asks for the password before the browser is asked for one
         ->click('[data-test=confirm-password-submit]')
         ->assertScript(browserUntil('window.__passkeyPrompts === 1'), true);
 });
+
+test('signing out other sessions asks for the password, then the others leave the list', function (array $viewport) {
+    config(['session.driver' => 'database']);
+    DB::table('sessions')->insert([
+        'id' => 'phone-session', 'user_id' => $this->user->id, 'ip_address' => '198.51.100.4',
+        'user_agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+        'payload' => base64_encode(serialize([])), 'last_activity' => time() - 3600,
+    ]);
+
+    $page = securityPage($viewport);
+    $page->script('document.querySelector("[data-test=sign-out-other-sessions-button]").scrollIntoView({ block: "center" })');
+
+    $page->assertSee('Safari on iPhone')
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
+        ->click('[data-test=sign-out-other-sessions-button]')
+        ->assertScript(browserUntil($this->dialogOpen), true)
+        ->type('input[data-test=confirm-password-input]', 'password')
+        ->click('[data-test=confirm-password-submit]')
+        ->assertScript(browserUntil('document.querySelector("dialog[data-modal=sign-out-sessions]").open'), true)
+        // Audit once the confirm dialog has gone and this one has finished fading in (at rest it is white on the dialog surface).
+        ->assertScript(browserUntil('! '.$this->dialogOpen), true)
+        ->wait(0.5)
+        ->assertNoAccessibilityIssues()
+        ->type('input[data-test=sessions-password-input]', 'password')
+        ->click('[data-test=confirm-sign-out-sessions-button]')
+        ->assertScript(browserUntil('document.querySelector("[data-test=sessions-status]").innerText.trim() === "Signed out of 1 other session."'), true)
+        ->assertScript('document.querySelector("dialog[data-modal=sign-out-sessions]").open', false)
+        ->assertDontSee('Safari on iPhone')
+        ->wait(0.5) // the dialog fades out after it closes; audit the page once it has gone
+        ->assertNoAccessibilityIssues()
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true);
+
+    expect(DB::table('sessions')->where('id', 'phone-session')->exists())->toBeFalse();
+})->with('viewports');
