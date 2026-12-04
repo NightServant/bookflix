@@ -9,6 +9,7 @@ use App\Jobs\ConvertCbrToCbz;
 use App\Models\ContentSource;
 use App\Models\Media;
 use App\Models\User;
+use App\Reader\Archives\EpubDrmDetector;
 use App\Reader\Archives\EpubInspector;
 use App\Reader\Archives\MobiInspector;
 use App\Reader\Archives\UnsafeArchive;
@@ -50,6 +51,7 @@ class UploadContentSource
 
     public function __construct(
         private readonly EpubInspector $epubs,
+        private readonly EpubDrmDetector $drm,
         private readonly MobiInspector $mobis,
         private readonly CbzExtractor $comics,
         private readonly CbrConverter $converter,
@@ -265,10 +267,19 @@ class UploadContentSource
     {
         try {
             $this->epubs->check($path);
-
-            return ContentFormat::Epub;
+            $epub = true;
         } catch (UnsafeArchive) {
             // Not an EPUB (or not safe): the comic rules decide next, and their message is the one a hostile archive gets.
+            $epub = false;
+        }
+
+        if ($epub) {
+            // A copy-protected EPUB cannot be opened, so it is refused rather than stored (Task 7.7); font obfuscation alone is not protection.
+            if ($this->drm->isProtected($path)) {
+                throw $this->refuse(__(self::PROTECTED_MESSAGE));
+            }
+
+            return ContentFormat::Epub;
         }
 
         try {

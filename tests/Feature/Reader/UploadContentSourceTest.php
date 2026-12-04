@@ -408,3 +408,18 @@ test('a MOBI over mobi_mb and an FB2 over fb2_mb are refused by size', function 
     expect(upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf(tinyMobi(), 'a.mobi')))->errors()['file'][0])->toStartWith('This file is larger than')
         ->and(upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf(tinyFb2(), 'a.fb2')))->errors()['file'][0])->toStartWith('This file is larger than');
 });
+
+test('a DRM-protected EPUB is refused with a plain explanation and nothing is stored', function () {
+    $e = upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf(epubWith(['META-INF/encryption.xml' => encryptionXml('http://www.w3.org/2001/04/xmlenc#aes128-cbc')]), 'locked.epub')));
+
+    expect($e->errors()['file'][0])->toBe("This book is copy-protected, so Bookflix can't open it. Add a DRM-free copy instead.")
+        ->and($e->errors()['file'][0])->not->toMatch('/remov|decrypt|bypass|crack|strip/i')
+        ->and(ContentSource::count())->toBe(0)
+        ->and(Storage::disk(ContentSource::disk())->allFiles())->toBe([]);
+});
+
+test('an EPUB with font obfuscation uploads normally', function () {
+    $source = uploadBook($this->user, $this->media, upFileOf(epubWith(['META-INF/encryption.xml' => encryptionXml('http://www.idpf.org/2008/embedding')]), 'fonts.epub'));
+
+    expect($source)->format->toBe(ContentFormat::Epub)->status->toBe(ContentStatus::Ready);
+});

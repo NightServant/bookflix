@@ -759,6 +759,42 @@ function tinyEpub(int $paragraphs = 30, string $extraHtml = '', array $images = 
 }
 
 /**
+ * `tinyEpub()` with entries added or replaced (Task 7.7), for example `META-INF/encryption.xml` or another package document.
+ *
+ * @param  array<string, string>  $entries
+ */
+function epubWith(array $entries): string
+{
+    $temp = (string) tempnam(sys_get_temp_dir(), 'epub');
+    file_put_contents($temp, tinyEpub(4));
+
+    $zip = new ZipArchive;
+    $zip->open($temp);
+
+    foreach ($entries as $name => $body) {
+        $zip->addFromString($name, $body);
+    }
+
+    $zip->close();
+    $bytes = (string) file_get_contents($temp);
+    unlink($temp);
+
+    return $bytes;
+}
+
+/**
+ * An OCF `encryption.xml` with one encrypted entry per algorithm (Task 7.7).
+ */
+function encryptionXml(string ...$algorithms): string
+{
+    $entries = implode('', array_map(fn (string $algorithm, int $n) => <<<XML
+        <enc:EncryptedData><enc:EncryptionMethod Algorithm="{$algorithm}"/><enc:CipherData><enc:CipherReference URI="OEBPS/file{$n}"/></enc:CipherData></enc:EncryptedData>
+        XML, $algorithms, array_keys($algorithms)));
+
+    return '<?xml version="1.0" encoding="UTF-8"?><encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">'.$entries.'</encryption>';
+}
+
+/**
  * A tiny FictionBook 2.0 book (Task 7.1): the same title and two chapters as `tinyEpub()`, plain ASCII XML so a browser-test server serves it intact.
  */
 function tinyFb2(int $paragraphs = 30): string
