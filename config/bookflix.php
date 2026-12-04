@@ -136,7 +136,8 @@ return [
     | and the ratio to its compressed size) so a zip bomb cannot harm the server;
     | `max_page_mb` refuses a single comic page whose declared size is above it.
     | `upload` caps a reader's own files (megabytes per format, a total quota and
-    | uploads per hour). `cbr` names the tools that unpack RAR comics, run with a
+    | uploads per hour); `mobi_mb` covers MOBI, AZW3 and KF8, and `fb2_mb` a
+    | FictionBook file, which is plain XML and so larger than its EPUB. `cbr` names the tools that unpack RAR comics, run with a
     | timeout. `fetch` caps a public-domain file downloaded from a provider.
     | `session_gap_minutes` is how long after a save the reader's next one still
     | belongs to the same reading session (one history row, one signal).
@@ -163,6 +164,8 @@ return [
         ],
         'upload' => [
             'epub_mb' => 100,
+            'mobi_mb' => 100,
+            'fb2_mb' => 50,
             'pdf_mb' => 200,
             'cbz_mb' => 500,
             'quota_mb' => 2048,
@@ -285,7 +288,7 @@ return [
         'operator_name' => env('BOOKFLIX_LEGAL_OPERATOR') ?: null,
         'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL') ?: 'bookflixadmin@gmail.com',
         'hosting_provider' => env('BOOKFLIX_LEGAL_HOSTING') ?: null,
-        'updated_at' => '2026-12-03',
+        'updated_at' => '2026-12-04',
 
         'collected' => [
             [

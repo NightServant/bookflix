@@ -123,7 +123,7 @@ describe('uploading', function () {
 
     test('a refused file shows the action\'s message under the file field', function () {
         ($this->upload)()->set('story', $this->media->slug)->set('file', UploadedFile::fake()->createWithContent('book.epub', '<html>not a book</html>'))->set('own', true)->call('save')
-            ->assertHasErrors('file')->assertSee('This file is not an EPUB, PDF, CBZ or CBR.')->assertSeeHtml('role="alert"');
+            ->assertHasErrors('file')->assertSee('This file is not a supported book. Use EPUB, MOBI, AZW3, FB2, PDF, CBZ or CBR.')->assertSeeHtml('role="alert"');
 
         expect(ContentSource::count())->toBe(0);
     });
@@ -142,7 +142,8 @@ describe('what it says about this server', function () {
 
         $html = ($this->upload)()->html();
 
-        expect($html)->toContain('EPUB up to 100 MB')->toContain('PDF up to 200 MB');
+        expect($html)->toContain('EPUB up to 100 MB')->toContain('MOBI up to 100 MB')->toContain('FB2 up to 50 MB')->toContain('PDF up to 200 MB')
+            ->toContain('accept=".epub,.mobi,.azw3,.fb2,.pdf,.cbz');
 
         if ($available) {
             expect($html)->toContain('CBZ or CBR up to 500 MB')->toContain('.cbr');

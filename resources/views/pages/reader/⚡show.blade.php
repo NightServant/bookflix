@@ -146,7 +146,8 @@ new #[Layout('layouts::reader')] class extends Component {
     public function engine(): string
     {
         return match ($this->source->format) {
-            ContentFormat::Epub => 'epub',
+            // foliate reads all three book formats (Task 7.1); epub.js names the file by format so it picks the parser.
+            ContentFormat::Epub, ContentFormat::Mobi, ContentFormat::Fb2 => 'epub',
             ContentFormat::Pdf => 'pdf',
             default => $this->media->mediaType->reading_mode === ReadingMode::VerticalScroll ? 'webtoon' : 'pages',
         };

@@ -190,13 +190,13 @@ new #[Title('Add your own file')] class extends Component {
         $mb = fn (string $key): string => Number::fileSize((int) ((float) config('bookflix.reader.upload.'.$key) * 1048576), precision: 0);
         $comics = app(CbrConverter::class)->available() ? __('CBZ or CBR') : __('CBZ');
 
-        return __('EPUB up to :epub · PDF up to :pdf · :comics up to :cbz', ['epub' => $mb('epub_mb'), 'pdf' => $mb('pdf_mb'), 'comics' => $comics, 'cbz' => $mb('cbz_mb')]);
+        return __('EPUB up to :epub · MOBI up to :mobi · FB2 up to :fb2 · PDF up to :pdf · :comics up to :cbz', ['epub' => $mb('epub_mb'), 'mobi' => $mb('mobi_mb'), 'fb2' => $mb('fb2_mb'), 'pdf' => $mb('pdf_mb'), 'comics' => $comics, 'cbz' => $mb('cbz_mb')]);
     }
 
     #[Computed]
     public function accept(): string
     {
-        return app(CbrConverter::class)->available() ? '.epub,.pdf,.cbz,.cbr' : '.epub,.pdf,.cbz';
+        return app(CbrConverter::class)->available() ? '.epub,.mobi,.azw3,.fb2,.pdf,.cbz,.cbr' : '.epub,.mobi,.azw3,.fb2,.pdf,.cbz';
     }
 
     private function visibleStory(string $slug): ?Media

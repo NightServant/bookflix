@@ -116,6 +116,14 @@ test('the policy covers each inventory group, export, uploads and deactivation, 
         ->and(htmlQuery($html, '//*[@id="ai"]')->length)->toBe(1);
 });
 
+test('the uploads section gives each format\'s size cap from config, MOBI and FB2 included', function () {
+    config(['bookflix.reader.upload.epub_mb' => 11, 'bookflix.reader.upload.mobi_mb' => 22, 'bookflix.reader.upload.fb2_mb' => 33, 'bookflix.reader.upload.pdf_mb' => 44, 'bookflix.reader.upload.cbz_mb' => 55]);
+
+    $section = htmlQuery(legalMain($this->get(route('legal.privacy'))->getContent()), '//*[@id="uploads"]')->item(0)?->textContent;
+
+    expect($section)->toContain('11 MB for EPUB, 22 MB for MOBI and AZW3, 33 MB for FB2, 44 MB for PDF and 55 MB for comic archives');
+});
+
 test('the policy says what is kept on the device and in cookies', function () {
     $html = legalMain($this->get(route('legal.privacy'))->getContent());
 

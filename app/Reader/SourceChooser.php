@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Collection;
 class SourceChooser
 {
     /** The formats the reader can open, best first. */
-    private const FORMATS = [ContentFormat::Epub, ContentFormat::Pdf, ContentFormat::Cbz];
+    private const FORMATS = [ContentFormat::Epub, ContentFormat::Mobi, ContentFormat::Fb2, ContentFormat::Pdf, ContentFormat::Cbz];
 
     public function __construct(private readonly ContentAccessGate $gate) {}
 

@@ -72,7 +72,7 @@ test('every check still applies to a file without a local path', function () {
     })();
 
     expect($refused('', 'empty.pdf'))->toBe('This file is empty.')
-        ->and($refused('<html><script>alert(1)</script></html>', 'book.epub'))->toBe('This file is not an EPUB, PDF, CBZ or CBR.');
+        ->and($refused('<html><script>alert(1)</script></html>', 'book.epub'))->toBe('This file is not a supported book. Use EPUB, MOBI, AZW3, FB2, PDF, CBZ or CBR.');
 
     config(['bookflix.reader.upload.epub_mb' => 0.0001]);
 

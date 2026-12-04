@@ -40,6 +40,12 @@ function bookStyles(settings) {
     `;
 }
 
+const FILES = {
+    epub: ['book.epub', 'application/epub+zip'],
+    mobi: ['book.mobi', 'application/x-mobipocket-ebook'],
+    fb2: ['book.fb2', 'application/x-fictionbook+xml'],
+};
+
 const flatten = (items, level = 0) => (items ?? []).flatMap((item) => [{ label: String(item.label ?? '').trim(), href: item.href, level }, ...flatten(item.subitems, level + 1)]);
 
 export default function startEpub(container, { settings }) {
@@ -215,7 +221,9 @@ export default function startEpub(container, { settings }) {
                 throw new Error(String(response.status));
             }
 
-            const file = new File([await response.blob()], 'book.epub', { type: 'application/epub+zip' });
+            // foliate picks its parser from the bytes (EPUB, MOBI) or the name and type (FB2), so the file is named for its stored format (Task 7.1).
+            const [name, type] = FILES[container.dataset.format] ?? FILES.epub;
+            const file = new File([await response.blob()], name, { type });
 
             if (token !== opened) {
                 return;

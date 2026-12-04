@@ -58,6 +58,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\Str;
 use Pest\Browser\Api\AwaitableWebpage;
 use Pest\Browser\Api\Webpage;
 use Tests\TestCase;
@@ -755,6 +756,78 @@ function tinyEpub(int $paragraphs = 30, string $extraHtml = '', array $images = 
     unlink($temp);
 
     return $bytes;
+}
+
+/**
+ * A tiny FictionBook 2.0 book (Task 7.1): the same title and two chapters as `tinyEpub()`, plain ASCII XML so a browser-test server serves it intact.
+ */
+function tinyFb2(int $paragraphs = 30): string
+{
+    $sections = '';
+
+    foreach (['I. Down the Rabbit-Hole' => 'Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do.', 'II. The Pool of Tears' => 'Curiouser and curiouser, cried Alice, she was so much surprised that for the moment she quite forgot how to speak good English.'] as $title => $sentence) {
+        $sections .= "<section><title><p>{$title}</p></title>".implode('', array_map(fn (int $n) => "<p>{$sentence} ({$n})</p>", range(1, $paragraphs)))."</section>\n";
+    }
+
+    return <<<XML
+        <?xml version="1.0" encoding="UTF-8"?>
+        <FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+        <description><title-info><genre>prose_classic</genre><author><nickname>bookflix</nickname></author><book-title>The Open Book</book-title><lang>en</lang></title-info></description>
+        <body>
+        {$sections}</body>
+        </FictionBook>
+        XML;
+}
+
+/**
+ * The smallest Kindle (MOBI 6) book foliate opens (Task 7.1): a PalmDB header typed BOOKMOBI, record 0 with the PalmDOC header (no compression,
+ * one text record, `$encryption` at bytes 12-13) and a MOBI header (UTF-8, version 6, no EXTH, no index), the title after it, then one text record
+ * holding both chapters split by `<mbp:pagebreak/>`. It ends in text, so a browser-test server serves it intact.
+ */
+function tinyMobi(int $encryption = 0, int $paragraphs = 12): string
+{
+    $chapter = fn (string $title, string $sentence) => "<h1>{$title}</h1>".implode('', array_map(fn (int $n) => "<p>{$sentence} ({$n})</p>", range(1, $paragraphs)));
+    $text = '<html><head></head><body>'.$chapter('I. Down the Rabbit-Hole', 'Alice was beginning to get very tired of sitting by her sister on the bank.')
+        .'<mbp:pagebreak/>'.$chapter('II. The Pool of Tears', 'Curiouser and curiouser, cried Alice.').'</body></html>';
+    $title = 'The Open Book';
+
+    $record0 = str_repeat("\0", 248);
+    $put = function (int $at, string $bytes) use (&$record0): void {
+        $record0 = substr_replace($record0, $bytes, $at, strlen($bytes));
+    };
+    $put(0, pack('n', 1));                  // compression: none
+    $put(4, pack('N', strlen($text)));       // text length
+    $put(8, pack('nnn', 1, 4096, $encryption)); // text records, record size, encryption
+    $put(16, 'MOBI'.pack('NNNNN', 232, 2, 65001, 1, 6)); // header length, type (book), UTF-8, uid, version 6
+    $put(40, str_repeat("\xFF", 40));        // the index fields foliate does not read: none
+    $put(84, pack('NN', 248, strlen($title)));
+    $put(95, "\x09");                        // English
+    $put(108, pack('NNN', 2, 0, 0));         // first resource, no HUFF/CDIC
+    $put(128, pack('N', 0));                 // no EXTH
+    $put(240, pack('NN', 0, 0xFFFFFFFF));    // no trailing entries, no index
+    $record0 .= $title;
+
+    $first = 78 + 2 * 8 + 2;
+    $header = str_pad('The_Open_Book', 32, "\0").str_repeat("\0", 28).'BOOKMOBI'.str_repeat("\0", 8).pack('n', 2)
+        .pack('NN', $first, 0).pack('NN', $first + strlen($record0), 1)."\0\0";
+
+    return $header.$record0.$text;
+}
+
+/**
+ * A verified public-domain source of `$format` whose file is `$bytes`, on a fresh novel titled "The Open Book", on the faked reader disk: `epubSource()` for
+ * any book format.
+ */
+function bookSource(ContentFormat $format, string $bytes): ContentSource
+{
+    Storage::fake(ContentSource::disk());
+
+    $source = ContentSource::factory()->for(Media::factory()->novel()->create(['title' => 'The Open Book']))->publicDomain()->verified()->ready()
+        ->create(['format' => $format, 'mime_type' => $format->mimeType(), 'storage_path' => 'content/books/'.Str::ulid().'.'.$format->value]);
+    Storage::disk(ContentSource::disk())->put($source->storage_path, $bytes);
+    $source->update(['byte_size' => strlen($bytes)]);
+
+    return $source;
 }
 
 /**
