@@ -4,15 +4,18 @@ use App\Actions\Social\DismissReport;
 use App\Actions\Social\HideReportedContent;
 use App\Actions\Social\RestoreContent;
 use App\Admin\AdminCounts;
+use App\Admin\Metrics\DailySeries;
 use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Enums\ReviewState;
+use App\Livewire\Concerns\AdminTable;
 use App\Models\ExternalReview;
 use App\Models\ExternalSource;
 use App\Models\Report;
 use App\Models\Review;
 use App\Models\User;
 use Flux\Flux;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -21,15 +24,15 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
-use Livewire\WithPagination;
 
 /*
  * Admin, Reports (P10-R10): what readers reported, one card per reported thing (a reader's review or an outside review). Hide takes it off every
- * page and closes every open report about it; Dismiss closes them and keeps it; Restore puts a hidden one back. Nothing is deleted. The cards are
- * one grouped query, their targets three more, so the page costs the same however many it shows.
+ * page and closes every open report about it, behind a dialog of its own per card; Dismiss closes them and keeps it; Restore puts a hidden one
+ * back. Nothing is deleted. The cards are one grouped query, their targets three more, so the page costs the same however many it shows. The
+ * list is the shared admin table (A4): ten cards a page, by status, type and reason, and a search over what readers wrote.
  */
 new #[Title('Reports')] class extends Component {
-    use WithPagination;
+    use AdminTable;
 
     private const TYPES = ['review', 'external_review'];
 
@@ -49,11 +52,25 @@ new #[Title('Reports')] class extends Component {
         Gate::authorize('access-admin');
     }
 
-    public function updated(string $property): void
+    /**
+     * The grouped columns a card can be sorted by: when it was first reported, how often, and when it was last handled.
+     */
+    protected function sortable(): array
     {
-        if (in_array($property, ['status', 'type', 'reason'], true)) {
-            $this->resetPage();
-        }
+        return ['oldest', 'total', 'handled_at'];
+    }
+
+    /**
+     * Open cards oldest first; handled ones latest first.
+     */
+    protected function defaultSort(): string
+    {
+        return in_array($this->status, ['actioned', 'dismissed'], true) ? '-handled_at' : 'oldest';
+    }
+
+    protected function filterProperties(): array
+    {
+        return ['status', 'type', 'reason'];
     }
 
     /**
@@ -64,10 +81,9 @@ new #[Title('Reports')] class extends Component {
     #[Computed]
     public function cards(): LengthAwarePaginator
     {
-        $status = in_array($this->status, self::STATUSES, true) ? $this->status : 'open';
-        $handled = in_array($status, ['actioned', 'dismissed'], true);
+        $status = $this->choice($this->status, self::STATUSES, 'open');
 
-        return Report::query()->toBase()
+        $query = Report::query()->toBase()
             ->select('reportable_type', 'reportable_id')
             ->selectRaw('count(*) as total')
             ->selectRaw("count(*) filter (where status = 'open') as open_total")
@@ -79,13 +95,47 @@ new #[Title('Reports')] class extends Component {
             ->selectRaw('(array_agg(details order by created_at) filter (where details is not null))[1] as details')
             ->selectRaw('(array_agg(handled_by order by handled_at desc nulls last))[1] as handled_by')
             ->selectRaw('(array_agg(status order by handled_at desc nulls last))[1] as last_status')
-            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
-            ->when(in_array($this->type, self::TYPES, true), fn ($query) => $query->where('reportable_type', $this->type))
-            ->when(ReportReason::tryFrom($this->reason) !== null, fn ($query) => $query->where('reason', $this->reason))
-            ->groupBy('reportable_type', 'reportable_id')
-            ->when($handled, fn ($query) => $query->orderByDesc('handled_at'), fn ($query) => $query->orderBy('oldest'))
-            ->orderBy('reportable_id')
-            ->paginate(25);
+            ->when($status !== 'all', fn (Builder $query) => $query->where('status', $status))
+            ->when(in_array($this->type, self::TYPES, true), fn (Builder $query) => $query->where('reportable_type', $this->type))
+            ->when(ReportReason::tryFrom($this->reason) !== null, fn (Builder $query) => $query->where('reason', $this->reason))
+            ->when($this->like(), fn (Builder $query, string $like) => $query->where('details', 'ilike', $like))
+            ->groupBy('reportable_type', 'reportable_id');
+
+        return $this->paginated($this->ordered($query, 'reportable_id'));
+    }
+
+    /**
+     * The page's figures: what waits and since when, and what was hidden and dismissed in the last 30 days.
+     *
+     * @return array{oldest: ?string, actioned: int, dismissed: int}
+     */
+    #[Computed]
+    public function stats(): array
+    {
+        $month = now()->subDays(30);
+        $row = Report::query()->toBase()
+            ->selectRaw("min(created_at) filter (where status = 'open') as oldest")
+            ->selectRaw("count(*) filter (where status = 'actioned' and handled_at >= ?) as actioned, count(*) filter (where status = 'dismissed' and handled_at >= ?) as dismissed", [$month, $month])
+            ->first();
+
+        return ['oldest' => $row->oldest, 'actioned' => (int) $row->actioned, 'dismissed' => (int) $row->dismissed];
+    }
+
+    /**
+     * Reports made and reports handled each day (P5-R8).
+     *
+     * @return array{labels: list<string>, datasets: list<array{label: string, data: list<int>}>}
+     */
+    #[Computed]
+    public function chart(): array
+    {
+        return [
+            'labels' => array_keys(DailySeries::days()),
+            'datasets' => [
+                ['label' => __('Opened'), 'data' => array_values(DailySeries::count(Report::query(), 'created_at'))],
+                ['label' => __('Handled'), 'data' => array_values(DailySeries::count(Report::query()->whereNotNull('handled_at'), 'handled_at'))],
+            ],
+        ];
     }
 
     /**
@@ -108,7 +158,7 @@ new #[Title('Reports')] class extends Component {
     }
 
     /**
-     * The open things waiting, for the Open chip (the same figure as the menu badge, without its minute of cache).
+     * The open things waiting, for the Open figure (the same figure as the menu badge, without its minute of cache).
      */
     #[Computed]
     public function openCount(): int
@@ -137,7 +187,7 @@ new #[Title('Reports')] class extends Component {
     private function done(string $message): void
     {
         Cache::forget(AdminCounts::CACHE_KEY);
-        unset($this->cards, $this->targets, $this->openCount);
+        unset($this->cards, $this->targets, $this->openCount, $this->stats, $this->chart);
         Flux::toast(variant: 'success', text: $message);
     }
 
@@ -150,115 +200,149 @@ new #[Title('Reports')] class extends Component {
 @php
     $cards = $this->cards;
     $targets = $this->targets;
-    $chip = 'focus-ring inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-meta';
+    $stats = $this->stats;
+    $shownStatus = $this->choice($status, ['open', 'actioned', 'dismissed', 'all'], 'open');
+    $recent = fn (int $count): string => __(':count in the last 30 days', ['count' => Number::format($count)]);
 @endphp
 
 <section class="py-8">
     <x-admin-header :title="__('Reports')" :description="__('What readers reported, oldest first. Hiding takes the content off every page at once and closes every report about it; nothing is deleted, and Restore puts it back.')" />
 
-    <div class="mt-6 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="{{ __('Status') }}" class="flex flex-wrap gap-2">
-            @foreach (['open' => __('Open'), 'actioned' => __('Actioned'), 'dismissed' => __('Dismissed'), 'all' => __('All')] as $value => $label)
-                <button type="button" wire:click="$set('status', '{{ $value }}')" aria-pressed="{{ $status === $value ? 'true' : 'false' }}" @class([$chip, 'bg-ink text-canvas' => $status === $value, 'bg-surface-card text-ink hover:bg-hairline' => $status !== $value])>
-                    @if ($status === $value)<flux:icon name="check" variant="micro" class="size-4" />@endif
-                    {{ $label }}@if ($value === 'open' && $this->openCount > 0) <span class="tabular-nums">{{ Number::format($this->openCount) }}</span>@endif
-                </button>
-            @endforeach
-        </div>
+    <x-admin.figures>
+        <x-slot:stats>
+            <x-admin.stat-card :title="__('Open')" :value="$this->openCount" :subtext="__('reported things waiting')" />
+            <x-admin.stat-card :title="__('Oldest open')" :value="$stats['oldest'] ? Carbon::parse($stats['oldest'])->diffForHumans(syntax: Carbon::DIFF_ABSOLUTE) : __('None')" :subtext="$stats['oldest'] ? __('waiting for a decision') : __('nothing waiting')" />
+            <x-admin.stat-card :title="__('Hidden')" :value="$stats['actioned']" :subtext="$recent($stats['actioned'])" />
+            <x-admin.stat-card :title="__('Dismissed')" :value="$stats['dismissed']" :subtext="$recent($stats['dismissed'])" />
+        </x-slot:stats>
+        <x-slot:chart>
+            <x-admin.chart-card :title="__('Reports')" type="bar" :description="__('Reports readers made and reports an admin handled each day, the last 30 days.')" :labels="$this->chart['labels']" :datasets="$this->chart['datasets']" />
+        </x-slot:chart>
+    </x-admin.figures>
 
-        <div class="grid w-full grid-cols-2 gap-2 sm:ms-2 sm:flex sm:w-auto">
-            <div class="sm:w-40"><flux:select wire:model.live="type" :aria-label="__('Type')">
+    <x-admin-toolbar search="search" :placeholder="__('Search what readers wrote')" class="mt-6">
+        <nav aria-label="{{ __('Status') }}" class="flex flex-wrap gap-2">
+            @foreach (['open' => __('Open'), 'actioned' => __('Hidden'), 'dismissed' => __('Dismissed'), 'all' => __('All')] as $value => $label)
+                <x-chip wire:key="status-{{ $value }}" :href="route('admin.moderation', array_filter(['status' => $value, 'type' => $type, 'reason' => $reason]))" wire:click.prevent="$set('status', '{{ $value }}')" :active="$shownStatus === $value" class="min-h-11 px-4">{{ $label }}</x-chip>
+            @endforeach
+        </nav>
+
+        <div class="grid w-full grid-cols-2 gap-2 sm:ms-auto sm:flex sm:w-auto">
+            <div class="sm:w-40"><flux:select wire:model.live="type" :aria-label="__('Type')" data-test="type-filter">
                 <flux:select.option value="">{{ __('All types') }}</flux:select.option>
                 <flux:select.option value="review">{{ __('Review') }}</flux:select.option>
                 <flux:select.option value="external_review">{{ __('Outside review') }}</flux:select.option>
             </flux:select></div>
-            <div class="sm:w-52"><flux:select wire:model.live="reason" :aria-label="__('Reason')">
+            <div class="sm:w-52"><flux:select wire:model.live="reason" :aria-label="__('Reason')" data-test="reason-filter">
                 <flux:select.option value="">{{ __('All reasons') }}</flux:select.option>
                 @foreach (ReportReason::cases() as $case)
                     <flux:select.option :value="$case->value">{{ $case->label() }}</flux:select.option>
                 @endforeach
             </flux:select></div>
         </div>
-    </div>
+    </x-admin-toolbar>
 
     @error('report')<p role="alert" class="mt-4 text-meta text-red-400">{{ $message }}</p>@enderror
 
-    @if ($cards->isEmpty())
-        <x-admin-empty class="mt-6 rounded-card bg-surface-card" icon="flag" :title="__('Nothing to look at')" :description="$status === 'open' ? __('No open reports. When a reader reports a review, it shows up here.') : __('No reports match these filters.')" />
-    @else
-        <ul class="mt-6 flex flex-col gap-3">
-            @foreach ($cards as $card)
-                @php
-                    $isReview = $card->reportable_type === 'review';
-                    $target = $isReview ? $targets['reviews']->get($card->reportable_id) : $targets['outside']->get($card->reportable_id);
-                    $removed = $target === null || ($isReview && $target->trashed()) || $target->media === null;
-                    $hidden = ! $removed && ($isReview ? $target->status === ReviewState::Hidden : $target->hidden_at !== null);
-                    $source = ! $isReview && $target ? ($targets['sources'][$target->source] ?? $target->source) : null;
-                    $reason = ReportReason::tryFrom((string) $card->reason);
-                    $handler = $card->handled_by ? ($targets['handlers'][$card->handled_by] ?? __('a former admin')) : null;
-                @endphp
-                <li wire:key="card-{{ $card->reportable_type }}-{{ $card->reportable_id }}" data-report-card class="flex flex-col gap-4 rounded-card border border-hairline bg-surface-deep p-5 lg:flex-row lg:items-start lg:gap-6">
-                    <div class="min-w-0 flex-1">
-                        <p class="flex flex-wrap items-center gap-2">
-                            <span class="rounded-control border border-hairline px-1.5 py-0.5 text-legal text-ink-subtle">{{ $isReview ? __('Review') : __('Outside review') }}</span>
-                            @if ($removed)
-                                <span class="text-body text-ink-subtle">{{ __('Removed') }}</span>
-                            @else
-                                <a href="{{ route('admin.media.edit', $target->media) }}" class="focus-ring rounded-control text-body font-medium text-ink wrap-anywhere hover:underline">{{ $target->media->title }}@if ($source) · {{ $source }}@endif</a>
-                            @endif
-                        </p>
+    <x-admin-table :label="__('Reports')" :paginator="$cards" :noun="__('reported thing|reported things')" class="mt-4">
+        <flux:table>
+            <flux:table.columns>
+                <flux:table.column>{{ __('Reported') }}</flux:table.column>
+                <flux:table.column sortable :sorted="$this->sortedBy('total')" :direction="$this->sortDirection()" wire:click="sortBy('total')">{{ __('Reports') }}</flux:table.column>
+                <flux:table.column><span class="sr-only">{{ __('Actions') }}</span></flux:table.column>
+            </flux:table.columns>
 
-                        @if ($removed)
-                            <p class="mt-1 text-meta text-ink-subtle">{{ $isReview ? __('The review was deleted by its author since') : __('The outside review is no longer shown on Bookflix') }}</p>
-                        @else
-                            <p class="mt-1 text-meta text-ink-subtle">
-                                {{ $isReview ? __('Review by :name', ['name' => $target->user?->name ?? __('a deleted account')]) : __('From :source, by :author', ['source' => $source, 'author' => $target->author_name ?? __('a reader')]) }}
-                                @if (! $isReview)<span class="text-ink-muted"> · {{ __('excerpt shown on the story page') }}</span>@endif
-                                @if ($hidden)<span class="text-ink-muted"> · {{ __('hidden') }}</span>@endif
-                            </p>
-                            <div class="review-body mt-3 rounded-control bg-surface-card px-4 py-3 text-body text-ink">
-                                @if ($isReview)
-                                    {{ App\Support\Markdown::safe($target->body) }}
+            <flux:table.rows>
+                @forelse ($cards as $card)
+                    @php
+                        $isReview = $card->reportable_type === 'review';
+                        $target = $isReview ? $targets['reviews']->get($card->reportable_id) : $targets['outside']->get($card->reportable_id);
+                        $removed = $target === null || ($isReview && $target->trashed()) || $target->media === null;
+                        $hidden = ! $removed && ($isReview ? $target->status === ReviewState::Hidden : $target->hidden_at !== null);
+                        $source = ! $isReview && $target ? ($targets['sources'][$target->source] ?? $target->source) : null;
+                        $cardReason = ReportReason::tryFrom((string) $card->reason);
+                        $handler = $card->handled_by ? ($targets['handlers'][$card->handled_by] ?? __('a former admin')) : null;
+                    @endphp
+                    <flux:table.row wire:key="card-{{ $card->reportable_type }}-{{ $card->reportable_id }}" data-report-card>
+                        <flux:table.cell data-label="{{ __('Reported') }}" class="whitespace-normal md:min-w-80">
+                            <div class="min-w-0">
+                                <p class="flex flex-wrap items-center gap-2">
+                                    <span class="rounded-control border border-hairline px-1.5 py-0.5 text-legal text-ink-subtle">{{ $isReview ? __('Review') : __('Outside review') }}</span>
+                                    @if ($removed)
+                                        <span class="text-body text-ink-subtle">{{ __('Removed') }}</span>
+                                    @else
+                                        <a href="{{ route('admin.media.edit', $target->media) }}" class="focus-ring rounded-control text-body font-medium text-ink wrap-anywhere hover:underline">{{ $target->media->title }}@if ($source) · {{ $source }}@endif</a>
+                                    @endif
+                                </p>
+
+                                @if ($removed)
+                                    <p class="mt-1 text-meta text-ink-subtle">{{ $isReview ? __('The review was deleted by its author since') : __('The outside review is no longer shown on Bookflix') }}</p>
                                 @else
-                                    <p>{{ $target->excerpt }}</p>
+                                    <p class="mt-1 text-meta text-ink-subtle">
+                                        {{ $isReview ? __('Review by :name', ['name' => $target->user?->name ?? __('a deleted account')]) : __('From :source, by :author', ['source' => $source, 'author' => $target->author_name ?? __('a reader')]) }}
+                                        @if (! $isReview)<span class="text-ink-muted"> · {{ __('excerpt shown on the story page') }}</span>@endif
+                                        @if ($hidden)<span class="text-ink-muted"> · {{ __('hidden') }}</span>@endif
+                                    </p>
+                                    <div class="review-body mt-3 max-w-prose rounded-control bg-surface-card px-4 py-3 text-body text-ink wrap-anywhere">
+                                        @if ($isReview)
+                                            {{ App\Support\Markdown::safe($target->body) }}
+                                        @else
+                                            <p>{{ $target->excerpt }}</p>
+                                        @endif
+                                    </div>
                                 @endif
                             </div>
-                        @endif
-                    </div>
+                        </flux:table.cell>
 
-                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start lg:w-[26rem] lg:shrink-0">
-                        <div class="min-w-0 flex-1 text-meta">
-                            <p class="font-medium text-ink">{{ $reason?->label() }}</p>
-                            <p class="text-ink-subtle">
-                                {{ trans_choice(':count report|:count reports', (int) $card->total, ['count' => Number::format((int) $card->total)]) }}@if ($card->details) · “{{ Str::limit($card->details, 80) }}”@endif
-                            </p>
-                            @if ((int) $card->open_total > 0)
-                                <p class="text-ink-muted">{{ __('Oldest :age', ['age' => $this->age($card->oldest)]) }}</p>
-                            @elseif ($card->last_status === ReportStatus::Actioned->value)
-                                <p class="text-ink-muted">{{ __('Hidden by :name', ['name' => $handler]) }} · {{ $this->age($card->handled_at) }} · {{ trans_choice('closed :count report|closed :count reports', (int) $card->total, ['count' => (int) $card->total]) }}</p>
-                            @elseif ($card->last_status === ReportStatus::Dismissed->value)
-                                <p class="text-ink-muted">{{ __('Dismissed by :name', ['name' => $handler]) }} · {{ $this->age($card->handled_at) }}</p>
-                            @endif
-                        </div>
+                        <flux:table.cell data-label="{{ __('Reports') }}" class="whitespace-normal align-top md:w-64">
+                            <div class="min-w-0 text-meta">
+                                <p class="font-medium text-ink">{{ $cardReason?->label() }}</p>
+                                <p class="text-ink-subtle wrap-anywhere">
+                                    {{ trans_choice(':count report|:count reports', (int) $card->total, ['count' => Number::format((int) $card->total)]) }}@if ($card->details) · “{{ Str::limit($card->details, 80) }}”@endif
+                                </p>
+                                @if ((int) $card->open_total > 0)
+                                    <p class="text-ink-muted">{{ __('Oldest :age', ['age' => $this->age($card->oldest)]) }}</p>
+                                @elseif ($card->last_status === ReportStatus::Actioned->value)
+                                    <p class="text-ink-muted">{{ __('Hidden by :name', ['name' => $handler]) }} · {{ $this->age($card->handled_at) }} · {{ trans_choice('closed :count report|closed :count reports', (int) $card->total, ['count' => (int) $card->total]) }}</p>
+                                @elseif ($card->last_status === ReportStatus::Dismissed->value)
+                                    <p class="text-ink-muted">{{ __('Dismissed by :name', ['name' => $handler]) }} · {{ $this->age($card->handled_at) }}</p>
+                                @endif
+                            </div>
+                        </flux:table.cell>
 
-                        <div class="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-                            @if ((int) $card->open_total > 0)
-                                @unless ($removed)
-                                    <x-cta variant="light" wire:click="hide({{ $card->open_id }})" class="w-full sm:w-auto">{{ __('Hide') }}</x-cta>
-                                @endunless
-                                <x-cta variant="secondary" wire:click="dismiss({{ $card->open_id }})" @class(['w-full sm:w-auto', 'col-span-2' => $removed])>{{ __('Dismiss') }}</x-cta>
-                            @elseif ($hidden)
-                                <x-cta variant="secondary" wire:click="restore({{ $card->latest_id }})" class="col-span-2 w-full sm:w-auto">{{ __('Restore') }}</x-cta>
-                            @endif
-                        </div>
-                    </div>
-                </li>
-            @endforeach
-        </ul>
-
-        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p class="text-meta text-ink-subtle">{{ trans_choice(':count reported thing|:count reported things', $cards->total(), ['count' => Number::format($cards->total())]) }} · {{ in_array($status, ['actioned', 'dismissed'], true) ? __('latest first') : __('oldest first') }} · {{ __('25 per page') }}</p>
-            <x-pager :paginator="$cards" class="justify-end" />
-        </div>
-    @endif
+                        <flux:table.cell data-label="{{ __('Actions') }}" class="admin-actions align-top">
+                            <div class="flex flex-wrap gap-2 md:justify-end">
+                                @if ((int) $card->open_total > 0)
+                                    @unless ($removed)
+                                        <x-confirm-dialog
+                                            wire:key="hide-report-{{ $card->open_id }}"
+                                            :name="'hide-report-'.$card->open_id"
+                                            :title="__('Hide this :thing?', ['thing' => $isReview ? __('review') : __('outside review')])"
+                                            :body="__('It leaves the story page and every list at once, and every open report about it is closed. Nothing is deleted: Restore under Hidden puts it back.')"
+                                            :confirm="__('Hide it')"
+                                            :action="'hide('.$card->open_id.')'"
+                                            icon="eye-slash"
+                                        >
+                                            <x-slot:trigger>
+                                                <x-cta variant="danger" icon="eye-slash" :aria-label="__('Hide the reported :thing on :title', ['thing' => $isReview ? __('review') : __('outside review'), 'title' => $target->media->title])">{{ __('Hide') }}</x-cta>
+                                            </x-slot:trigger>
+                                        </x-confirm-dialog>
+                                    @endunless
+                                    <x-cta variant="secondary" wire:click="dismiss({{ $card->open_id }})">{{ __('Dismiss') }}</x-cta>
+                                @elseif ($hidden)
+                                    <x-cta variant="secondary" wire:click="restore({{ $card->latest_id }})">{{ __('Restore') }}</x-cta>
+                                @endif
+                            </div>
+                        </flux:table.cell>
+                    </flux:table.row>
+                @empty
+                    <flux:table.row>
+                        <flux:table.cell colspan="3">
+                            <x-admin-empty icon="flag" :title="__('Nothing to look at')" :description="$shownStatus === 'open' && $type === '' && $reason === '' && trim($search) === '' ? __('No open reports. When a reader reports a review, it shows up here.') : __('No reports match these filters.')" />
+                        </flux:table.cell>
+                    </flux:table.row>
+                @endforelse
+            </flux:table.rows>
+        </flux:table>
+    </x-admin-table>
 </section>

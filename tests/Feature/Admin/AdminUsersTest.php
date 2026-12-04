@@ -48,20 +48,20 @@ test('search narrows by email and name', function () {
         ->set('search', '%')->assertSee('No users found');
 });
 
-test('the list is paginated at 25', function () {
+test('the list shows ten accounts a page', function () {
     User::factory()->count(30)->sequence(fn ($sequence) => ['created_at' => now()->subDays(31 - $sequence->index)])->create();
     $this->actingAs(User::factory()->admin()->create());
 
     $page = Livewire::test('pages::admin.users.index');
 
-    expect($page->instance()->users)->toHaveCount(25)->and($page->instance()->users->total())->toBe(31);
+    expect($page->instance()->users)->toHaveCount(10)->and($page->instance()->users->total())->toBe(31);
 
-    // The count line names accounts; the table's built-in line would call them stories.
-    $page->assertSee('31 accounts')->assertSee('Page 1 of 2')->assertDontSee('stories');
+    // The count line names accounts.
+    $page->assertSee('Showing 1–10 of 31 accounts')->assertDontSee('stories');
 
-    $page->call('nextPage');
+    $page->call('gotoPage', 4);
 
-    expect($page->instance()->users)->toHaveCount(6);
+    expect($page->instance()->users)->toHaveCount(1);
 });
 
 test('no passwords, remember tokens or two factor secrets reach the html', function () {
@@ -88,7 +88,8 @@ test('the query count stays bounded', function () {
     Livewire::test('pages::admin.users.index');
     $queries = count(DB::getQueryLog());
 
-    expect($queries)->toBeLessThanOrEqual(3);
+    // Two for the page of accounts (its count and its rows), one for the four figures, one for the chart.
+    expect($queries)->toBeLessThanOrEqual(4);
 });
 
 test('a demoted admin is refused on the next livewire request', function () {
@@ -99,4 +100,50 @@ test('a demoted admin is refused on the next livewire request', function () {
     $admin->forceFill(['is_admin' => false])->save();
 
     $page->set('search', 'x')->assertForbidden();
+});
+
+test('the user figures count accounts, readers, admins and deactivated ones, and the chart counts reader sign-ups', function () {
+    User::factory()->count(3)->create();
+    User::factory()->create(['created_at' => now()->subDays(60)]);
+    User::factory()->deactivated()->create();
+    $this->actingAs(User::factory()->admin()->create());
+
+    $page = Livewire::test('pages::admin.users.index');
+    $html = $page->html();
+    $chart = $page->instance()->chart;
+    $card = fn (string $title) => '//*[@data-test="stat-card"][p[1][normalize-space()="'.$title.'"]]';
+
+    expect(htmlQuery($html, $card('Accounts').'/p[2][normalize-space()="6"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Accounts').'/p[3][normalize-space()="5 in the last 30 days"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Readers').'/p[2][normalize-space()="5"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Admins').'/p[2][normalize-space()="1"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Deactivated').'/p[2][normalize-space()="1"]')->length)->toBe(1)
+        ->and(array_column($chart['datasets'], 'label'))->toBe(['Sign-ups'])
+        ->and(end($chart['datasets'][0]['data']))->toBe(4);
+});
+
+test('the search, the role and the status narrow the accounts together, with the page', function () {
+    User::factory()->count(12)->sequence(fn ($sequence) => ['name' => 'Ada '.$sequence->index])->create();
+    User::factory()->deactivated()->create(['name' => 'Ada Gone']);
+    User::factory()->admin()->create(['name' => 'Ada Admin']);
+    User::factory()->create(['name' => 'Bea']);
+    $this->actingAs(User::factory()->admin()->create(['name' => 'Root']));
+
+    $users = fn (array $query) => Livewire::withQueryParams($query)->test('pages::admin.users.index')->instance()->users;
+
+    expect($users(['q' => 'ada', 'role' => 'reader', 'status' => 'active', 'page' => 2])->total())->toBe(12)
+        ->and($users(['q' => 'ada', 'role' => 'reader', 'status' => 'active', 'page' => 2]))->toHaveCount(2)
+        ->and($users(['q' => 'ada', 'status' => 'deactivated'])->pluck('name')->all())->toBe(['Ada Gone'])
+        ->and($users(['q' => 'ada', 'role' => 'admin'])->pluck('name')->all())->toBe(['Ada Admin'])
+        ->and($users(['role' => 'owner', 'status' => 'gone'])->total())->toBe(16);
+});
+
+test('a long email stays on one line in its cell, with the whole address in its title', function () {
+    $email = str_repeat('a', 48).'@example.test';
+    User::factory()->create(['email' => $email]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $html = Livewire::test('pages::admin.users.index')->html();
+
+    expect(htmlQuery($html, '//td[@data-label="Email"]/span[contains(@class, "admin-truncate")][@title="'.$email.'"]')->length)->toBe(1);
 });
