@@ -55,6 +55,11 @@
             </div>
 
             <div>
+                <span class="{{ $heading }}">{{ __('Margins') }}</span>
+                <x-reader.segmented :label="__('Margins')" name="margin" model="settings.margin" :options="['narrow' => __('Narrow'), 'normal' => __('Normal'), 'wide' => __('Wide')]" />
+            </div>
+
+            <div>
                 <span class="{{ $heading }}">{{ __('Typeface') }}</span>
                 <x-reader.segmented :label="__('Typeface')" name="typeface" model="settings.typeface" :options="['book' => __('Book'), 'serif' => __('Serif'), 'sans' => __('Sans')]" />
             </div>
@@ -67,8 +72,8 @@
             <div>
                 <span id="reader-theme" class="{{ $heading }}">{{ __('Theme') }}</span>
                 <div role="radiogroup" aria-labelledby="reader-theme" class="flex gap-3"
-                    @keydown="if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes($event.key)) { $event.preventDefault(); settings.theme = settings.theme === 'dark' ? 'sepia' : 'dark'; $nextTick(() => $el.querySelector('[aria-checked=true]').focus()); }">
-                    @foreach (['dark' => [__('Dark'), 'bg-reader-dark text-reader-dark-ink'], 'sepia' => [__('Sepia dark'), 'bg-reader-sepia text-reader-sepia-ink']] as $value => [$name, $swatch])
+                    @keydown="if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes($event.key)) { $event.preventDefault(); const themes = ['dark', 'sepia', 'light']; const at = Math.max(0, themes.indexOf(settings.theme)); settings.theme = themes[(at + (['ArrowRight', 'ArrowDown'].includes($event.key) ? 1 : themes.length - 1)) % themes.length]; $nextTick(() => $el.querySelector('[aria-checked=true]').focus()); }">
+                    @foreach (['dark' => [__('Dark'), 'bg-reader-dark text-reader-dark-ink'], 'sepia' => [__('Sepia dark'), 'bg-reader-sepia text-reader-sepia-ink'], 'light' => [__('Light'), 'bg-reader-light text-reader-light-ink']] as $value => [$name, $swatch])
                         <button
                             type="button"
                             role="radio"
@@ -77,7 +82,7 @@
                             :aria-checked="settings.theme === '{{ $value }}'"
                             :tabindex="settings.theme === '{{ $value }}' ? 0 : -1"
                             @click="settings.theme = '{{ $value }}'"
-                            class="focus-ring flex min-h-11 w-36 flex-col gap-1.5 text-start text-meta text-ink"
+                            class="focus-ring flex min-h-11 min-w-0 flex-1 flex-col gap-1.5 text-start text-meta text-ink"
                         >
                             <span :class="settings.theme === '{{ $value }}' ? 'border-2 border-accent-electric' : 'border border-border-input'" class="flex h-16 w-full items-center justify-center rounded-card font-serif text-lead {{ $swatch }}"><span aria-hidden="true">Aa</span></span>
                             <span class="flex items-center gap-1.5">{{ $name }}<flux:icon x-show="settings.theme === '{{ $value }}'" style="display: none" name="check" variant="micro" class="size-4" /></span>

@@ -17,7 +17,7 @@ const COMIC_KEY = 'bookflix.reader.comic.';
 const FONT_SIZES = [90, 100, 115, 130, 150];
 
 const DEFAULTS = {
-    epub: { fontSize: 100, lineHeight: '1.6', typeface: 'book', layout: 'paginated', theme: 'dark' },
+    epub: { fontSize: 100, lineHeight: '1.6', typeface: 'book', layout: 'paginated', theme: 'dark', margin: 'normal' },
     pages: { fit: 'height', spread: 'one', direction: 'ltr' },
     webtoon: { fit: 'standard' },
     pdf: {},

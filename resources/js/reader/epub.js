@@ -12,7 +12,11 @@ import { emit, fill, Unavailable, NetworkError, signedStream } from './util.js';
 const COLORS = {
     dark: { background: ['--color-reader-dark', '#0a0a0a'], ink: ['--color-reader-dark-ink', '#ebebeb'], link: '#9ec5fe' },
     sepia: { background: ['--color-reader-sepia', '#211c14'], ink: ['--color-reader-sepia-ink', '#e8dcc6'], link: '#e0b96f' },
+    light: { background: ['--color-reader-light', '#f6f4ef'], ink: ['--color-reader-light-ink', '#1c1c1c'], link: '#0b57d0' },
 };
+
+// The gap around the text, as foliate's `gap` (a share of the page width): [wide screen, phone]. An unknown value reads as normal.
+const MARGINS = { narrow: ['4%', '3%'], normal: ['8%', '6%'], wide: ['14%', '10%'] };
 
 // 100% in the settings is 18px of body text, a comfortable size for a page of two columns.
 const BASE_SIZE = 1.125;
@@ -23,13 +27,15 @@ const cssColor = ([name, fallback]) => getComputedStyle(document.documentElement
 
 // What goes inside every section of the book: the reader's theme, size, line spacing and typeface over the book's own styles.
 function bookStyles(settings) {
-    const colors = COLORS[settings.theme] ?? COLORS.dark;
+    // Own keys only: a stored value such as "constructor" is not a theme.
+    const colors = Object.hasOwn(COLORS, settings.theme) ? COLORS[settings.theme] : COLORS.dark;
+    const scheme = colors === COLORS.light ? 'light' : 'dark';
     const background = cssColor(colors.background);
     const ink = cssColor(colors.ink);
     const family = FAMILIES[settings.typeface];
 
     return `
-        html { color-scheme: dark; font-size: ${Math.round((Number(settings.fontSize) || 100) * BASE_SIZE)}% !important; background: ${background} !important; }
+        html { color-scheme: ${scheme}; font-size: ${Math.round((Number(settings.fontSize) || 100) * BASE_SIZE)}% !important; background: ${background} !important; }
         body { background: ${background} !important; color: ${ink} !important; font-size: 1rem; }
         body *:not(a):not(a *) { color: inherit !important; }
         a:link, a:visited { color: ${colors.link} !important; }
@@ -73,7 +79,7 @@ export default function startEpub(container, { settings }) {
         // Two columns of about 552px on a wide screen (a spread of 1104px), one column on a phone.
         renderer.setAttribute('max-column-count', wide.matches ? '2' : '1');
         renderer.setAttribute('max-inline-size', scrolled ? '720px' : '552px');
-        renderer.setAttribute('gap', wide.matches ? '8%' : '6%');
+        renderer.setAttribute('gap', (Object.hasOwn(MARGINS, current.margin) ? MARGINS[current.margin] : MARGINS.normal)[wide.matches ? 0 : 1]);
         renderer.setStyles?.(bookStyles(current));
     };
 
