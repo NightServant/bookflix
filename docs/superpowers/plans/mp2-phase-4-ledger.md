@@ -18,6 +18,7 @@ Plan: `mp2-phase-4-landing-settings.md`. Branch `mp2-phase-4-landing-settings` f
 
 - D2-18 (password confirm dialog) and the P4-R3 save-button colour: not asked; the owner asked for the phase to be started and finished in one run (2026-12-03). Defaults applied (P4-R9; P4-R3 already decided in D2-26). Listed as Needs decision in the PR.
 - Settings layout on desktop (2026-12-04, before the PR): "Input fields will look too big in desktop screens. Adhere to the standard UI/UX layout. If the input field size decreases, card width should decrease. Card width decrease, try using a two to three column layout." Applied as P4-R17.
+- Then (2026-12-04): "Some of the setting sections must retain the one column layout." Applied as P4-R18.
 
 ## Rulings
 
@@ -28,6 +29,7 @@ Plan: `mp2-phase-4-landing-settings.md`. Branch `mp2-phase-4-landing-settings` f
 - **P4-R15 Signing out other sessions also replaces the remember-me token.** There is no `AuthenticateSession` middleware, so deleting the other session rows alone would let a device with a remember-me cookie sign itself back in. The action replaces the token, then `logoutOtherDevices` re-issues this device's cookie with it, then the other rows are deleted. The password is asked in the action's own dialog after the gate (the gate first, so the password field cannot be used to guess passwords without a recent confirmation). *Cost:* a second password prompt when the confirmation has run out.
 - **P4-R16 Plain-language security labels.** "Enable 2FA" and "Disable 2FA" read "Turn on two-factor" and "Turn off two-factor", as in the storyboard; turning it off now says "Two-factor sign-in is off." *Cost:* none.
 - **P4-R17 Each settings group is its own card, two to a row where there is room.** Fields were 700px wide at 1280 and 1440 (one 760px card per section). Now a section is its heading and description over `<x-settings.cards>`, a grid of `<x-settings.group>` cards with the Profile page's surface: one column on a phone, two from 768px, one from 1024px (the summary column takes the side), two from 1280px, so the page reads as two or three columns. Cards are about 340 to 500px wide and fields at most 448px (`max-w-md` on the Profile forms). A last card left alone in its row takes the whole row. The dialogs sit after the grid, since a Flux modal's `<ui-modal>` wrapper would take a cell. The Reading form's Save sits under its four cards; the language list is two columns. This changes the plan's "cards" constraint from one card per section to one per group; the 75rem width, the 360px summary and the section ids are unchanged. *Cost:* the cards in a row share the taller one's height.
+- **P4-R18 Reading, Privacy and Account keep one column; Profile and Security are two to a row.** The owner named no section, so the split follows what each holds. Profile and Security are short cards of fields and buttons, where two to a row keeps fields a standard width. Reading is one form with one Save over long lists (languages, genre families that open into subgenres, theme chips), Privacy is switches with their descriptions, and Account is one danger card: they read top to bottom, so their cards stack at every width, as before P4-R17, and the language list is one column again. `<x-settings.cards :columns="1">` sets it, so moving a section is one attribute. *Cost:* none.
 
 ## Task log
 
@@ -44,3 +46,4 @@ Plan: `mp2-phase-4-landing-settings.md`. Branch `mp2-phase-4-landing-settings` f
 | 4.9 Active sessions | cea119c | `DeviceLabel`, the Sessions group, "Sign out other sessions". P4-R15. |
 | Review fix | 9e0fa45 | "Add passkey" and "Register passkey" were still red; a test now reads every button on the settings page. |
 | Desktop layout (owner) | a46a3bd | P4-R17: one card per group in a two-column grid, fields at most 448px; before and after in `docs/screenshots/mp2-phase-4/settings-layout/`. |
+| One column for some sections (owner) | c046a5d | P4-R18: Reading, Privacy and Account stack in one column; screenshots updated. |
