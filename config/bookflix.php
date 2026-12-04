@@ -942,4 +942,26 @@ return [
         'masked_paths' => ['/assistant/', '/collections/', '/email/verify/', '/reset-password/', '/exports/'],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Reading apps
+    |--------------------------------------------------------------------------
+    |
+    | The free apps the public help page (/help/reading-apps, Task 7.6) lists,
+    | in this order. Each `url` is the project's own site and nothing else
+    | (tests/Feature/HelpReadingAppsTest.php holds the exact list). The text
+    | is English source text, translated where it is shown.
+    |
+    */
+
+    'reading_apps' => [
+        ['name' => 'Readest', 'url' => 'https://readest.com', 'platforms' => 'All platforms, including the web', 'good_for' => 'All-round EPUB and PDF reading'],
+        ['name' => 'Koodo Reader', 'url' => 'https://koodoreader.com', 'platforms' => 'All platforms', 'good_for' => 'Managing a personal EPUB and PDF library'],
+        ['name' => 'KOReader', 'url' => 'https://koreader.rocks', 'platforms' => 'E-ink devices, Android, Linux', 'good_for' => 'Reading on e-ink devices'],
+        ['name' => 'Foliate', 'url' => 'https://johnfactotum.github.io/foliate/', 'platforms' => 'Linux', 'good_for' => 'Clean EPUB reading on Linux'],
+        ['name' => 'Thorium Reader', 'url' => 'https://thoriumreader.com', 'platforms' => 'Windows, macOS, Linux', 'good_for' => 'Accessible EPUB reading'],
+        ['name' => 'Sumatra PDF', 'url' => 'https://sumatrapdfreader.org', 'platforms' => 'Windows', 'good_for' => 'Lightweight PDF, EPUB and CBZ reading'],
+        ['name' => 'calibre', 'url' => 'https://calibre-ebook.com', 'platforms' => 'Windows, macOS, Linux', 'good_for' => 'Organizing and converting a library (ignore its download plugins)'],
+    ],
+
 ];

@@ -20,6 +20,7 @@ function authCoveragePublic(): array
         ['name', 'landing', 'the public landing page'],
         ['name', 'legal.privacy', 'the privacy policy: static text from config, public by law and linked from sign-up'],
         ['name', 'legal.terms', 'the terms of use: static text from config, linked from sign-up'],
+        ['name', 'help.reading-apps', 'the reading-apps help page (Task 7.6): static text from config, linked from the landing footer and story pages'],
         ['uri', 'up', 'the framework health check'],
         ['name', 'well-known.passkeys', 'the passkey discovery document; public by specification'],
         ['name', 'covers.show', 'the cover proxy: allow-listed public images, rate limited, nothing user-specific'],

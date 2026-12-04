@@ -50,7 +50,7 @@ test('robots.txt blocks private and auth paths, names no sitemap, and leaves pub
 
     expect($lines)->toBe(['User-agent: *', 'Disallow: /admin', 'Disallow: /settings', 'Disallow: /library', 'Disallow: /login', 'Disallow: /register', 'Disallow: /forgot-password', 'Disallow: /reset-password', 'Disallow: /two-factor-challenge', 'Disallow: /user/', 'Disallow: /email/', 'Disallow: /passkeys/', 'Disallow: /livewire']);
 
-    foreach (['/', '/privacy', '/terms', '/stories/dune'] as $public) {
+    foreach (['/', '/privacy', '/terms', '/help/reading-apps', '/stories/dune'] as $public) {
         expect(collect($lines)->contains(fn (string $line) => str_starts_with($line, 'Disallow: ') && str_starts_with($public, substr($line, 10)) && substr($line, 10) !== ''))->toBeFalse("{$public} is blocked");
     }
 });

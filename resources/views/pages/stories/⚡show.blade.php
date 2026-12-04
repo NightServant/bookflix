@@ -458,7 +458,10 @@ new #[Title('Story')] class extends Component {
                     @if ($this->readAction && $this->readAction['own'])
                         <p class="mt-3 text-meta text-ink-muted">{{ __('Your uploaded copy. Only you can read it.') }}</p>
                     @elseif ($this->readNotice)
-                        <p class="mt-3 text-meta text-ink-muted" data-test="read-notice">{{ $this->readNotice }}</p>
+                        <p class="mt-3 text-meta text-ink-muted" data-test="read-notice">
+                            {{ $this->readNotice }}
+                            <a href="{{ route('help.reading-apps') }}" class="focus-ring rounded-control text-ink-subtle underline underline-offset-4 hover:text-ink">{{ __('See free reading apps') }}</a>
+                        </p>
                     @endif
 
                     @if ($neighbours)
