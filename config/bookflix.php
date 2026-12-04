@@ -1,5 +1,10 @@
 <?php
 
+use App\Admin\WorkQueue\ClassificationWorkQueueSource;
+use App\Admin\WorkQueue\DuplicateWorkQueueSource;
+use App\Admin\WorkQueue\IngestionWorkQueueSource;
+use App\Admin\WorkQueue\ReadingFilesWorkQueueSource;
+use App\Admin\WorkQueue\ReportWorkQueueSource;
 use App\Catalog\Providers\AniList\AniListProvider;
 use App\Catalog\Providers\ComicVine\ComicVineProvider;
 use App\Catalog\Providers\Gutenberg\GutenbergProvider;
@@ -79,31 +84,45 @@ return [
     | Admin Navigation
     |--------------------------------------------------------------------------
     |
-    | Rendered by the admin sidebar (layouts/admin). Groups in order; an item's
-    | `active` lists the route name patterns that mark it as current, and an
-    | optional `count` names the figure in App\Admin\AdminCounts shown beside it.
+    | The admin sidebar's five destinations (layouts/admin, A6), each a link to
+    | its first page. `active` lists the route name patterns of the whole group
+    | (the destination is current on any of them); `count` lists the figures in
+    | App\Admin\AdminCounts summed into its badge. `tabs` are the group's pages,
+    | shown as link tabs above each of them (x-admin.tabs): every page keeps
+    | its own URL, so old bookmarks open the same page (D2-9).
+    |
+    | `admin_work_queue_sources` feed the Overview's work queue (App\Admin\WorkQueue,
+    | A5). A later phase adds rows by appending its own WorkQueueSource here.
     |
     */
 
     'admin_navigation' => [
-        ['group' => null, 'items' => [
-            ['label' => 'Overview', 'icon' => 'squares-2x2', 'route' => 'admin.index', 'active' => ['admin.index']],
+        ['label' => 'Overview', 'icon' => 'squares-2x2', 'route' => 'admin.index', 'active' => ['admin.index'], 'tabs' => []],
+        ['label' => 'Catalog', 'icon' => 'book-open', 'route' => 'admin.media.index', 'active' => ['admin.media.*', 'admin.content', 'admin.content.*', 'admin.staff-picks'], 'tabs' => [
+            ['label' => 'Media', 'route' => 'admin.media.index', 'active' => ['admin.media.*']],
+            ['label' => 'Reading files', 'route' => 'admin.content', 'active' => ['admin.content', 'admin.content.*']],
+            ['label' => 'Staff picks', 'route' => 'admin.staff-picks', 'active' => ['admin.staff-picks']],
         ]],
-        ['group' => 'Catalog', 'items' => [
-            ['label' => 'Sync', 'icon' => 'arrow-path', 'route' => 'admin.providers', 'active' => ['admin.providers']],
-            ['label' => 'Media', 'icon' => 'book-open', 'route' => 'admin.media.index', 'active' => ['admin.media.*']],
-            ['label' => 'Duplicates', 'icon' => 'square-2-stack', 'route' => 'admin.duplicates', 'active' => ['admin.duplicates'], 'count' => 'duplicates'],
-            ['label' => 'Classification', 'icon' => 'rectangle-group', 'route' => 'admin.classifications', 'active' => ['admin.classifications'], 'count' => 'classifications'],
-            ['label' => 'Staff picks', 'icon' => 'star', 'route' => 'admin.staff-picks', 'active' => ['admin.staff-picks']],
-            ['label' => 'Reading files', 'icon' => 'document-check', 'route' => 'admin.content', 'active' => ['admin.content']],
+        ['label' => 'Review', 'icon' => 'rectangle-group', 'route' => 'admin.duplicates', 'active' => ['admin.duplicates', 'admin.classifications'], 'count' => ['duplicates', 'classifications'], 'tabs' => [
+            ['label' => 'Duplicates', 'route' => 'admin.duplicates', 'active' => ['admin.duplicates'], 'count' => ['duplicates']],
+            ['label' => 'Classification', 'route' => 'admin.classifications', 'active' => ['admin.classifications'], 'count' => ['classifications']],
         ]],
-        ['group' => 'Intelligence', 'items' => [
-            ['label' => 'Models', 'icon' => 'cpu-chip', 'route' => 'admin.models', 'active' => ['admin.models', 'admin.models.*']],
+        ['label' => 'Operations', 'icon' => 'arrow-path', 'route' => 'admin.providers', 'active' => ['admin.providers', 'admin.models', 'admin.models.*'], 'tabs' => [
+            ['label' => 'Sync', 'route' => 'admin.providers', 'active' => ['admin.providers']],
+            ['label' => 'Models', 'route' => 'admin.models', 'active' => ['admin.models', 'admin.models.*']],
         ]],
-        ['group' => 'People', 'items' => [
-            ['label' => 'Users', 'icon' => 'users', 'route' => 'admin.users', 'active' => ['admin.users']],
-            ['label' => 'Reports', 'icon' => 'flag', 'route' => 'admin.moderation', 'active' => ['admin.moderation'], 'count' => 'reports'],
+        ['label' => 'People', 'icon' => 'users', 'route' => 'admin.users', 'active' => ['admin.users', 'admin.moderation'], 'count' => ['reports'], 'tabs' => [
+            ['label' => 'Users', 'route' => 'admin.users', 'active' => ['admin.users']],
+            ['label' => 'Reports', 'route' => 'admin.moderation', 'active' => ['admin.moderation'], 'count' => ['reports']],
         ]],
+    ],
+
+    'admin_work_queue_sources' => [
+        DuplicateWorkQueueSource::class,
+        ClassificationWorkQueueSource::class,
+        ReportWorkQueueSource::class,
+        IngestionWorkQueueSource::class,
+        ReadingFilesWorkQueueSource::class,
     ],
 
     /*

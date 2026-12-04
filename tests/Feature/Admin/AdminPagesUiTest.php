@@ -21,17 +21,17 @@ beforeEach(function () {
     $this->actingAs(User::factory()->admin()->create());
 });
 
-test('the overview lists what needs attention with the oldest item, and the at a glance lines', function () {
+test('the overview queue lists what is waiting with its oldest item and a way to it', function () {
     User::factory()->create();
     DuplicateCandidate::factory()->count(2)->create(['created_at' => now()->subDays(3)]);
     classified_pending_for_overview();
 
     $this->get(route('admin.index'))->assertOk()
-        ->assertSee('Needs attention')->assertSee('At a glance')
-        ->assertSee('2 pairs waiting')->assertSee('3 days ago')
-        ->assertSee('Open media')->assertSee('Open sync')->assertSee('Open models')->assertSee('Open users')
-        ->assertSee('2 accounts, 1 admin')
-        ->assertDontSee('Duplicate review</a>', false);
+        ->assertSee('Work queue')
+        ->assertSee('2 pairs waiting')->assertSee('3 days ago')->assertSee('1 class waiting')
+        ->assertSee('href="'.route('admin.duplicates').'"', false)->assertSee('Review duplicates')
+        ->assertSee('Review classes')->assertSee('Open sync')->assertSee('Never synced')
+        ->assertDontSee('Needs attention')->assertDontSee('At a glance');
 });
 
 test('the overview says all clear when nothing waits', function () {

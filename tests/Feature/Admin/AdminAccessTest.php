@@ -72,6 +72,7 @@ test('admin id properties cannot be set from the browser', function (string $com
 
 test('the admin dashboard shows live counts within a small query budget and caches them', function () {
     Cache::forget('admin.dashboard-counts');
+    Cache::forget('admin.overview-metrics');
     DuplicateCandidate::factory()->count(2)->create();
     $admin = User::factory()->admin()->create();
 
@@ -83,12 +84,15 @@ test('the admin dashboard shows live counts within a small query budget and cach
     $this->actingAs($admin)->get(route('admin.index'))->assertOk();
     $warm = count(DB::getQueryLog());
 
-    expect($cold)->toBeLessThanOrEqual(12)->and($warm)->toBeLessThan($cold);
+    // Measured 25 queries cold (the counts, five figures, four charts of 30 days and the work queue) and 2 warm (the work queue's sync and reading-file rows, never cached); each budget is the measure plus 3.
+    expect($cold)->toBeLessThanOrEqual(28)->and($warm)->toBeLessThan($cold)->and($warm)->toBeLessThanOrEqual(5);
 });
 
-test('the dashboard stat pills group thousands', function () {
+test('the dashboard figures and queue group thousands', function () {
+    Cache::forget('admin.overview-metrics');
     Cache::put('admin.dashboard-counts', ['media' => 12345, 'users' => 3, 'duplicates' => 1200, 'classifications' => 1305, 'sources' => 1, 'lastRun' => null], 60);
 
     $this->actingAs(User::factory()->admin()->create())->get(route('admin.index'))->assertOk()
-        ->assertSee('1,305 to review')->assertSee('1,200 pairs waiting')->assertSee('12,345 stories');
+        ->assertSee('12,345')->assertSee('2,505')->assertSee('1,200 duplicate pairs, 1,305 classes')
+        ->assertSee('1,305 classes waiting')->assertSee('1,200 pairs waiting');
 });
