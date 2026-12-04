@@ -63,7 +63,7 @@ new #[Title('Overview')] class extends Component {
 <section class="py-8">
     <x-admin-header :title="__('Overview')" :description="__('What is broken, what is waiting for a decision, and how the catalog and its readers are growing.')" />
 
-    <div data-test="admin-stats" class="mt-6 grid auto-rows-fr grid-cols-2 gap-4 xl:grid-cols-4">
+    <div data-test="admin-stats" class="mt-6 grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ($metrics['stats'] as $stat)
             <x-admin.stat-card wire:key="stat-{{ $loop->index }}" :title="$stat['title']" :value="$stat['value']" :subtext="$stat['subtext']" :tone="$stat['tone']" />
         @endforeach

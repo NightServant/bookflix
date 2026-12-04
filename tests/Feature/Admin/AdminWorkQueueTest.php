@@ -117,10 +117,10 @@ test('the overview shows four stat cards from real queries, four chart cards and
         ->and(htmlQuery($html, '//*[@data-test="admin-chart"]')->length)->toBe(4)
         ->and(htmlQuery($html, '//*[@data-test="work-queue-row"]')->length)->toBe(5)
         ->and(htmlQuery($html, '//*[@data-test="work-queue-row"]//a[@href]')->length)->toBe(5)
-        ->and(htmlQuery($html, '//*[@data-test="stat-card"][.//p[normalize-space()="Stories"]]//p[contains(@class,"text-3xl")][normalize-space()="'.Media::query()->count().'"]')->length)->toBe(1)
-        ->and(htmlQuery($html, '//*[@data-test="stat-card"][.//p[normalize-space()="Awaiting review"]]//p[contains(@class,"text-3xl")][normalize-space()="5"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-test="stat-card"][.//p[normalize-space()="Stories"]]//p[@data-test="stat-value"][normalize-space()="'.Media::query()->count().'"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-test="stat-card"][.//p[normalize-space()="Awaiting review"]]//p[@data-test="stat-value"][normalize-space()="5"]')->length)->toBe(1)
         ->and(htmlQuery($html, '//*[@data-test="stat-card"][.//p[normalize-space()="Last sync"]]//p[contains(@class,"text-red-400")][normalize-space()="Failed"]')->length)->toBe(1)
-        ->and(htmlQuery($html, '//*[@data-test="stat-card"][.//p[normalize-space()="Readers"]]//p[contains(@class,"text-3xl")][normalize-space()="'.User::query()->where('is_admin', false)->count().'"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-test="stat-card"][.//p[normalize-space()="Readers"]]//p[@data-test="stat-value"][normalize-space()="'.User::query()->where('is_admin', false)->count().'"]')->length)->toBe(1)
         ->and($html)->not->toContain('Needs attention')->not->toContain('At a glance');
 });
 

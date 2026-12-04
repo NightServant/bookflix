@@ -65,7 +65,7 @@ test('no admin page scrolls sideways', function (string $path, int $width, int $
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true);
 })->with('admin paths', 'admin viewports');
 
-test('the chart sits beside the figures from 1536 at their height, under them on laptops (one row of cards from 1280), and the tables become labelled cards under 768', function () {
+test('the chart sits beside the figures from 1536 at their height, under them on laptops (one row of cards from 1280, one card a row on a phone), and the tables become labelled cards under 768', function () {
     $chart = 'document.querySelector("[data-test=admin-chart]").getBoundingClientRect()';
     $stats = 'document.querySelector("[data-test=admin-stats]").getBoundingClientRect()';
     $cards = '[...document.querySelectorAll("[data-test=admin-stats] > [data-test=stat-card]")].map((card) => card.getBoundingClientRect())';
@@ -88,24 +88,43 @@ test('the chart sits beside the figures from 1536 at their height, under them on
 
     visit('/admin/users', ['viewport' => ['width' => 375, 'height' => 812]])->wait(2)
         ->assertScript("{$chart}.top >= {$stats}.bottom - 1", true)
+        ->assertScript("{$cards}.every((card) => Math.abs(card.left - {$stats}.left) < 1 && Math.abs(card.width - {$stats}.width) < 1)", true)
         ->assertScript('getComputedStyle(document.querySelector(".admin-table thead")).display', 'none')
         ->assertScript('[...document.querySelectorAll(".admin-table td")].every((td) => td.hasAttribute("data-label") || td.hasAttribute("colspan"))', true)
         ->assertScript('getComputedStyle(document.querySelector(".admin-table td[data-label=Email]"), "::before").content', '"Email"');
 });
 
-test('the toolbar keeps search and tabs on its first row and the dropdowns under them from the left edge', function (int $width) {
+test('the toolbar keeps search and the dropdowns on its first row from the left, and the status tabs under them (P5-R41)', function (int $width) {
     $search = 'document.querySelector("[data-test=admin-search]").getBoundingClientRect()';
-    $tabs = 'document.querySelector("[data-test=admin-toolbar-main] nav").getBoundingClientRect()';
-    $filters = 'document.querySelector("[data-test=admin-filters]").getBoundingClientRect()';
     $first = 'document.querySelector("[data-test=admin-filters] select").getBoundingClientRect()';
+    $tabs = 'document.querySelector("[data-test=admin-toolbar-tabs] nav").getBoundingClientRect()';
 
     foreach (['/admin/reports', '/admin/providers', '/admin/users'] as $path) {
         visit($path, ['viewport' => ['width' => $width, 'height' => 800]])->wait(1)
-            ->assertScript("Math.abs({$tabs}.top - {$search}.top) < 8", true)
-            ->assertScript("{$filters}.top >= {$search}.bottom - 1 && {$filters}.top >= {$tabs}.bottom - 1", true)
-            ->assertScript("Math.abs({$first}.left - {$search}.left) < 1", true);
+            ->assertScript("Math.abs({$first}.top - {$search}.top) < 8 && {$first}.left >= {$search}.right - 1", true)
+            ->assertScript("{$tabs}.top >= {$search}.bottom - 1 && {$tabs}.top >= {$first}.bottom - 1", true)
+            ->assertScript("Math.abs({$tabs}.left - {$search}.left) < 1", true);
     }
 })->with([1024, 1280, 1400]);
+
+test('every figure is larger than before and a one-word figure stays whole on one line (P5-R40)', function (string $path, int $width, int $height) {
+    // The latest run succeeded, so the Sync page's "Last sync" figure is the long word "Succeeded".
+    IngestionRun::factory()->create(['started_at' => now()]);
+
+    $values = '[...document.querySelectorAll("[data-test=stat-value]")]';
+
+    visit($path, ['viewport' => ['width' => $width, 'height' => $height]])->wait(1)
+        ->assertScript("{$values}.length > 0", true)
+        ->assertScript("{$values}.every((value) => parseFloat(getComputedStyle(value).fontSize) > 30)", true)
+        ->assertScript("{$values}.every((value) => value.scrollWidth <= value.clientWidth)", true)
+        ->assertScript("{$values}.filter((value) => ! value.textContent.trim().includes(' ')).every((value) => value.getBoundingClientRect().height < parseFloat(getComputedStyle(value).fontSize) * 1.6)", true);
+})->with(['/admin', '/admin/providers', '/admin/users', '/admin/models'])->with([
+    '375' => [375, 812],
+    '1024' => [1024, 768],
+    '1280' => [1280, 800],
+    '1400' => [1400, 900],
+    '1536' => [1536, 900],
+]);
 
 test('a long title keeps to one line with its full text in its tooltip', function () {
     $title = '.admin-truncate[title^=Supercali]';
