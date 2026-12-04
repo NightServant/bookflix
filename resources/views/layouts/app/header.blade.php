@@ -10,6 +10,13 @@
             class="focus-ring fixed start-gutter top-2 z-50 flex -translate-y-20 opacity-0 focus:translate-y-0 focus:opacity-100 min-h-11 items-center rounded-control border border-hairline bg-surface-card px-4 text-meta text-ink shadow-lg"
         >{{ __('Skip to content') }}</a>
 
+        {{-- Without scripts there is no toast: a plain form that comes back (the no-JS Add to Library, Task 6.8) says how it went here instead. --}}
+        @if ($errors->any() || session('toast'))
+            <noscript>
+                <p role="{{ $errors->any() ? 'alert' : 'status' }}" data-test="no-script-message" class="border-b border-hairline bg-surface-card px-gutter py-3 text-meta text-ink">{{ $errors->first() ?: session('toast') }}</p>
+            </noscript>
+        @endif
+
         {{-- Over a band the header is translucent (the band runs under it); otherwise it is the solid canvas. --}}
         <flux:header @class(['border-b border-hairline px-gutter!', 'relative z-20 -mb-14 bg-canvas/70 backdrop-blur-md' => $band ?? false, 'bg-canvas' => ! ($band ?? false)])>
             @auth

@@ -29,7 +29,7 @@ test('a reader adds a story and goes back to where they were', function () {
 
     $this->actingAs($user)->from(route('home'))->post(route('library.store'), ['media_id' => $media->id])
         ->assertRedirect(route('home'))
-        ->assertSessionHas('status');
+        ->assertSessionHas('toast');
 
     $entry = $user->library()->sole();
     expect($entry->media_id)->toBe($media->id)->and($entry->status)->toBe(ReadingStatus::WantToRead);

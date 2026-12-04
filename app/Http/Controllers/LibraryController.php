@@ -25,7 +25,8 @@ class LibraryController extends Controller
 
         $entry = $add->handle($user, $media);
 
-        return back()->with('status', $entry->wasRecentlyCreated
+        // The layout shows `toast` as a toast, and without scripts (the only time this form posts) as a line at the top of the page.
+        return back()->with('toast', $entry->wasRecentlyCreated
             ? __(':title was added to your library.', ['title' => $media->title])
             : __(':title is already in your library.', ['title' => $media->title]));
     }
