@@ -2,8 +2,11 @@
 
 use App\Access\MatureAccess;
 use App\Models\Creator;
+use App\Models\DeweyClass;
 use App\Models\Media;
+use App\Models\MediaDeweyClass;
 use App\Models\Series;
+use App\Support\MetaDescription;
 use Illuminate\Contracts\View\View;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -40,7 +43,9 @@ new #[Title('Series')] class extends Component {
      */
     public function render(): View
     {
-        return $this->view()->title($this->series->title)->layoutData(['flush' => true, 'band' => true]);
+        $description = MetaDescription::make($this->series->description) ?? __('Every volume of :title in reading order.', ['title' => $this->series->title]);
+
+        return $this->view()->title($this->series->title)->layoutData(['flush' => true, 'band' => true, 'description' => $description]);
     }
 
     #[Computed]
@@ -86,6 +91,17 @@ new #[Title('Series')] class extends Component {
     public function stack(): Collection
     {
         return $this->series->orderedMedia()->unmerged()->visibleTo(auth()->user())->limit(4)->get();
+    }
+
+    /**
+     * The shelf the series sits on: its first volume's public primary class (Task 6.5), so a series links into the library as its stories do.
+     */
+    #[Computed]
+    public function shelf(): ?DeweyClass
+    {
+        $first = $this->stack->first();
+
+        return $first === null ? null : MediaDeweyClass::query()->where('media_id', $first->id)->publicPrimary()->with('deweyClass')->first()?->deweyClass;
     }
 
     /**
@@ -152,6 +168,7 @@ new #[Title('Series')] class extends Component {
             </div>
 
             <div x-data x-motion-reveal data-stagger="60" class="min-w-0 flex-1">
+                <x-breadcrumbs :items="[[__('Home'), route('home')], [$series->title, null]]" class="mb-2" />
                 <p class="text-legal uppercase tracking-widest text-ink-subtle">{{ __('Series') }}</p>
                 <h1 class="mt-2 line-clamp-3 break-words text-section tracking-tight text-balance text-ink md:text-title">{{ $series->title }}</h1>
                 @if ($summary['count'] > 0)
@@ -162,6 +179,13 @@ new #[Title('Series')] class extends Component {
 
                 @if (filled($series->description) && ! $longDescription)
                     <p class="mt-2 max-w-prose text-body text-ink-subtle">{{ $series->description }}</p>
+                @endif
+
+                @if ($shelf = $this->shelf)
+                    <p class="mt-2 text-meta text-ink-subtle" data-test="series-shelf">
+                        {{ __('Shelved in') }}
+                        <a href="{{ route('explore.show', $shelf->code) }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control text-link hover:underline">{{ $shelf->code }} {{ $shelf->name }}</a>
+                    </p>
                 @endif
 
                 @if ($first)

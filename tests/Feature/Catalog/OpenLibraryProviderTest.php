@@ -158,7 +158,7 @@ test('seeding gives a new source its starting state from config and never overwr
     $this->seed(ExternalSourceSeeder::class);
 
     expect(ExternalSource::firstWhere('key', 'openlibrary')->enabled)->toBeFalse()
-        ->and(ExternalSource::firstWhere('key', 'openlibrary')->cover_policy)->toBe(CoverPolicy::Hotlink)
+        ->and(ExternalSource::firstWhere('key', 'openlibrary')->cover_policy)->toBe(CoverPolicy::Cache)
         ->and(ExternalSource::firstWhere('key', 'anilist')->enabled)->toBeTrue();
 
     ExternalSource::where('key', 'anilist')->update(['enabled' => false]);

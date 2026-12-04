@@ -23,6 +23,7 @@ function authCoveragePublic(): array
         ['uri', 'up', 'the framework health check'],
         ['name', 'well-known.passkeys', 'the passkey discovery document; public by specification'],
         ['name', 'covers.show', 'the cover proxy: allow-listed public images, rate limited, nothing user-specific'],
+        ['name', 'stories.show', 'a story page (P6-R5): read-only for a guest, throttled by `story-guest`, and every action on it checks for a verified reader'],
         ['name', 'login', 'guest sign-in form'],
         ['name', 'login.store', 'sign-in; throttled by the `login` limiter'],
         ['name', 'register', 'guest sign-up form'],

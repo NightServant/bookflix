@@ -93,7 +93,7 @@ describe('the source', function () {
     test('a reader gets the page with its title, a main landmark and no app chrome', function () {
         $response = ($this->open)()->assertOk()->assertSee('<main', false)->assertSee('data-reader-engine="epub"', false);
 
-        expect($response->getContent())->toMatch('/<title>\s*The Open Book - /')->not->toContain('bottom-nav')->not->toContain('Skip to content');
+        expect($response->getContent())->toMatch('/<title>\s*The Open Book \| Bookflix/')->not->toContain('bottom-nav')->not->toContain('Skip to content');
     });
 
     test('the reader\'s own upload is preferred over a public one', function () {

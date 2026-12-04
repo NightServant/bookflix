@@ -29,7 +29,7 @@ class ExternalSourceSeeder extends Seeder
                 'name' => 'MangaDex',
                 'base_url' => 'https://mangadex.org',
                 'attribution' => 'Manga data and covers from MangaDex (mangadex.org).',
-                // MangaDex refuses its images to other sites, so its covers are served from our own copy.
+                // MangaDex refuses its images to other sites, so its covers must come from our own copy whatever the default below.
                 'cover_policy' => CoverPolicy::Cache,
             ],
             'mangaupdates' => [
@@ -77,7 +77,8 @@ class ExternalSourceSeeder extends Seeder
         foreach ($sources as $key => $attributes) {
             ExternalSource::firstOrCreate(['key' => $key], $attributes + [
                 'enabled' => (bool) config("bookflix.providers.{$key}.enabled"),
-                'cover_policy' => CoverPolicy::Hotlink,
+                // Every cover is served from our own copy (owner, P6-R20); a source whose terms forbid a copy is set back to Hotlink.
+                'cover_policy' => CoverPolicy::Cache,
                 'display_policy' => ['show_attribution' => true, 'link_back' => true],
             ]);
         }

@@ -125,7 +125,7 @@ new #[Title('Edit media')] class extends Component {
 }; ?>
 
 <section class="py-8">
-    <x-admin-header :back="route('admin.media.index')" :back-label="__('Media')" :eyebrow="$media->mediaType->name.' · '.$media->slug" :title="$media->title" :description="__('Edit this record’s details and save. A field you change is locked, so the next sync will not overwrite it.')" />
+    <x-admin-header :eyebrow="$media->mediaType->name.' · '.$media->slug" :title="$media->title" :description="__('Edit this record’s details and save. A field you change is locked, so the next sync will not overwrite it.')" />
 
     <div class="mt-6 max-w-2xl space-y-6">
     <x-settings-card :title="__('Details')" :description="__('What readers see on the story page.')">

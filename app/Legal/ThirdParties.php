@@ -2,11 +2,14 @@
 
 namespace App\Legal;
 
+use App\Models\Media;
+
 /**
  * The outside services this Bookflix sends data to, or that readers' browsers contact, read from config at the moment the privacy policy is shown
  * (P3-R3), so the list follows the deployment instead of going stale. A service that is switched off or not configured is not listed. The inventory
- * this follows is in docs/superpowers/plans/mp2-phase-3-ledger.md ("Third parties"); fonts are self-hosted (P3-R1) and there is no analytics,
- * error-tracking or CDN service, so none of those appears.
+ * this follows is in docs/superpowers/plans/mp2-phase-3-ledger.md ("Third parties"); fonts are self-hosted (P3-R1) and there is no
+ * error-tracking or CDN service. Analytics is Vercel Web Analytics, listed while it is on (P6-R24). The cover hosts are the ones a reader's
+ * browser still loads covers from: every provider host whose source does not have its covers served by Bookflix (P6-R20).
  */
 class ThirdParties
 {
@@ -24,6 +27,7 @@ class ThirdParties
             self::storage(),
             self::logs(),
             self::ml(),
+            self::analytics(),
             self::catalog(),
             self::covers(),
         ]));
@@ -150,6 +154,20 @@ class ThirdParties
     }
 
     /**
+     * @return array{key: string, name: string, hosts: list<string>, role: string, data: string}|null
+     */
+    private static function analytics(): ?array
+    {
+        if (! config('bookflix.analytics.vercel')) {
+            return null;
+        }
+
+        return self::entry('analytics', __('Vercel Web Analytics'), [],
+            __('Counts page views: which pages people open and where they came from, so Bookflix can see what to improve. It runs from Bookflix\'s own address, sets no cookies, and is not used on admin pages.'),
+            __('For each page view: the page address without anything after "?" (with conversation, collection and link codes hidden), the page you came from, your country, region and city, and your device type, operating system and browser. Vercel tells visits apart by a code made from the request that it discards after a day, and does not tie a view to you or to your IP address.'));
+    }
+
+    /**
      * @return array{key: string, name: string, hosts: list<string>, role: string, data: string}
      */
     private static function catalog(): array
@@ -160,12 +178,20 @@ class ThirdParties
     }
 
     /**
-     * @return array{key: string, name: string, hosts: list<string>, role: string, data: string}
+     * Only while some source's covers still load from its own host (P6-R20: every source's are served by Bookflix unless set back to hotlink).
+     *
+     * @return array{key: string, name: string, hosts: list<string>, role: string, data: string}|null
      */
-    private static function covers(): array
+    private static function covers(): ?array
     {
-        return self::entry('covers', __('Cover images'), self::providerHosts(),
-            __('Cover images load directly in your browser from these hosts, unless Bookflix serves the cover itself.'),
+        $hosts = array_values(array_diff(self::providerHosts(), Media::cachedCoverHosts()));
+
+        if ($hosts === []) {
+            return null;
+        }
+
+        return self::entry('covers', __('Cover images'), $hosts,
+            __('Cover images load directly in your browser from these hosts. Bookflix serves every other cover itself.'),
             __('What any website receives when your browser loads an image: your IP address and browser details.'));
     }
 

@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\CoverPolicy;
 use App\Legal\ThirdParties;
+use App\Models\ExternalSource;
 
 function party(string $key): ?array
 {
@@ -80,4 +82,38 @@ test('every entry has a name, a role and what it receives', function () {
             ->and(trim($party['role']))->not->toBe('')
             ->and(trim($party['data']))->not->toBe('');
     }
+});
+
+test('Vercel Web Analytics is named only while it is on', function () {
+    config(['bookflix.analytics.vercel' => false]);
+    expect(party('analytics'))->toBeNull();
+
+    config(['bookflix.analytics.vercel' => true]);
+    expect(party('analytics')['name'])->toBe('Vercel Web Analytics')
+        ->and(party('analytics')['role'])->toContain('sets no cookies');
+});
+
+test('the cover hosts leave out every source whose covers Bookflix serves itself (P6-R20)', function () {
+    ExternalSource::factory()->create(['key' => 'mangadex', 'cover_policy' => CoverPolicy::Cache]);
+    ExternalSource::factory()->create(['key' => 'anilist', 'cover_policy' => CoverPolicy::Hotlink]);
+
+    expect(party('covers')['hosts'])->toContain('s4.anilist.co')
+        ->not->toContain('uploads.mangadex.org');
+});
+
+test('with every source\'s covers served by Bookflix, no cover host is named', function () {
+    foreach (collect(config('bookflix.providers'))->filter(fn (array $provider) => $provider['class'] !== null)->keys() as $key) {
+        ExternalSource::query()->updateOrCreate(['key' => $key], ExternalSource::factory()->raw(['key' => $key, 'cover_policy' => CoverPolicy::Cache]));
+    }
+
+    expect(party('covers'))->toBeNull()
+        ->and(party('catalog'))->not->toBeNull();
+});
+
+test('the privacy page says there is no analytics only while there is none', function () {
+    config(['bookflix.analytics.vercel' => false]);
+    $this->get(route('legal.privacy'))->assertOk()->assertSee('Bookflix uses no analytics, advertising or error-tracking service.')->assertDontSee('Vercel Web Analytics');
+
+    config(['bookflix.analytics.vercel' => true]);
+    $this->get(route('legal.privacy'))->assertOk()->assertDontSee('uses no analytics')->assertSee('Vercel Web Analytics')->assertSee('its analytics sets no cookies');
 });

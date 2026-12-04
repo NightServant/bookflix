@@ -8,14 +8,7 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark scroll-smooth motion-reduce:scroll-auto">
     <head>
-        @include('partials.head', ['title' => $title, 'viewportFit' => true])
-
-        @if ($description)
-            <meta name="description" content="{{ $description }}">
-            <meta property="og:title" content="{{ $title ? $title.' - '.config('app.name') : config('app.name') }}">
-            <meta property="og:description" content="{{ $description }}">
-            <meta property="og:type" content="website">
-        @endif
+        @include('partials.head', ['title' => $title, 'description' => $description, 'viewportFit' => true])
     </head>
     <body class="min-h-screen bg-canvas text-ink antialiased">
         {{-- Parked above the viewport until focused, then it sits over the header at the logo's gutter. --}}

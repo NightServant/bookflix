@@ -171,6 +171,45 @@ class Media extends Model
     }
 
     /**
+     * The widths the cover proxy serves a cover at (`covers.show?w=`), as WebP: a tile's 1x, 2x and 3x (Task 6.6).
+     *
+     * @var list<int>
+     */
+    public const COVER_WIDTHS = [160, 320, 480];
+
+    /**
+     * A cover we serve ourselves at each of `COVER_WIDTHS`, as a srcset, or null for a hotlinked cover: resizing one would route it through
+     * our server (P6-R6), the same condition as `coverBackdropUrl()`.
+     */
+    public function coverSrcset(): ?string
+    {
+        $url = $this->coverSourceUrl();
+
+        if ($url === null || $this->cover_url === $url) {
+            return null;
+        }
+
+        $version = substr(sha1($url), 0, 8);
+
+        return collect(self::COVER_WIDTHS)
+            ->map(fn (int $width): string => route('covers.show', ['media' => $this->getKey(), 'v' => $version, 'w' => $width], false).' '.$width.'w')
+            ->implode(', ');
+    }
+
+    /**
+     * The alt text of a cover that stands alone, with no title beside it in the same link (D2-10): "Cover of {title} by {first creator}"
+     * when the creators are loaded, else "Cover of {title}". It never queries.
+     */
+    public function coverAlt(): string
+    {
+        $author = $this->relationLoaded('creators') ? $this->creators->sortBy('pivot.position')->first()?->name : null;
+
+        return filled($author)
+            ? __('Cover of :title by :author', ['title' => $this->title, 'author' => $author])
+            : __('Cover of :title', ['title' => $this->title]);
+    }
+
+    /**
      * The cover to show for a stored URL, for raw rows that skip the model: our copy when the host's source caches covers, else the URL as is.
      */
     public static function displayCover(int $id, ?string $url): ?string
@@ -187,7 +226,7 @@ class Media extends Model
      *
      * @return list<string>
      */
-    private static function cachedCoverHosts(): array
+    public static function cachedCoverHosts(): array
     {
         return once(function (): array {
             $hosts = [];

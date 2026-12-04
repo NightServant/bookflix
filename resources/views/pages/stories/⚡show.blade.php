@@ -1,5 +1,6 @@
 <?php
 
+use App\Catalog\Ingestion\ProhibitedContent;
 use App\Discovery\Recommendations\InteractionRecorder;
 use App\Discovery\Search\SearchLogger;
 use App\Discovery\SimilarMedia;
@@ -13,6 +14,7 @@ use App\Models\MediaDeweyClass;
 use App\Models\ReadingProgress;
 use App\Models\Series;
 use App\Reader\SourceChooser;
+use App\Support\MetaDescription;
 use App\Enums\AccessType;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Contracts\View\View;
@@ -36,7 +38,15 @@ new #[Title('Story')] class extends Component {
      */
     public function mount(string $slug): void
     {
+        // The page is public now (P6-R5), so the route has no `verified`: a signed-in account that has not verified its email is still sent to do that first.
+        if (auth()->user() !== null && ! auth()->user()->hasVerifiedEmail()) {
+            abort(redirect()->route('verification.notice'));
+        }
+
         $media = Media::resolveSlug($slug) ?? abort(404);
+
+        // Never shown, to anyone: ingestion rejects such records, and this catches one that arrived another way (P6-R5).
+        abort_if(ProhibitedContent::matches($media->title) || ProhibitedContent::matches((string) $media->description), 404);
 
         if ($media->slug !== $slug) {
             abort(redirect()->route('stories.show', [...request()->query(), 'slug' => $media->slug], 301));
@@ -75,9 +85,20 @@ new #[Title('Story')] class extends Component {
         }
     }
 
+    /**
+     * Titled "{title} by {first creator}" (P6-R4: the first by position; no creator, no "by") and described by its synopsis, else a plain
+     * sentence (Task 6.1).
+     */
     public function render(): View
     {
-        return $this->view()->title($this->media->title)->layoutData(['flush' => true, 'band' => true]);
+        $media = $this->media;
+        $author = $media->creators->sortBy('pivot.position')->first()?->name;
+        $description = MetaDescription::make($media->description)
+            ?? __(':title on Bookflix. See its summary, its series and where it sits in the library.', ['title' => $media->title]);
+
+        return $this->view()
+            ->title(filled($author) ? __(':title by :author', ['title' => $media->title, 'author' => $author]) : $media->title)
+            ->layoutData(['flush' => true, 'band' => true, 'description' => $description]);
     }
 
     /**
@@ -170,7 +191,7 @@ new #[Title('Story')] class extends Component {
     }
 
     /**
-     * The classes beyond the primary one: the primary is the breadcrumb, so only these are listed, under "Also shelved in".
+     * The classes beyond the primary one, listed under "Also shelved in"; the primary has its own "Shelved in" link and ends the breadcrumb.
      *
      * @return Collection<int, MediaDeweyClass>
      */
@@ -322,8 +343,6 @@ new #[Title('Story')] class extends Component {
         + ['reviews' => __('Reviews')];
     // `?tab=reviews` (the profile page's links to a reader's reviews) opens on that tab; anything else opens on Overview.
     $openTab = array_key_exists((string) request()->query('tab'), $tabs) ? (string) request()->query('tab') : 'overview';
-    // Until the series page exists (Phase 4.5) a series is named, not linked.
-    $linkSeries = Route::has('series.show');
 @endphp
 
 <div x-data>
@@ -336,13 +355,13 @@ new #[Title('Story')] class extends Component {
 
         <div class="px-gutter pt-22 pb-8 lg:pt-30 lg:pb-16">
             @if ($this->primaryClass)
-                <x-dewey-breadcrumb :dewey-class="$this->primaryClass" />
+                <x-dewey-breadcrumb :dewey-class="$this->primaryClass" :leaf="$media->title" />
             @endif
 
             <div class="mt-6 flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-16">
                 <div class="relative h-[19.5rem] w-[14.5rem] shrink-0 ps-3 sm:h-[26rem] sm:w-[19rem] lg:h-[27.5rem] lg:w-[20rem]">
                     <div class="origin-top-left scale-75 sm:scale-100">
-                        <x-book-3d :media="$media" size="xl" tilt="24deg" interactive scene :title="$media->title" />
+                        <x-book-3d :media="$media" size="xl" tilt="24deg" interactive scene :title="$media->title" :alt="$media->coverAlt()" />
                     </div>
                 </div>
 
@@ -403,9 +422,14 @@ new #[Title('Story')] class extends Component {
                             <x-cta icon="book-open" :href="route('reader.show', $media->slug)" data-test="read-action">{{ $this->readAction['label'] }}</x-cta>
                         @endif
 
-                        <livewire:library-controls :media="$media" />
+                        {{-- A guest gets a way in instead of the library controls (P6-R5); a reader's controls act only for a signed-in, verified reader. --}}
+                        @guest
+                            <x-cta variant="secondary" icon="plus" :href="route('login')" data-test="guest-sign-in">{{ __('Sign in to add to your library') }}</x-cta>
+                        @else
+                            <livewire:library-controls :media="$media" />
+                        @endguest
 
-                        @if ($neighbours && $linkSeries)
+                        @if ($neighbours)
                             <x-cta variant="secondary" icon="rectangle-stack" :href="route('series.show', $neighbours['series']->slug)" wire:navigate>{{ __('See the series') }}</x-cta>
                         @endif
                     </div>
@@ -415,10 +439,6 @@ new #[Title('Story')] class extends Component {
                     @endif
 
                     @if ($neighbours)
-                        @unless ($linkSeries)
-                            <p class="mt-6 text-meta text-ink-subtle">{{ __('Part of') }} <span class="text-ink">{{ $neighbours['series']->title }}</span></p>
-                        @endunless
-
                         @if ($neighbours['previous'] || $neighbours['next'])
                             <nav aria-label="{{ __('Series navigation') }}" class="mt-2 flex flex-wrap gap-x-6">
                                 @if ($neighbours['previous'])
@@ -450,6 +470,18 @@ new #[Title('Story')] class extends Component {
     <x-tabs :tabs="$tabs" :selected="$openTab" :label="__('Story sections')" class="mt-12 lg:mt-16">
         <x-slot:overview>
             <div class="flex max-w-prose flex-col gap-8">
+                {{-- The breadcrumb ends on the shelf as the current place, so the shelf itself is linked here (Task 6.5). --}}
+                @if ($this->primaryClass)
+                    <section data-test="primary-shelf">
+                        <h2 class="text-lead text-ink">{{ __('Shelved In') }}</h2>
+                        <p class="mt-1 text-meta text-ink-subtle">{{ __('Where this story lives in the library. Open the shelf to see its neighbours.') }}</p>
+                        <a href="{{ route('explore.show', $this->primaryClass->code) }}" wire:navigate class="focus-ring mt-2 inline-flex min-h-11 items-center gap-2 rounded-control text-body text-link hover:underline">
+                            <span class="tabular-nums">{{ $this->primaryClass->code }}</span>
+                            <span>{{ $this->primaryClass->name }}</span>
+                        </a>
+                    </section>
+                @endif
+
                 @if ($this->secondaryClasses->isNotEmpty())
                     <section>
                         <h2 class="text-lead text-ink">{{ __('Also Shelved In') }}</h2>
@@ -512,11 +544,7 @@ new #[Title('Story')] class extends Component {
                     @foreach ($media->series as $series)
                         <section wire:key="series-{{ $series->id }}">
                             <h2 class="text-lead text-ink">
-                                @if ($linkSeries)
-                                    <a href="{{ route('series.show', $series->slug) }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control hover:underline">{{ $series->title }}</a>
-                                @else
-                                    {{ $series->title }}
-                                @endif
+                                <a href="{{ route('series.show', $series->slug) }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control hover:underline">{{ $series->title }}</a>
                             </h2>
 
                             @php
@@ -532,7 +560,7 @@ new #[Title('Story')] class extends Component {
                                 @endforeach
                             </ul>
 
-                            @if ($linkSeries && $series->volumes_count > $window->count())
+                            @if ($series->volumes_count > $window->count())
                                 <a href="{{ route('series.show', $series->slug) }}" wire:navigate class="focus-ring mt-2 inline-flex min-h-11 items-center gap-1 rounded-control text-meta text-link hover:underline">
                                     {{ trans_choice('All :count volume|All :count volumes', $series->volumes_count) }}<flux:icon name="arrow-right" variant="micro" class="size-4" />
                                 </a>

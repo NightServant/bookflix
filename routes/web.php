@@ -15,9 +15,14 @@ Route::get('/', [LandingController::class, 'show'])->name('landing');
 Route::view('privacy', 'legal.privacy')->name('legal.privacy');
 Route::view('terms', 'legal.terms')->name('legal.terms');
 
-// Public on purpose: the landing page's three.js book textures a cover for guests too, and every MangaDex cover on a page comes through
-// here (see Media::coverUrl), hence the roomy limit. Still not an open proxy (see the controller).
+// Public on purpose: the landing page's three.js book textures a cover for guests too, and every cover on a page comes through here (every
+// source caches its covers, P6-R20; see Media::displayCover), hence the roomy limit. A public cover is kept by the CDN (P6-R22). Still not
+// an open proxy (see the controller).
 Route::get('covers/{media}', [CoverController::class, 'show'])->middleware('throttle:600,1')->name('covers.show');
+
+// A story page is public (D2-25, P6-R5): guests read it at 120 views a minute per address, signed-in readers without a limit. `reader` still sends a
+// signed-in admin to the admin side. Nothing on the page re-runs `auth` on a Livewire update, so every action on it checks its own caller.
+Route::livewire('stories/{slug}', 'pages::stories.show')->middleware(['reader', 'throttle:story-guest'])->name('stories.show');
 
 Route::middleware(['auth', 'verified', 'reader'])->group(function () {
     // The one page a reader who has not onboarded is sent away from; everything else stays open to them (see EnsureOnboarded).
@@ -30,7 +35,6 @@ Route::middleware(['auth', 'verified', 'reader'])->group(function () {
     Route::livewire('discover', 'pages::discover.index')->name('discover');
     Route::livewire('explore', 'pages::explore.index')->name('explore.index');
     Route::livewire('explore/{code}', 'pages::explore.show')->name('explore.show')->where('code', '[0-9]{3}(\.[0-9]+)?');
-    Route::livewire('stories/{slug}', 'pages::stories.show')->name('stories.show');
     Route::livewire('series/{slug}', 'pages::series.show')->name('series.show');
     Route::livewire('library', 'pages::library.index')->name('library.index');
     Route::livewire('library/upload', 'pages::library.upload')->name('library.upload');

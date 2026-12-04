@@ -14,7 +14,7 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
     <head>
-        @include('partials.head')
+        @include('partials.head', ['analytics' => false])
     </head>
     <body class="min-h-screen bg-canvas text-ink antialiased">
         <a
@@ -70,6 +70,9 @@
             @if ($tabs !== [])
                 <x-admin.tabs :items="$tabs" class="mt-6" />
             @endif
+
+            {{-- A page under a tab (a record's edit page) gets the way up as a trail: the tab, then this page (P6-R17). --}}
+            <x-breadcrumbs :items="\App\Admin\AdminTrail::for(request()->route()?->getName(), $title ?? null)" class="mt-4" />
 
             {{ $slot }}
         </main>

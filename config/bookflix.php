@@ -514,6 +514,8 @@ return [
     | one request, an Open Library page is ten works at several requests each.
     | `max_pages_per_run` bounds one sync; the next run resumes where it stopped.
     | `allowed_hosts` are the only hosts whose https cover and source URLs are kept.
+    | `cover_redirect_hosts` are hosts (and their subdomains) the cover proxy may
+    | follow a redirect to, only from a cover on an allowed host.
     | A provider whose `class` is null is not built yet: its source is seeded but
     | never synced, listed, or allowed for covers.
     |
@@ -529,6 +531,8 @@ return [
             'rate_per_minute' => 2,
             'max_pages_per_run' => 20,
             'allowed_hosts' => ['openlibrary.org', 'covers.openlibrary.org'],
+            // A cover URL answers with a redirect to the Internet Archive (archive.org, then one of its iaNNNNNN.us.archive.org hosts).
+            'cover_redirect_hosts' => ['archive.org'],
         ],
 
         'anilist' => [
@@ -860,6 +864,79 @@ return [
         ],
         'daily_token_cap' => 50000,
         'log_payloads' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Page descriptions
+    |--------------------------------------------------------------------------
+    |
+    | The meta description of every page that does not build its own (Task
+    | 6.1, P6-R3), by route name, plus the site's default. Story, series,
+    | shelf and collection pages write theirs from what they show, and the
+    | landing and legal pages carry their own. Plain
+    | sentences about what the page does: no numbers and no promises.
+    |
+    */
+
+    'seo' => [
+        'default_description' => 'Bookflix keeps every comic, manga, novel and webcomic you read on one calm shelf, filed the way a library would.',
+        'descriptions' => [
+            'login' => 'Sign in to Bookflix to get back to your library, your reading and your collections.',
+            'register' => 'Make a Bookflix account and keep the stories you read on one shelf, filed the way a library would.',
+            'password.request' => 'Ask for a link to reset your Bookflix password.',
+            'password.reset' => 'Choose a new password for your Bookflix account.',
+            'password.confirm' => 'Confirm your password before you change something sensitive on your account.',
+            'two-factor.login' => 'Enter the code from your authenticator app to finish signing in.',
+            'verification.notice' => 'Confirm your email address to start using Bookflix.',
+            'onboarding' => 'Pick a few stories and subjects you like so Bookflix can start your shelf.',
+            'home' => 'Your shelf on Bookflix: what you are reading, what comes next and what is new in the library.',
+            'search' => 'Search the Bookflix library by title, author, genre, theme or tag.',
+            'discover' => 'Browse the Bookflix library by genre, format and mood to find your next story.',
+            'explore.index' => 'Walk the Bookflix library the way a librarian files it, from broad subjects down to single shelves.',
+            'library.index' => 'The stories you keep on Bookflix, with where you are in each one.',
+            'library.upload' => 'Add a file you own to your Bookflix library and read it here. Only you can see it.',
+            'collections.index' => 'Your collections on Bookflix: shelves of stories you put together yourself.',
+            'history.index' => 'What you have read on Bookflix, most recent first.',
+            'profile.show' => 'Your reading on Bookflix at a glance: what you are reading, your ratings and your reviews.',
+            'assistant' => 'Ask Bookflix for a story to read next, or about a story you are reading.',
+            'settings.edit' => 'Your Bookflix account, reading, privacy and security settings on one page.',
+            'admin.index' => 'What needs attention across the Bookflix catalogue, reviews, operations and people.',
+            'admin.media.index' => 'Every story in the Bookflix catalogue, with its sources and status.',
+            'admin.media.edit' => 'Edit a story in the Bookflix catalogue.',
+            'admin.content' => 'Reading files waiting to be checked, and those already offered to readers.',
+            'admin.staff-picks' => 'Choose and order the staff picks readers see.',
+            'admin.duplicates' => 'Possible duplicate stories to merge or keep apart.',
+            'admin.classifications' => 'Library classes waiting for review before readers see them.',
+            'admin.providers' => 'Catalogue sources, their last sync and what each one brought in.',
+            'admin.models' => 'The recommendation models and how each version performs.',
+            'admin.models.compare' => 'Compare two versions of a recommendation model.',
+            'admin.users' => 'Reader and admin accounts, their status and their recent activity.',
+            'admin.moderation' => 'Reports from readers about reviews and stories, waiting for a decision.',
+            'admin.settings' => 'Your admin account and its security settings.',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Analytics
+    |--------------------------------------------------------------------------
+    |
+    | Vercel Web Analytics (owner, P6-R24): page views counted without cookies,
+    | by a visitor hash Vercel discards after a day. On by itself on Vercel,
+    | which sets VERCEL=1 (the project's Analytics tab must be enabled too);
+    | VERCEL_ANALYTICS=false turns it off. `script` is the path Vercel serves
+    | it from on this site's own domain. Admin pages never load it. Before a
+    | view is sent the query string is dropped and, under each `masked_paths`
+    | prefix, the rest of the path (a conversation, a collection, a token) is
+    | replaced by "[hidden]". The privacy page lists it while it is on.
+    |
+    */
+
+    'analytics' => [
+        'vercel' => (bool) env('VERCEL_ANALYTICS', env('VERCEL', false)),
+        'script' => env('VERCEL_ANALYTICS_SCRIPT', '/_vercel/insights/script.js'),
+        'masked_paths' => ['/assistant/', '/collections/', '/email/verify/', '/reset-password/', '/exports/'],
     ],
 
 ];

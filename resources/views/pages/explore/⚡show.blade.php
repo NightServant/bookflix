@@ -4,6 +4,7 @@ use App\Classification\Dewey\DeweyHierarchy;
 use App\Classification\DeweyCounts;
 use App\Models\DeweyClass;
 use App\Models\Media;
+use App\Support\MetaDescription;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -29,7 +30,12 @@ new #[Title('Explore the Library')] class extends Component {
      */
     public function render(): View
     {
-        return $this->view()->layoutData(['flush' => true]);
+        $class = $this->deweyClass;
+        $name = $class->code.' '.$class->name;
+
+        return $this->view()
+            ->title($name)
+            ->layoutData(['flush' => true, 'description' => __('Stories shelved under :class in the Bookflix library, from its sections down to single stories.', ['class' => $name])]);
     }
 
     #[Computed]

@@ -69,7 +69,10 @@ new class extends Component {
 
         $this->mediaId = $media->id;
 
-        OutsideReviews::refreshIfStale($media);
+        // A guest's view queues nothing (P6-R5): the refresh is for readers, so an open page cannot be used to drive outside requests.
+        if (auth()->check()) {
+            OutsideReviews::refreshIfStale($media);
+        }
     }
 
     public function placeholder(): string
@@ -83,10 +86,23 @@ new class extends Component {
         return Media::query()->findOrFail($this->mediaId);
     }
 
+    /**
+     * Whether this viewer may write here: a signed-in, verified reader. The story page is public (P6-R5), so a guest, an unverified account and
+     * an admin read only.
+     */
     #[Computed]
     public function canWrite(): bool
     {
-        return Gate::allows('use-reader-side');
+        return auth()->user()?->hasVerifiedEmail() === true && Gate::allows('use-reader-side');
+    }
+
+    /**
+     * The first line of every action that writes or opens a writing dialog. Livewire does not re-run the page's middleware on an update, and
+     * the page has no `auth`, so each action checks its caller itself.
+     */
+    private function ensureWriter(): void
+    {
+        abort_unless($this->canWrite(), 403);
     }
 
     /**
@@ -195,7 +211,7 @@ new class extends Component {
 
     public function save(): void
     {
-        Gate::authorize('use-reader-side');
+        $this->ensureWriter();
 
         $existed = $this->mine['review'] !== null;
 
@@ -209,6 +225,8 @@ new class extends Component {
 
     public function edit(): void
     {
+        $this->ensureWriter();
+
         $review = $this->mine['review'];
 
         if ($review !== null) {
@@ -226,7 +244,7 @@ new class extends Component {
 
     public function delete(): void
     {
-        Gate::authorize('use-reader-side');
+        $this->ensureWriter();
 
         $review = $this->mine['review'];
 
@@ -255,7 +273,7 @@ new class extends Component {
      */
     public function openReport(string $type, int $id): void
     {
-        Gate::authorize('use-reader-side');
+        $this->ensureWriter();
 
         $this->resetValidation();
         $this->reset('reason', 'details');
@@ -270,7 +288,7 @@ new class extends Component {
 
     public function sendReport(): void
     {
-        Gate::authorize('use-reader-side');
+        $this->ensureWriter();
 
         $this->validate([
             'reason' => ['required', Rule::enum(ReportReason::class)],
