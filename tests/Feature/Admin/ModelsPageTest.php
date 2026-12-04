@@ -104,8 +104,10 @@ test('run now is refused once the reader is no longer an admin', function () {
     Bus::assertNotDispatched(RunMlJob::class);
 });
 
-test('the admin index links to the models page', function () {
-    $this->actingAs(User::factory()->admin()->create())->get(route('admin.index'))->assertSee(route('admin.models'), false);
+test('the Operations section links to the models page', function () {
+    $html = $this->actingAs(User::factory()->admin()->create())->get(route('admin.providers'))->getContent();
+
+    expect(collect(adminTabs($html))->firstWhere('label', 'Models')['href'] ?? null)->toBe(route('admin.models'));
 });
 
 test('run now queues the dewey classifier pipeline', function () {
@@ -144,4 +146,57 @@ test('run now queues the learned ranking pipelines', function () {
 
     Bus::assertDispatched(RunMlJob::class, fn (RunMlJob $job) => $job->name === 'train-ltr' && $job->params === ['min_labeled' => 50000] && $job->pipeline === 'ltr');
     Bus::assertDispatched(RunMlJob::class, fn (RunMlJob $job) => $job->name === 'score-ltr' && $job->pipeline === 'ltr-scores');
+});
+
+test('the models figures count active and candidate versions, the last training and failed jobs this week', function () {
+    ModelVersion::query()->delete();
+    ModelVersion::factory()->active()->count(2)->create(['trained_at' => now()->subDays(3)]);
+    ModelVersion::factory()->create(['status' => 'candidate', 'trained_at' => now()->subDay()]);
+    MlJobRun::factory()->create(['status' => 'failed', 'started_at' => now()->subDays(2)]);
+    MlJobRun::factory()->create(['status' => 'failed', 'started_at' => now()->subDays(9)]);
+    MlJobRun::factory()->create(['status' => 'succeeded', 'started_at' => now()->subHour()]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $page = Livewire::test('pages::admin.models.index');
+    $html = $page->html();
+    $chart = $page->instance()->chart;
+    $card = fn (string $title) => '//*[@data-test="stat-card"][p[1][normalize-space()="'.$title.'"]]';
+
+    expect(htmlQuery($html, $card('Active versions').'/p[2][normalize-space()="2"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Candidates').'/p[2][normalize-space()="1"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Last trained').'/p[2][normalize-space()="1 day ago"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Failed jobs').'/p[2][contains(@class, "text-red-400")][normalize-space()="1"]')->length)->toBe(1)
+        ->and(array_column($chart['datasets'], 'label'))->toBe(['Succeeded', 'Failed'])
+        ->and(array_sum($chart['datasets'][0]['data']))->toBe(1)
+        ->and(array_sum($chart['datasets'][1]['data']))->toBe(2);
+});
+
+test('versions show ten a page by status and name, and job runs only the latest ten', function () {
+    ModelVersion::query()->delete();
+    ModelVersion::factory()->active()->count(11)->sequence(fn ($sequence) => ['name' => 'lsa-'.$sequence->index])->create();
+    ModelVersion::factory()->create(['name' => 'lsa-candidate', 'status' => 'candidate']);
+    ModelVersion::factory()->active()->create(['name' => 'item-cf']);
+    MlJobRun::factory()->count(12)->create();
+    $this->actingAs(User::factory()->admin()->create());
+
+    $page = Livewire::withQueryParams(['status' => 'active', 'q' => 'lsa', 'page' => 2])->test('pages::admin.models.index');
+
+    expect($page->instance()->versions->total())->toBe(11)
+        ->and($page->instance()->versions)->toHaveCount(1)
+        ->and($page->instance()->runs)->toHaveCount(10);
+    $page->assertSee('Showing 11–11 of 11 versions');
+});
+
+test('run now buttons are the quiet secondary kind, and a running one stays disabled', function () {
+    Bus::fake([RunMlJob::class]);
+    $this->actingAs(User::factory()->admin()->create());
+    Livewire::test('pages::admin.models.index')->call('runNow', 'lsa');
+
+    $html = Livewire::test('pages::admin.models.index')->html();
+
+    expect(htmlQuery($html, '//button[starts-with(@data-test, "run-now-")]')->length)->toBe(9)
+        ->and(htmlQuery($html, '//button[@data-test="run-now-lsa"][@disabled]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//button[starts-with(@data-test, "run-now-")][contains(@class, "shadow-glow-brand")]')->length)->toBe(0)
+        ->and(htmlQuery($html, '//a[@data-test="compare-versions"][contains(@class, "border-hairline!")]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-test="ml-health"]')->length)->toBe(1);
 });
