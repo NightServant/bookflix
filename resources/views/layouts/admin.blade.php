@@ -1,11 +1,15 @@
 {{--
-    The admin shell: a sidebar of the places an admin works in (config `bookflix.admin_navigation`), and a top bar with a menu button that opens it as
-    a drawer on small screens. It carries what an admin needs from the reader shell (skip link, head, toasts, the islands stack) and none of the reader
-    pieces (top navbar, bottom nav, command palette, library listener). Chosen by layouts/app for any admin account.
+    The admin shell: a sidebar with the admin's account at the top (avatar, name, Settings, Sign out) and the five places an admin works in
+    (config `bookflix.admin_navigation`, A6), and a top bar with a menu button that opens it as a drawer on small screens. A place with several
+    pages shows them as link tabs above the page. It carries what an admin needs from the reader shell (skip link, head, toasts, the islands
+    stack) and none of the reader pieces (top navbar, bottom nav, command palette, library listener). Chosen by layouts/app for any admin account.
 --}}
 @php
     $counts = \App\Admin\AdminCounts::get();
     $admin = auth()->user();
+    $badge = fn (array $item): int => collect((array) ($item['count'] ?? []))->sum(fn (string $key): int => (int) ($counts[$key] ?? 0));
+    $section = collect(config('bookflix.admin_navigation'))->first(fn (array $item): bool => request()->routeIs(...$item['active']));
+    $tabs = collect($section['tabs'] ?? [])->map(fn (array $tab): array => [...$tab, 'badge' => $badge($tab)])->all();
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
@@ -28,30 +32,13 @@
                 <flux:sidebar.collapse class="focus-ring min-h-11 min-w-11 lg:hidden" :aria-label="__('Close menu')" />
             </flux:sidebar.header>
 
-            <flux:sidebar.nav :aria-label="__('Admin sections')">
-                @foreach (config('bookflix.admin_navigation') as $section)
-                    @if ($section['group'])
-                        <flux:sidebar.group :heading="__($section['group'])" class="mt-4 [&>div:first-child]:text-legal [&>div:first-child]:tracking-wider [&>div:first-child]:uppercase">
-                            @foreach ($section['items'] as $item)
-                                @include('layouts.admin-item')
-                            @endforeach
-                        </flux:sidebar.group>
-                    @else
-                        @foreach ($section['items'] as $item)
-                            @include('layouts.admin-item')
-                        @endforeach
-                    @endif
-                @endforeach
-            </flux:sidebar.nav>
-
-            <flux:spacer />
-
-            <div class="flex items-center gap-3 border-t border-hairline px-2 pt-4" data-test="admin-account">
-                <flux:avatar class="shrink-0" :name="$admin->name" :initials="$admin->initials()" :src="$admin->avatarUrl()" />
-                <div class="min-w-0 flex-1">
-                    <p class="truncate text-meta font-medium text-ink">{{ $admin->name }}</p>
-                    <div class="flex items-center gap-1 text-legal text-ink-subtle">
-                        <a href="{{ route('settings.edit') }}" wire:navigate class="focus-ring inline-flex min-h-11 items-center rounded-control px-1 hover:text-ink">{{ __('Account') }}</a>
+            {{-- The account, first (A6): a large avatar, the name, and Settings and Sign out under it. --}}
+            <div class="flex flex-col items-start gap-3 border-b border-hairline px-2 pt-2 pb-4" data-test="admin-account">
+                <flux:avatar size="xl" class="shrink-0" :name="$admin->name" :initials="$admin->initials()" :src="$admin->avatarUrl()" />
+                <div class="w-full min-w-0">
+                    <p class="truncate text-body font-medium text-ink" title="{{ $admin->name }}">{{ $admin->name }}</p>
+                    <div class="-ms-1 flex flex-wrap items-center gap-x-1 text-meta text-ink-subtle">
+                        <a href="{{ route('admin.settings') }}" wire:navigate @if (request()->routeIs('admin.settings')) aria-current="page" @endif class="focus-ring inline-flex min-h-11 items-center rounded-control px-1 hover:text-ink aria-[current=page]:text-ink" data-test="admin-settings-link">{{ __('Settings') }}</a>
                         <span aria-hidden="true">·</span>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
@@ -60,18 +47,29 @@
                     </div>
                 </div>
             </div>
+
+            <flux:sidebar.nav :aria-label="__('Admin sections')">
+                @foreach (config('bookflix.admin_navigation') as $item)
+                    @include('layouts.admin-item', ['count' => $badge($item)])
+                @endforeach
+            </flux:sidebar.nav>
         </flux:sidebar>
 
         <flux:header class="border-b border-hairline bg-canvas px-4! lg:hidden">
             <flux:sidebar.toggle class="focus-ring min-h-11 min-w-11 lg:hidden" icon="bars-2" inset="left" :aria-label="__('Open menu')" />
             <x-app-logo :href="route('admin.index')" wire:navigate class="ms-2" data-test="logo" />
             <flux:spacer />
-            <a href="{{ route('settings.edit') }}" wire:navigate class="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-control" aria-label="{{ __('Account') }}">
+            <a href="{{ route('admin.settings') }}" wire:navigate class="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-control" aria-label="{{ __('Settings') }}">
                 <flux:avatar size="sm" :name="$admin->name" :initials="$admin->initials()" :src="$admin->avatarUrl()" />
             </a>
         </flux:header>
 
         <main id="main" tabindex="-1" data-flux-main class="min-w-0 px-4 pb-12 outline-none [grid-area:main] sm:px-6 lg:px-10">
+            {{-- The pages of the current place, as link tabs (each keeps its URL); a place with one page has none. --}}
+            @if ($tabs !== [])
+                <x-admin.tabs :items="$tabs" class="mt-6" />
+            @endif
+
             {{ $slot }}
         </main>
 

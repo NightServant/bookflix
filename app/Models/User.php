@@ -18,6 +18,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\PasskeyAuthenticatable;
@@ -57,6 +58,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     protected static function booted(): void
     {
+        // An admin's email is not theirs to change (A6, P5-R4): any save, from any page or a forged request, that changes the email of the admin
+        // who is signed in is refused. The console (no one signed in) and the system owner's tooling still can.
+        static::updating(function (User $user): void {
+            if ($user->is_admin && $user->isDirty('email') && auth()->id() === $user->getKey()) {
+                throw ValidationException::withMessages(['email' => __('The email address of an admin account cannot be changed here.')]);
+            }
+        });
+
         // A deactivated reader is left out of every rating (see RecalculateMediaRating), so deactivating or reactivating one, whichever way it is done,
         // refreshes the stories they rated.
         static::updated(function (User $user): void {

@@ -53,7 +53,7 @@ test('the admin pages pass the audit with no console errors, on desktop and on a
     Collection::factory()->editorial()->create();
     Collection::factory()->create();
 
-    foreach (['/admin', '/admin/providers', '/admin/duplicates', '/admin/classifications', '/admin/staff-picks', '/admin/content', '/admin/models'] as $path) {
+    foreach (['/admin', '/admin/providers', '/admin/duplicates', '/admin/classifications', '/admin/staff-picks', '/admin/content', '/admin/models', '/admin/media', '/admin/users', '/admin/reports', '/admin/settings'] as $path) {
         visit($path, $this->viewports[$viewport])->wait(1)
             ->assertNoJavaScriptErrors()->assertNoAccessibilityIssues();
     }

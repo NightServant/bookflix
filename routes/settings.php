@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\SendAdminsToAdminSettings;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -10,9 +11,10 @@ use Illuminate\Support\Facades\Route;
  * a dialog, and the server keeps the same freshness rule (RequiresRecentPassword).
  */
 Route::middleware(['auth'])->group(function () {
-    Route::livewire('settings', 'pages::settings.index')->name('settings.edit');
+    // An admin's settings are the admin settings page (P5-R5): these two send an admin there.
+    Route::livewire('settings', 'pages::settings.index')->middleware(SendAdminsToAdminSettings::class)->name('settings.edit');
 
-    Route::redirect('settings/profile', '/settings#profile')->name('profile.edit');
+    Route::redirect('settings/profile', '/settings#profile')->middleware(SendAdminsToAdminSettings::class)->name('profile.edit');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
