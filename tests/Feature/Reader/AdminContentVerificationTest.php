@@ -52,6 +52,49 @@ test('the license is required and at most 2000 characters, the rights holder is 
     expect($source->fresh())->verified_at->not->toBeNull()->rights_holder->toBeNull();
 });
 
+test('the jurisdiction is stored trimmed, blank becomes null, and over 120 characters is refused', function () {
+    $admin = User::factory()->admin()->create();
+    $source = ContentSource::factory()->create();
+    $verify = app(VerifyContentSource::class);
+
+    $verify->handle($source, $admin, 'Public domain', null, ' the United States ');
+    expect($source->fresh()->jurisdiction)->toBe('the United States');
+
+    $verify->handle($source, $admin, 'Public domain', null, '   ');
+    expect($source->fresh()->jurisdiction)->toBeNull();
+
+    $verify->handle($source, $admin, 'Public domain', null, 'the Philippines');
+    $verify->handle($source, $admin, 'Public domain', null);
+    expect($source->fresh()->jurisdiction)->toBeNull();
+
+    try {
+        $verify->handle($source, $admin, 'Public domain', null, str_repeat('a', 121));
+        $this->fail('A 121-character jurisdiction was accepted.');
+    } catch (ValidationException $e) {
+        expect($e->errors())->toHaveKey('jurisdiction');
+    }
+
+    $verify->handle($source, $admin, 'Public domain', null, str_repeat('a', 120));
+    expect($source->fresh()->jurisdiction)->toBe(str_repeat('a', 120));
+});
+
+test('the Reading files verify dialog shows and records the jurisdiction', function () {
+    $source = ContentSource::factory()->ready()->create(['jurisdiction' => 'the United States']);
+
+    $this->actingAs(User::factory()->admin()->create());
+    Livewire::test('pages::admin.content.index')
+        ->call('edit', $source->id)
+        ->assertSet('jurisdiction', 'the United States')
+        ->assertSee('Jurisdiction')
+        ->assertSee('Leave blank if unknown.')
+        ->set('jurisdiction', ' the Philippines ')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSet('jurisdiction', '');
+
+    expect($source->fresh())->jurisdiction->toBe('the Philippines')->verified_at->not->toBeNull();
+});
+
 test('a link out can be verified, a reader\'s own upload cannot', function () {
     $admin = User::factory()->admin()->create();
     $link = ContentSource::factory()->externalLink()->create();

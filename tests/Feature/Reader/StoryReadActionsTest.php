@@ -138,3 +138,36 @@ describe('where to read', function () {
         ($this->page)()->assertSee('Where to read');
     });
 });
+
+describe('the notice before reading (Task 7.5)', function () {
+    test('a hosted public-domain file shows the notice under the red action', function (?string $jurisdiction, string $license, string $expected) {
+        ContentSource::factory()->for($this->media)->publicDomain()->verified()->ready()->create(['jurisdiction' => $jurisdiction, 'license' => $license]);
+
+        ($this->page)()->assertSeeInOrder(['data-test="read-action"', 'data-test="read-notice"'], false)->assertSee($expected);
+    })->with([
+        'jurisdiction set' => ['the United States', 'Anything', "Public domain in the United States. Check your local laws if you're elsewhere."],
+        'no jurisdiction falls back to the license text' => [null, 'Public domain in the United States', "Public domain in the United States. Check your local laws if you're elsewhere."],
+        'a license that ends in a full stop gets one, not two' => [null, "Public domain,\n  Project Gutenberg.", "Public domain, Project Gutenberg. Check your local laws if you're elsewhere."],
+    ]);
+
+    test('a licensed file shows its license then the same sentence, even with a jurisdiction', function () {
+        ContentSource::factory()->for($this->media)->licensed()->verified()->ready()->create(['jurisdiction' => 'the Philippines']);
+
+        ($this->page)()->assertSee("Creative Commons BY 4.0. Check your local laws if you're elsewhere.")->assertDontSee('Public domain in the Philippines');
+    });
+
+    test('the reader\'s own upload and a story with nothing to read show no notice', function () {
+        ($this->page)()->assertDontSee('Check your local laws');
+
+        ContentSource::factory()->for($this->media)->publicDomain()->verified()->ready()->create(['jurisdiction' => 'the United States']);
+        ContentSource::factory()->for($this->media)->userOwned($this->reader)->ready()->create();
+
+        ($this->page)()->assertSee('Only you can read it')->assertDontSee('Check your local laws');
+    });
+
+    test('a link out is not hosted, so it shows no notice', function () {
+        ($this->link)();
+
+        ($this->page)()->assertSee('Where to read')->assertDontSee('Check your local laws');
+    });
+});

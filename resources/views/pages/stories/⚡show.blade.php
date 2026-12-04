@@ -295,6 +295,27 @@ new #[Title('Story')] class extends Component {
     }
 
     /**
+     * The line under the red action for a file Bookflix hosts (P7-R9): where it is in the public domain when an admin recorded that, else its
+     * license, then a reminder that this holds where it says. Null for the reader's own upload and when there is nothing to read.
+     */
+    #[Computed]
+    public function readNotice(): ?string
+    {
+        $source = $this->readSource;
+
+        if ($source === null || ! in_array($source->access_type, [AccessType::PublicDomain, AccessType::Licensed], true)) {
+            return null;
+        }
+
+        $license = Str::squish((string) $source->license);
+        $where = $source->access_type === AccessType::PublicDomain && filled($source->jurisdiction)
+            ? __('Public domain in :place.', ['place' => $source->jurisdiction])
+            : ($license === '' ? '' : rtrim($license, '.').'.');
+
+        return ltrim($where.' '.__("Check your local laws if you're elsewhere."));
+    }
+
+    /**
      * The verified links to read the story elsewhere, only while Bookflix has nothing this reader can open (and only for an account with a reader side).
      *
      * @return Collection<int, \App\Models\ContentSource>
@@ -436,6 +457,8 @@ new #[Title('Story')] class extends Component {
 
                     @if ($this->readAction && $this->readAction['own'])
                         <p class="mt-3 text-meta text-ink-muted">{{ __('Your uploaded copy. Only you can read it.') }}</p>
+                    @elseif ($this->readNotice)
+                        <p class="mt-3 text-meta text-ink-muted" data-test="read-notice">{{ $this->readNotice }}</p>
                     @endif
 
                     @if ($neighbours)
