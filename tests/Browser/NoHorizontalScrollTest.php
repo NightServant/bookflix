@@ -227,7 +227,7 @@ dataset('nhs pages', [
     'admin models compare' => ['admin', '/admin/models/compare'],
     'admin users' => ['admin', '/admin/users'],
     'admin reports' => ['admin', '/admin/reports'],
-    'admin settings' => ['admin', '/settings'],
+    'admin settings' => ['admin', '/admin/settings'],
 ]);
 
 test('no page scrolls sideways', function (string $role, string $path) {

@@ -224,14 +224,15 @@ new #[Title('Models')] class extends AdminTablePage {
     <h2 class="mt-12 text-section tracking-tight text-ink">{{ __('Run now') }}</h2>
     <p class="mt-1 text-meta text-ink-subtle">{{ __('These also run on a schedule: popularity, embeddings and summaries hourly, readers also read, similar readers and semantic similarity nightly, text similarity, the Dewey classifier and the learned ranking weekly. Learned ranking is scored nightly after its candidates are exported.') }}</p>
 
+    {{-- A long pipeline name wraps inside its button on a narrow phone rather than widening the page. --}}
     <div class="mt-4 flex flex-wrap gap-2">
         @foreach ($this->pipelines as $key => [$name, $icon])
             @if ($this->running[$key])
-                <x-cta variant="secondary" icon="arrow-path" disabled data-test="run-now-{{ $key }}">
+                <x-cta variant="secondary" icon="arrow-path" disabled class="max-w-full whitespace-normal! text-start" data-test="run-now-{{ $key }}">
                     {{ __(':name: running', ['name' => __($name)]) }}
                 </x-cta>
             @else
-                <x-cta variant="secondary" :icon="$icon" wire:click="runNow('{{ $key }}')" data-test="run-now-{{ $key }}">
+                <x-cta variant="secondary" :icon="$icon" wire:click="runNow('{{ $key }}')" class="max-w-full whitespace-normal! text-start" data-test="run-now-{{ $key }}">
                     {{ __('Run :name', ['name' => __($name)]) }}
                 </x-cta>
             @endif
