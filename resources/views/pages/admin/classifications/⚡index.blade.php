@@ -331,14 +331,16 @@ new #[Title('Classification review')] class extends AdminTablePage {
             @endforeach
         </nav>
 
-        <div class="w-full sm:ms-auto sm:w-64">
-            <flux:select wire:model.live="classCode" :aria-label="__('Class')" data-test="class-filter">
-                <flux:select.option value="">{{ __('Any class') }}</flux:select.option>
-                @foreach ($this->classes as $class)
-                    <flux:select.option value="{{ $class->code }}" wire:key="filter-{{ $class->id }}">{{ $class->code }} · {{ $class->name }}</flux:select.option>
-                @endforeach
-            </flux:select>
-        </div>
+        <x-slot:filters>
+            <div class="w-full sm:w-64">
+                <flux:select wire:model.live="classCode" :aria-label="__('Class')" data-test="class-filter">
+                    <flux:select.option value="">{{ __('Any class') }}</flux:select.option>
+                    @foreach ($this->classes as $class)
+                        <flux:select.option value="{{ $class->code }}" wire:key="filter-{{ $class->id }}">{{ $class->code }} · {{ $class->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+        </x-slot:filters>
     </x-admin-toolbar>
 
     <x-admin-table :label="__('Classifications')" :paginator="$rows" :noun="__('class|classes')" class="mt-4">

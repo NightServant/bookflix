@@ -72,7 +72,7 @@ test('Review shows the sum of waiting duplicates and classes, each tab its own c
         ->and(trim($tabs->item(1)->textContent))->toBe('2');
 });
 
-test('the account block is at the top of the sidebar: large avatar, name, Settings and Sign out, and nothing at the bottom', function () {
+test('the account block is at the top of the sidebar, centred: large avatar, name, Settings and Sign out, and nothing at the bottom', function () {
     $admin = User::factory()->admin()->create(['name' => 'Ada Admin']);
 
     $html = $this->actingAs($admin)->get(route('admin.index'))->assertOk()->getContent();
@@ -80,6 +80,8 @@ test('the account block is at the top of the sidebar: large avatar, name, Settin
     expect(substr_count($html, 'data-test="admin-account"'))->toBe(1)
         ->and(strpos($html, 'data-test="admin-account"'))->toBeLessThan(strpos($html, 'aria-label="Admin sections"'))
         ->and(htmlQuery($html, '//*[@data-test="admin-account"]//*[@data-flux-avatar][@data-size="xl"]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-test="admin-account"][contains(@class,"items-center")][contains(@class,"text-center")]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-test="admin-account"]//div[contains(@class,"justify-center")]//a[@data-test="admin-settings-link"]')->length)->toBe(1)
         ->and($html)->toContain('Ada Admin')->toContain('href="'.route('admin.settings').'"')->toContain('action="'.route('logout').'"')
         ->and($html)->not->toContain('href="'.route('settings.edit').'"');
 });

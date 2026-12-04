@@ -11,7 +11,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /*
- * The admin Overview (A5): five figures, four charts of what the system records, and one work queue of everything that needs a decision or
+ * The admin Overview (A5): four figures, four charts of what the system records, and one work queue of everything that needs a decision or
  * is broken, filtered by area and severity (both in the query string). Each queue row is one click from its page. The figures and charts are
  * kept for a minute (OverviewMetrics); the queue's sources read the sidebar's counts (AdminCounts).
  */
@@ -63,7 +63,7 @@ new #[Title('Overview')] class extends Component {
 <section class="py-8">
     <x-admin-header :title="__('Overview')" :description="__('What is broken, what is waiting for a decision, and how the catalog and its readers are growing.')" />
 
-    <div data-test="admin-stats" class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-5 [&>:last-child]:col-span-2 lg:[&>:last-child]:col-span-1">
+    <div data-test="admin-stats" class="mt-6 grid auto-rows-fr grid-cols-2 gap-4 xl:grid-cols-4">
         @foreach ($metrics['stats'] as $stat)
             <x-admin.stat-card wire:key="stat-{{ $loop->index }}" :title="$stat['title']" :value="$stat['value']" :subtext="$stat['subtext']" :tone="$stat['tone']" />
         @endforeach
@@ -85,14 +85,16 @@ new #[Title('Overview')] class extends Component {
             @endforeach
         </nav>
 
-        <div class="w-full sm:ms-auto sm:w-48">
-            <flux:select wire:model.live="severity" :aria-label="__('Severity')" data-test="severity-filter">
-                <flux:select.option value="">{{ __('Every severity') }}</flux:select.option>
-                <flux:select.option value="error">{{ __('Errors') }}</flux:select.option>
-                <flux:select.option value="warning">{{ __('Waiting') }}</flux:select.option>
-                <flux:select.option value="info">{{ __('All clear') }}</flux:select.option>
-            </flux:select>
-        </div>
+        <x-slot:filters>
+            <div class="w-full sm:w-48">
+                <flux:select wire:model.live="severity" :aria-label="__('Severity')" data-test="severity-filter">
+                    <flux:select.option value="">{{ __('Every severity') }}</flux:select.option>
+                    <flux:select.option value="error">{{ __('Errors') }}</flux:select.option>
+                    <flux:select.option value="warning">{{ __('Waiting') }}</flux:select.option>
+                    <flux:select.option value="info">{{ __('All clear') }}</flux:select.option>
+                </flux:select>
+            </div>
+        </x-slot:filters>
     </x-admin-toolbar>
 
     <x-admin-table :label="__('Work queue')" class="mt-4">

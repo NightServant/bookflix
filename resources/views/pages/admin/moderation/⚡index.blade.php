@@ -224,19 +224,21 @@ new #[Title('Reports')] class extends AdminTablePage {
             @endforeach
         </nav>
 
-        <div class="grid w-full grid-cols-2 gap-2 sm:ms-auto sm:flex sm:w-auto">
-            <div class="sm:w-40"><flux:select wire:model.live="type" :aria-label="__('Type')" data-test="type-filter">
-                <flux:select.option value="">{{ __('All types') }}</flux:select.option>
-                <flux:select.option value="review">{{ __('Review') }}</flux:select.option>
-                <flux:select.option value="external_review">{{ __('Outside review') }}</flux:select.option>
-            </flux:select></div>
-            <div class="sm:w-52"><flux:select wire:model.live="reason" :aria-label="__('Reason')" data-test="reason-filter">
-                <flux:select.option value="">{{ __('All reasons') }}</flux:select.option>
-                @foreach (ReportReason::cases() as $case)
-                    <flux:select.option :value="$case->value">{{ $case->label() }}</flux:select.option>
-                @endforeach
-            </flux:select></div>
-        </div>
+        <x-slot:filters>
+            <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+                <div class="sm:w-40"><flux:select wire:model.live="type" :aria-label="__('Type')" data-test="type-filter">
+                    <flux:select.option value="">{{ __('All types') }}</flux:select.option>
+                    <flux:select.option value="review">{{ __('Review') }}</flux:select.option>
+                    <flux:select.option value="external_review">{{ __('Outside review') }}</flux:select.option>
+                </flux:select></div>
+                <div class="sm:w-52"><flux:select wire:model.live="reason" :aria-label="__('Reason')" data-test="reason-filter">
+                    <flux:select.option value="">{{ __('All reasons') }}</flux:select.option>
+                    @foreach (ReportReason::cases() as $case)
+                        <flux:select.option :value="$case->value">{{ $case->label() }}</flux:select.option>
+                    @endforeach
+                </flux:select></div>
+            </div>
+        </x-slot:filters>
     </x-admin-toolbar>
 
     @error('report')<p role="alert" class="mt-4 text-meta text-red-400">{{ $message }}</p>@enderror

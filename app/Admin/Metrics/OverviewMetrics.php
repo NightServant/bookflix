@@ -7,7 +7,6 @@ use App\Enums\DuplicateStatus;
 use App\Enums\IngestionStatus;
 use App\Enums\ReviewStatus;
 use App\Models\DuplicateCandidate;
-use App\Models\ExternalSource;
 use App\Models\IngestionRun;
 use App\Models\Media;
 use App\Models\MediaDeweyClass;
@@ -16,8 +15,9 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Number;
 
 /**
- * The Overview's figures and charts (A5), from real queries only, kept for a minute like the sidebar's counts. "Active readers" is left out:
- * nothing records when a reader was last seen and this phase adds no tracking (P5-R8), so the fourth chart is sign-ups.
+ * The Overview's four figures and four charts (A5), from real queries only, kept for a minute like the sidebar's counts. "Sources enabled" is
+ * left out by the owner's choice (P5-R37: it lives on the Sync page). "Active readers" is left out too: nothing records when a reader was last
+ * seen and this phase adds no tracking (P5-R8), so the fourth chart is sign-ups.
  */
 final class OverviewMetrics
 {
@@ -47,12 +47,6 @@ final class OverviewMetrics
                 'title' => __('Stories'),
                 'value' => $counts['media'],
                 'subtext' => __(':count added in the last 30 days', ['count' => Number::format(Media::query()->where('created_at', '>=', $month)->count())]),
-                'tone' => 'default',
-            ],
-            [
-                'title' => __('Sources enabled'),
-                'value' => $counts['sources'],
-                'subtext' => __('of :count providers', ['count' => ExternalSource::providers()->count()]),
                 'tone' => 'default',
             ],
             [

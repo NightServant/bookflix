@@ -69,6 +69,21 @@ test('every admin table page has stat cards, one chart card, a search and data-l
         ->and(htmlQuery($html, $table.'//td[not(@data-label) and not(@colspan)]')->length)->toBe(0);
 })->with('table pages');
 
+test('every admin table page keeps search and status tabs on the toolbar\'s first row and its dropdowns on a second row from the left (P5-R38)', function (string $component) {
+    seedAdminPage($component);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $html = Livewire::test($component)->html();
+    $main = '//*[@data-test="admin-toolbar-main"]';
+
+    expect(htmlQuery($html, $main.'//input[@data-test="admin-search"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $main.'//select')->length)->toBe(0)
+        ->and(htmlQuery($html, $main.'//input[@type="checkbox"]')->length)->toBe(0)
+        ->and(htmlQuery($html, '//*[@data-test="admin-filters"]//nav')->length)->toBe(0)
+        ->and(htmlQuery($html, '//*[@data-test="admin-filters"]//*[contains(@class,"ms-auto")]')->length)->toBe(0)
+        ->and(htmlQuery($html, '//select[not(ancestor::*[@data-test="admin-filters"])][@data-test]')->length)->toBe(0);
+})->with('table pages');
+
 test('admin pages use only the four admin button variants and never the native confirm', function () {
     $pages = [
         ...glob(resource_path('views/pages/admin/⚡*.blade.php')),

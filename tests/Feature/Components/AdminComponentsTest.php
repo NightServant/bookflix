@@ -77,6 +77,25 @@ test('the toolbar sits on the page with no card behind it', function () {
     expect($class)->toContain('flex')->not->toContain('bg-')->not->toContain('border')->not->toContain('rounded')->not->toMatch('/\bp-\d/');
 });
 
+test('the toolbar puts the search and the slot on its first row and the filters on a second row from the left', function () {
+    view()->share('errors', new ViewErrorBag);
+
+    $html = renderedComponent('<x-admin-toolbar search="search" placeholder="Search names"><nav>Tabs</nav><x-slot:filters><select data-test="role"></select></x-slot:filters></x-admin-toolbar>');
+
+    expect(htmlQuery($html, '//body/div/div[1][@data-test="admin-toolbar-main"][.//input[@data-test="admin-search"]][nav]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//body/div/div[2][@data-test="admin-filters"][contains(@class,"justify-start")]/select[@data-test="role"]')->length)->toBe(1)
+        ->and(htmlQuery(renderedComponent('<x-admin-toolbar search="search" />'), '//*[@data-test="admin-filters"]')->length)->toBe(0);
+});
+
+test('the figures sit beside the chart only from 1536px, the cards one row from 1280px, and every card is the height of the tallest', function () {
+    $html = renderedComponent('<x-admin.figures><x-slot:stats><x-admin.stat-card title="A" :value="1" /><x-admin.stat-card title="B" :value="2" /></x-slot:stats><x-slot:chart><x-admin.chart-card title="C" /></x-slot:chart></x-admin.figures>');
+    $outer = htmlQuery($html, '//body/div')->item(0)?->getAttribute('class');
+    $stats = htmlQuery($html, '//*[@data-test="admin-stats"]')->item(0)?->getAttribute('class');
+
+    expect($outer)->toContain('2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')->not->toContain('lg:grid-cols')
+        ->and($stats)->toContain('auto-rows-fr')->toContain('xl:flex')->toContain('xl:[&>*]:flex-1')->toContain('2xl:grid')->not->toContain('content-start')->not->toContain('lg:flex');
+});
+
 test('the table footer says which rows are shown, of how many', function () {
     $page = new LengthAwarePaginator(range(1, 10), 43, 10, 2);
 

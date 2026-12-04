@@ -214,14 +214,16 @@ new #[Title('Reading files')] class extends AdminTablePage {
             @endforeach
         </nav>
 
-        <div class="w-full sm:ms-auto sm:w-48">
-            <flux:select wire:model.live="format" :aria-label="__('Format')" data-test="format-filter">
-                <flux:select.option value="">{{ __('Every format') }}</flux:select.option>
-                @foreach ($this->formats() as $value => $label)
-                    <flux:select.option value="{{ $value }}" wire:key="format-{{ $value }}">{{ $label }}</flux:select.option>
-                @endforeach
-            </flux:select>
-        </div>
+        <x-slot:filters>
+            <div class="w-full sm:w-48">
+                <flux:select wire:model.live="format" :aria-label="__('Format')" data-test="format-filter">
+                    <flux:select.option value="">{{ __('Every format') }}</flux:select.option>
+                    @foreach ($this->formats() as $value => $label)
+                        <flux:select.option value="{{ $value }}" wire:key="format-{{ $value }}">{{ $label }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+        </x-slot:filters>
     </x-admin-toolbar>
 
     <x-admin-table :label="__('Reading files')" :paginator="$sources" :noun="__('reading file|reading files')" class="mt-4">

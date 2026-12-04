@@ -84,7 +84,7 @@ test('the admin dashboard shows live counts within a small query budget and cach
     $this->actingAs($admin)->get(route('admin.index'))->assertOk();
     $warm = count(DB::getQueryLog());
 
-    // Measured 25 queries cold (the counts, five figures, four charts of 30 days and the work queue) and 2 warm (the work queue's sync and reading-file rows, never cached); each budget is the measure plus 3.
+    // Measured 25 queries cold (the counts, the figures, four charts of 30 days and the work queue) and 2 warm (the work queue's sync and reading-file rows, never cached); each budget is the measure plus 3.
     expect($cold)->toBeLessThanOrEqual(28)->and($warm)->toBeLessThan($cold)->and($warm)->toBeLessThanOrEqual(5);
 });
 

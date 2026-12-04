@@ -33,12 +33,12 @@
                 <flux:sidebar.collapse class="focus-ring min-h-11 min-w-11 lg:hidden" :aria-label="__('Close menu')" />
             </flux:sidebar.header>
 
-            {{-- The account, first (A6): a large avatar, the name, and Settings and Sign out under it. --}}
-            <div class="flex flex-col items-start gap-3 border-b border-hairline px-2 pt-2 pb-4" data-test="admin-account">
+            {{-- The account, first (A6): a large avatar, the name, and Settings and Sign out under it, all centred in the sidebar (P5-R36). --}}
+            <div class="flex flex-col items-center gap-3 border-b border-hairline px-2 pt-2 pb-4 text-center" data-test="admin-account">
                 <flux:avatar size="xl" class="shrink-0" :name="$admin->name" :initials="$admin->initials()" :src="$admin->avatarUrl()" />
                 <div class="w-full min-w-0">
                     <p class="truncate text-body font-medium text-ink" title="{{ $admin->name }}">{{ $admin->name }}</p>
-                    <div class="-ms-1 flex flex-wrap items-center gap-x-1 text-meta text-ink-subtle">
+                    <div class="flex flex-wrap items-center justify-center gap-x-1 text-meta text-ink-subtle">
                         <a href="{{ route('admin.settings') }}" wire:navigate @if (request()->routeIs('admin.settings')) aria-current="page" @endif class="focus-ring inline-flex min-h-11 items-center rounded-control px-1 hover:text-ink aria-[current=page]:text-ink" data-test="admin-settings-link">{{ __('Settings') }}</a>
                         <span aria-hidden="true">·</span>
                         <form method="POST" action="{{ route('logout') }}">

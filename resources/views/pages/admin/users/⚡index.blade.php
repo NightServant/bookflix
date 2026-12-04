@@ -125,13 +125,15 @@ new #[Title('Users')] class extends AdminTablePage {
             @endforeach
         </nav>
 
-        <div class="w-full sm:ms-auto sm:w-44">
-            <flux:select wire:model.live="role" :aria-label="__('Role')" data-test="role-filter">
-                <flux:select.option value="">{{ __('Every role') }}</flux:select.option>
-                <flux:select.option value="reader">{{ __('Readers') }}</flux:select.option>
-                <flux:select.option value="admin">{{ __('Admins') }}</flux:select.option>
-            </flux:select>
-        </div>
+        <x-slot:filters>
+            <div class="w-full sm:w-44">
+                <flux:select wire:model.live="role" :aria-label="__('Role')" data-test="role-filter">
+                    <flux:select.option value="">{{ __('Every role') }}</flux:select.option>
+                    <flux:select.option value="reader">{{ __('Readers') }}</flux:select.option>
+                    <flux:select.option value="admin">{{ __('Admins') }}</flux:select.option>
+                </flux:select>
+            </div>
+        </x-slot:filters>
     </x-admin-toolbar>
 
     <x-admin-table :label="__('Users')" :paginator="$users" :noun="__('account|accounts')" class="mt-4">

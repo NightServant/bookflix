@@ -114,15 +114,17 @@ new #[Title('Media')] class extends AdminTablePage {
     </x-admin.figures>
 
     <x-admin-toolbar search="search" :placeholder="__('Search titles')" class="mt-6">
-        <div class="w-full sm:w-52">
-            <flux:select wire:model.live="type" :aria-label="__('Type')" data-test="type-filter">
-                <flux:select.option value="">{{ __('Every type') }}</flux:select.option>
-                @foreach ($this->types as $mediaType)
-                    <flux:select.option value="{{ $mediaType->slug }}" wire:key="type-{{ $mediaType->id }}">{{ $mediaType->name }}</flux:select.option>
-                @endforeach
-            </flux:select>
-        </div>
-        <flux:checkbox wire:model.live="trashed" :label="__('Show removed and merged')" class="sm:ms-auto" />
+        <x-slot:filters>
+            <div class="w-full sm:w-52">
+                <flux:select wire:model.live="type" :aria-label="__('Type')" data-test="type-filter">
+                    <flux:select.option value="">{{ __('Every type') }}</flux:select.option>
+                    @foreach ($this->types as $mediaType)
+                        <flux:select.option value="{{ $mediaType->slug }}" wire:key="type-{{ $mediaType->id }}">{{ $mediaType->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+            <flux:checkbox wire:model.live="trashed" :label="__('Show removed and merged')" />
+        </x-slot:filters>
     </x-admin-toolbar>
 
     <x-admin-table :label="__('Media')" :paginator="$media" :noun="__('story|stories')" class="mt-4">

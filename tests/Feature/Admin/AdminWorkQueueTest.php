@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
 /*
- * The Overview (A5, Task 5.7): five figures, four charts and one work queue fed by the configured sources, what needs action first.
+ * The Overview (A5, Task 5.7): four figures (P5-R37), four charts and one work queue fed by the configured sources, what needs action first.
  */
 
 beforeEach(function () {
@@ -104,14 +104,16 @@ test('a source that throws is skipped and the overview still renders', function 
     $this->actingAs(User::factory()->admin()->create())->get(route('admin.index'))->assertOk()->assertSee('Duplicates');
 });
 
-test('the overview shows five stat cards from real queries, four chart cards and a one-click CTA per queue row', function () {
+test('the overview shows four stat cards from real queries, four chart cards and a one-click CTA per queue row', function () {
     queueData();
     Media::factory()->create(['created_at' => now()->subDays(40)]);
     User::factory()->create();
 
     $html = $this->actingAs(User::factory()->admin()->create())->get(route('admin.index'))->assertOk()->getContent();
 
-    expect(htmlQuery($html, '//*[@data-test="stat-card"]')->length)->toBe(5)
+    expect(htmlQuery($html, '//*[@data-test="stat-card"]')->length)->toBe(4)
+        ->and(htmlQuery($html, '//*[@data-test="stat-card"]//p[normalize-space()="Sources enabled"]')->length)->toBe(0)
+        ->and(htmlQuery($html, '//*[@data-test="admin-stats"][contains(@class,"xl:grid-cols-4")][contains(@class,"auto-rows-fr")]')->length)->toBe(1)
         ->and(htmlQuery($html, '//*[@data-test="admin-chart"]')->length)->toBe(4)
         ->and(htmlQuery($html, '//*[@data-test="work-queue-row"]')->length)->toBe(5)
         ->and(htmlQuery($html, '//*[@data-test="work-queue-row"]//a[@href]')->length)->toBe(5)

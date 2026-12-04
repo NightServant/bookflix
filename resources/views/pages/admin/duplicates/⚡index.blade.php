@@ -234,13 +234,15 @@ new #[Title('Duplicates')] class extends AdminTablePage {
             @endforeach
         </nav>
 
-        <div class="w-full sm:ms-auto sm:w-52">
-            <flux:select wire:model.live="band" :aria-label="__('Similarity')" data-test="band-filter">
-                <flux:select.option value="">{{ __('Any similarity') }}</flux:select.option>
-                <flux:select.option value="high">{{ __('95% and up') }}</flux:select.option>
-                <flux:select.option value="low">{{ __('Below 95%') }}</flux:select.option>
-            </flux:select>
-        </div>
+        <x-slot:filters>
+            <div class="w-full sm:w-52">
+                <flux:select wire:model.live="band" :aria-label="__('Similarity')" data-test="band-filter">
+                    <flux:select.option value="">{{ __('Any similarity') }}</flux:select.option>
+                    <flux:select.option value="high">{{ __('95% and up') }}</flux:select.option>
+                    <flux:select.option value="low">{{ __('Below 95%') }}</flux:select.option>
+                </flux:select>
+            </div>
+        </x-slot:filters>
     </x-admin-toolbar>
 
     <x-admin-table :label="__('Duplicate pairs')" :paginator="$candidates" :noun="__('pair|pairs')" class="mt-4">

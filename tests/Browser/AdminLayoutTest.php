@@ -65,14 +65,26 @@ test('no admin page scrolls sideways', function (string $path, int $width, int $
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true);
 })->with('admin paths', 'admin viewports');
 
-test('the chart sits beside the figures from 1024 and under them on a phone, and the tables become labelled cards under 768', function () {
+test('the chart sits beside the figures from 1536 at their height, under them on laptops (one row of cards from 1280), and the tables become labelled cards under 768', function () {
     $chart = 'document.querySelector("[data-test=admin-chart]").getBoundingClientRect()';
     $stats = 'document.querySelector("[data-test=admin-stats]").getBoundingClientRect()';
+    $cards = '[...document.querySelectorAll("[data-test=admin-stats] > [data-test=stat-card]")].map((card) => card.getBoundingClientRect())';
+    $oneRow = "{$cards}.every((card, i, all) => Math.abs(card.top - all[0].top) < 1 && Math.abs(card.height - all[0].height) < 1)";
 
-    visit('/admin/users', ['viewport' => ['width' => 1280, 'height' => 800]])->wait(2)
+    visit('/admin/users', ['viewport' => ['width' => 1536, 'height' => 900]])->wait(2)
         ->assertScript('document.querySelector("[data-test=admin-chart] canvas").width > 0', true)
         ->assertScript("{$chart}.left >= {$stats}.right - 1", true)
+        ->assertScript("Math.abs({$chart}.height - {$stats}.height) < 1 && Math.abs({$chart}.top - {$stats}.top) < 1", true)
         ->assertScript('getComputedStyle(document.querySelector(".admin-table thead")).display !== "none"', true);
+
+    visit('/admin/users', ['viewport' => ['width' => 1280, 'height' => 800]])->wait(2)
+        ->assertScript("{$chart}.top >= {$stats}.bottom - 1", true)
+        ->assertScript($oneRow, true)
+        ->assertScript("{$cards}.length", 4);
+
+    visit('/admin/users', ['viewport' => ['width' => 1024, 'height' => 800]])->wait(2)
+        ->assertScript("{$chart}.top >= {$stats}.bottom - 1", true)
+        ->assertScript("{$cards}.every((card, i, all) => Math.abs(card.height - all[0].height) < 1 && Math.abs(card.top - all[i - i % 2].top) < 1)", true);
 
     visit('/admin/users', ['viewport' => ['width' => 375, 'height' => 812]])->wait(2)
         ->assertScript("{$chart}.top >= {$stats}.bottom - 1", true)
@@ -80,6 +92,20 @@ test('the chart sits beside the figures from 1024 and under them on a phone, and
         ->assertScript('[...document.querySelectorAll(".admin-table td")].every((td) => td.hasAttribute("data-label") || td.hasAttribute("colspan"))', true)
         ->assertScript('getComputedStyle(document.querySelector(".admin-table td[data-label=Email]"), "::before").content', '"Email"');
 });
+
+test('the toolbar keeps search and tabs on its first row and the dropdowns under them from the left edge', function (int $width) {
+    $search = 'document.querySelector("[data-test=admin-search]").getBoundingClientRect()';
+    $tabs = 'document.querySelector("[data-test=admin-toolbar-main] nav").getBoundingClientRect()';
+    $filters = 'document.querySelector("[data-test=admin-filters]").getBoundingClientRect()';
+    $first = 'document.querySelector("[data-test=admin-filters] select").getBoundingClientRect()';
+
+    foreach (['/admin/reports', '/admin/providers', '/admin/users'] as $path) {
+        visit($path, ['viewport' => ['width' => $width, 'height' => 800]])->wait(1)
+            ->assertScript("Math.abs({$tabs}.top - {$search}.top) < 8", true)
+            ->assertScript("{$filters}.top >= {$search}.bottom - 1 && {$filters}.top >= {$tabs}.bottom - 1", true)
+            ->assertScript("Math.abs({$first}.left - {$search}.left) < 1", true);
+    }
+})->with([1024, 1280, 1400]);
 
 test('a long title keeps to one line with its full text in its tooltip', function () {
     $title = '.admin-truncate[title^=Supercali]';
