@@ -14,3 +14,13 @@ Plan: `mp2-phase-7-reader-uploads.md`. Branch `mp2-phase-7-reader-uploads`, stac
 | 6 Format column | `content_sources_format_check`: `epub`, `pdf`, `cbz`, `cbr`, `images`, `url`. |
 | 7 Earlier phases | `legal/sections/uploads.blade.php` exists; `x-settings.summary-card` takes `title` only; `pages/settings/⚡index.blade.php` exists; `tests/Browser/NoHorizontalScrollTest.php` exists. |
 | 8 Story page | No download area on the story page or in `where-to-read` (P7-R10 holds). |
+
+## Tasks
+
+| Task | Commit | Result |
+|---|---|---|
+| 7.1 MOBI/AZW3 and FB2 | `8eed27a` | DONE: `ContentFormat::Mobi` ("MOBI / AZW3") and `Fb2`, `MobiInspector` (BOOKMOBI at byte 60, the first record's PalmDOC header inside the file; encryption 1 or 2 refused with the copy-protection message), FictionBook detection in the first 1024 bytes, caps `mobi_mb` 100 and `fb2_mb` 50, the reader opens both through foliate. Browser: FB2 and MOBI open from generated files (the MOBI test is not skipped). |
+
+### Task notes
+
+- **7.1** The migration is `2026_12_04_130000_add_mobi_and_fb2_to_content_sources_format.php`, not the plan's `2026_11_27_100000` name: a November date would sort before migrations already run, so it is dated after Phase 6's last one. `down()` throws while any `mobi` or `fb2` row exists. FB2 detection also requires the file to start (after a BOM and whitespace) with `<?xml`, `<!--` or `<FictionBook`, so an HTML page that merely mentions `<FictionBook` later is refused (tested). `MobiInspector` reads PalmDB numbers with a small big-endian helper rather than `unpack()`, whose `false` return PHPStan rejects. The privacy policy's uploads section now names the MOBI and FB2 caps, and `bookflix.legal.updated_at` moves to 2026-12-04; that date also covers Phase 6's Vercel Web Analytics entry in the third-party list, which changed the policy without moving it.
