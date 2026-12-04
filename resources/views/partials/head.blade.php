@@ -44,3 +44,48 @@
 <script nonce="{{ Vite::cspNonce() }}">window.localStorage.setItem('flux.appearance', 'dark')</script>
 {{-- Flux's appearance script is inline, so it is given this request's nonce explicitly. --}}
 @fluxAppearance(['nonce' => Vite::cspNonce()])
+
+{{--
+    Vercel Web Analytics (P6-R24), served from this site's own domain, so the CSP needs nothing new; the inline queue carries this request's
+    nonce. Before a view is sent its address loses the query string and the rest of a masked path becomes "[hidden]" (config
+    `bookflix.analytics`). The script also sends `document.referrer`, which beforeSend cannot change, so a same-site referrer (a reset link
+    with its token and email, a conversation) is reduced the same way first; another site's is only its origin already. It counts
+    client-side page changes too, so `data-navigate-once` keeps wire:navigate from loading it twice. The admin layout passes `analytics: false`.
+--}}
+@if (config('bookflix.analytics.vercel') && ($analytics ?? true))
+    <script nonce="{{ Vite::cspNonce() }}" data-navigate-once data-analytics>
+        (function () {
+            var masked = @json(array_values((array) config('bookflix.analytics.masked_paths')));
+
+            function clean(address) {
+                var url = new URL(address, window.location.origin);
+                var path = url.pathname;
+
+                for (var i = 0; i < masked.length; i++) {
+                    if (path.indexOf(masked[i]) === 0 && path.length > masked[i].length) {
+                        path = masked[i] + '[hidden]';
+                        break;
+                    }
+                }
+
+                return url.origin + path;
+            }
+
+            var referrer = document.referrer;
+
+            if (referrer !== '' && new URL(referrer).origin === window.location.origin) {
+                var cleaned = clean(referrer);
+
+                Object.defineProperty(document, 'referrer', { configurable: true, get: function () { return cleaned; } });
+            }
+
+            window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+            window.va('beforeSend', function (event) {
+                event.url = clean(event.url);
+
+                return event;
+            });
+        })();
+    </script>
+    <script defer src="{{ config('bookflix.analytics.script') }}" data-navigate-once></script>
+@endif

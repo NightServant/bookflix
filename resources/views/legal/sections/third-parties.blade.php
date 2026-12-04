@@ -1,7 +1,7 @@
 {{--
     Other services (ledger inventory 5). The list is App\Legal\ThirdParties::all(), read from this deployment's config at render time
-    (P3-R3), so a service that is switched off is not listed. Fonts are self-hosted (P3-R1); there is no analytics, error-tracking or
-    CDN service in the code (re-check the ledger before each release).
+    (P3-R3), so a service that is switched off is not listed. Fonts are self-hosted (P3-R1); there is no error-tracking or CDN service in
+    the code, and analytics is Vercel Web Analytics while it is on (P6-R24; re-check the ledger before each release).
 --}}
 <x-legal.section id="third-parties" :title="__('Other services')">
     <p>{{ __('Bookflix uses these services, each only as far as it needs to. The list comes from this Bookflix\'s own settings.') }}</p>
@@ -24,7 +24,11 @@
         @endforeach
     </div>
 
-    <p>{{ __('Bookflix serves its own fonts, so your browser contacts no font service. Bookflix uses no analytics, advertising or error-tracking service.') }}</p>
+    @if (config('bookflix.analytics.vercel'))
+        <p>{{ __('Bookflix serves its own fonts, so your browser contacts no font service. Bookflix uses no advertising or error-tracking service, and its analytics sets no cookies.') }}</p>
+    @else
+        <p>{{ __('Bookflix serves its own fonts, so your browser contacts no font service. Bookflix uses no analytics, advertising or error-tracking service.') }}</p>
+    @endif
     <p>{{ __('Some of these services keep or handle data on servers outside the Philippines. Bookflix stays responsible for your data when one of them handles it, as the Data Privacy Act requires.') }}</p>
 
     @if (filled(config('bookflix.legal.hosting_provider')))

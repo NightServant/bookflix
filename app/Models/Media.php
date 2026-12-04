@@ -226,7 +226,7 @@ class Media extends Model
      *
      * @return list<string>
      */
-    private static function cachedCoverHosts(): array
+    public static function cachedCoverHosts(): array
     {
         return once(function (): array {
             $hosts = [];

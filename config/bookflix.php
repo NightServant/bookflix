@@ -514,6 +514,8 @@ return [
     | one request, an Open Library page is ten works at several requests each.
     | `max_pages_per_run` bounds one sync; the next run resumes where it stopped.
     | `allowed_hosts` are the only hosts whose https cover and source URLs are kept.
+    | `cover_redirect_hosts` are hosts (and their subdomains) the cover proxy may
+    | follow a redirect to, only from a cover on an allowed host.
     | A provider whose `class` is null is not built yet: its source is seeded but
     | never synced, listed, or allowed for covers.
     |
@@ -529,6 +531,8 @@ return [
             'rate_per_minute' => 2,
             'max_pages_per_run' => 20,
             'allowed_hosts' => ['openlibrary.org', 'covers.openlibrary.org'],
+            // A cover URL answers with a redirect to the Internet Archive (archive.org, then one of its iaNNNNNN.us.archive.org hosts).
+            'cover_redirect_hosts' => ['archive.org'],
         ],
 
         'anilist' => [
@@ -911,6 +915,28 @@ return [
             'admin.moderation' => 'Reports from readers about reviews and stories, waiting for a decision.',
             'admin.settings' => 'Your admin account and its security settings.',
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Analytics
+    |--------------------------------------------------------------------------
+    |
+    | Vercel Web Analytics (owner, P6-R24): page views counted without cookies,
+    | by a visitor hash Vercel discards after a day. On by itself on Vercel,
+    | which sets VERCEL=1 (the project's Analytics tab must be enabled too);
+    | VERCEL_ANALYTICS=false turns it off. `script` is the path Vercel serves
+    | it from on this site's own domain. Admin pages never load it. Before a
+    | view is sent the query string is dropped and, under each `masked_paths`
+    | prefix, the rest of the path (a conversation, a collection, a token) is
+    | replaced by "[hidden]". The privacy page lists it while it is on.
+    |
+    */
+
+    'analytics' => [
+        'vercel' => (bool) env('VERCEL_ANALYTICS', env('VERCEL', false)),
+        'script' => env('VERCEL_ANALYTICS_SCRIPT', '/_vercel/insights/script.js'),
+        'masked_paths' => ['/assistant/', '/collections/', '/email/verify/', '/reset-password/', '/exports/'],
     ],
 
 ];

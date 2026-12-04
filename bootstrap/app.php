@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\DropCookiesFromSharedCache;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureOnboarded;
 use App\Http\Middleware\EnsureReaderAccount;
@@ -24,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(AssignRequestId::class);
         $middleware->append(SetSecurityHeaders::class);
+        // First in the group, so it runs after the session and CSRF middleware have set their cookies (a public cover sends none).
+        $middleware->prependToGroup('web', DropCookiesFromSharedCache::class);
         $middleware->appendToGroup('web', EnsureAccountIsActive::class);
         $middleware->appendToGroup('web', SetContentSecurityPolicy::class);
         $middleware->alias(['onboarded' => EnsureOnboarded::class, 'reader' => EnsureReaderAccount::class, 'password.confirm' => RequirePassword::class]);

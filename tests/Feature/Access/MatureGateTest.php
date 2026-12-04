@@ -313,7 +313,7 @@ test('the cover of a gated story is not served to a reader who has not opted in,
     $this->actingAs(User::factory()->create());
     $this->get(route('covers.show', $catalog['adult']))->assertNotFound();
     $this->get(route('covers.show', $catalog['erotic']))->assertNotFound();
-    $this->get(route('covers.show', $catalog['plain']))->assertOk()->assertHeader('Cache-Control', 'immutable, max-age=86400, public');
+    $this->get(route('covers.show', $catalog['plain']))->assertOk()->assertHeader('Cache-Control', 'immutable, max-age=86400, public, s-maxage=86400');
 
     $this->actingAs(User::factory()->showsMature()->create());
     $this->get(route('covers.show', $catalog['adult']))->assertOk()->assertHeader('Cache-Control', 'immutable, max-age=86400, private');
