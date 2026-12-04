@@ -5,12 +5,13 @@ use App\Enums\ReadingMode;
 use App\Models\ContentSource;
 use App\Models\Media;
 use App\Models\ReadingProgress;
-use App\Models\Series;
 use App\Reader\Cbz\CbzExtractor;
 use App\Reader\Cbz\CbzPageUrl;
 use App\Reader\Cbz\WebtoonDetector;
 use App\Reader\ContentAccessGate;
 use App\Reader\ContentUrl;
+use App\Reader\NextChapter;
+use App\Reader\NextChapterTarget;
 use App\Reader\SourceChooser;
 use App\Reader\Archives\UnsafeArchive;
 use Illuminate\Contracts\View\View;
@@ -190,31 +191,16 @@ new #[Layout('layouts::reader')] class extends Component {
     }
 
     /**
-     * The story after this one in its first series, with what the end-of-book card shows, and whether this reader can open it.
-     *
-     * @return array{media: Media, readable: bool}|null
+     * The next volume of the series (NextChapter, P7-R7): the first of the next 25 this reader can open, else the very next one pointing at its
+     * story; null when the story is in no series or is its last.
      */
     #[Computed]
-    public function next(): ?array
+    public function next(): ?NextChapterTarget
     {
-        $series = $this->media->series->first();
+        $target = app(NextChapter::class)->for($this->media, $this->source, auth()->user());
+        $target?->media->loadMissing('creators');
 
-        if (! $series instanceof Series) {
-            return null;
-        }
-
-        $user = auth()->user();
-        $volumes = $series->window($this->media, 1, $user)->values();
-        $index = $volumes->search(fn (Media $volume): bool => $volume->is($this->media));
-        $next = $index === false ? null : $volumes->get($index + 1);
-
-        if ($next === null) {
-            return null;
-        }
-
-        $next->load('creators');
-
-        return ['media' => $next, 'readable' => app(SourceChooser::class)->for($user, $next) !== null];
+        return $target;
     }
 
     public function render(): View
@@ -332,7 +318,7 @@ new #[Layout('layouts::reader')] class extends Component {
         {{-- At the end of the strip: the next episode when the series has one, otherwise a way back to the story. --}}
         <a
             data-reader="{{ $next ? 'next-episode' : 'strip-back' }}"
-            href="{{ $next ? ($next['readable'] ? route('reader.show', $next['media']->slug) : route('stories.show', $next['media']->slug)) : $backUrl }}"
+            href="{{ $next?->url ?? $backUrl }}"
             x-show="atEnd"
             style="display: none"
             class="focus-ring fixed end-6 bottom-6 z-30 inline-flex min-h-11 items-center gap-2 rounded-control border border-hairline bg-surface-deep ps-4 pe-3 text-body font-medium text-ink hover:bg-surface-card"
@@ -369,8 +355,8 @@ new #[Layout('layouts::reader')] class extends Component {
         <x-reader.settings-panel variant="strip" />
     @endif
 
-    {{-- The end of the book card: an EPUB or a PDF; a comic ends on its last page and a webtoon on "Next episode". --}}
-    @if (in_array($engine, ['epub', 'pdf'], true))
-        <x-reader.finished :title="$media->title" :back-url="$backUrl" :next="$next['media'] ?? null" :next-readable="$next['readable'] ?? false" />
+    {{-- The end card: a book (EPUB, PDF) and a paged comic, after a forward move from the last page; a webtoon ends on "Next episode". --}}
+    @if (in_array($engine, ['epub', 'pdf', 'pages'], true))
+        <x-reader.finished :title="$media->title" :back-url="$backUrl" :next="$next" :comic="$engine === 'pages'" :series-end="$next === null && $media->series->isNotEmpty()" />
     @endif
 </div>

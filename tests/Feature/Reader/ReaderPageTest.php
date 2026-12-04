@@ -238,8 +238,24 @@ describe('the engine container', function () {
         ($this->open)()->assertSee('Start reading')->assertSee(route('reader.show', $next->slug), false);
     });
 
-    test('a story that is last in its series, or in none, has no next story', function () {
-        ($this->open)()->assertDontSee('Next in the series');
+    test('a story that is last in its series, or in none, has no next story, and only the last in a series says so', function () {
+        ($this->open)()->assertDontSee('Next in the series')->assertDontSee('This is the last one in the series so far.');
+
+        Series::factory()->create()->media()->attach($this->media->id, ['position' => 1]);
+
+        ($this->open)()->assertDontSee('Next in the series')->assertSee('This is the last one in the series so far.');
+    });
+
+    test('a paged comic has the end card too, offering the next volume by its series label straight into its file', function () {
+        $first = comicSource('manga', 3, title: 'Vagabond Tides');
+        $second = ContentSource::factory()->for(Media::factory()->manga()->create(['title' => 'Vagabond Tides 2']))->publicDomain()->verified()->cbz(3)->create();
+        Series::factory()->create()->media()->attach([$first->media_id => ['position' => 1, 'label' => 'Volume 1'], $second->media_id => ['position' => 2, 'label' => 'Volume 2']]);
+
+        $html = ($this->open)($first->media)->assertSee('Next in the series')->assertSee('Volume 2')->assertSee('Vagabond Tides 2')->getContent();
+
+        expect($html)->toContain('data-reader="finished"')
+            ->and(htmlQuery($html, '//a[@data-reader="next-link"]')->item(0)?->getAttribute('href'))->toBe(route('reader.show', ['slug' => $second->media->slug, 'source' => $second->id]))
+            ->and(htmlQuery($html, '//a[@data-reader="next-link"]')->item(0)?->textContent)->toContain('Next volume');
     });
 });
 

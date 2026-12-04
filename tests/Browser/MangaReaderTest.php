@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\ContentSource;
+use App\Models\Media;
 use App\Models\ReadingProgress;
+use App\Models\Series;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
 
@@ -348,6 +351,59 @@ describe('zoom and swipe (Task 7.3)', function () {
         $page->wait(0.4)->assertScript($this->zoom, '2.5');
 
         $page->keys(':root', 'ArrowLeft')->wait(0.8)->assertScript($this->label, 'Page 2 of 5')->assertScript($this->zoom, '1')
+            ->assertNoJavaScriptErrors();
+    });
+});
+
+describe('the next volume (Task 7.4)', function () {
+    beforeEach(function () {
+        $this->second = ContentSource::factory()->for(Media::factory()->manga()->create(['title' => 'Vagabond Tides 2', 'country_of_origin' => 'JP']))->publicDomain()->verified()->cbz(4, [400, 600])->create();
+        Series::factory()->create()->media()->attach([
+            $this->source->media_id => ['position' => 1, 'label' => 'Volume 1'],
+            $this->second->media_id => ['position' => 2, 'label' => 'Volume 2'],
+        ]);
+        $this->resumeAt = fn (ContentSource $source, int $page, int $of) => ReadingProgress::create(['user_id' => $this->reader->id, 'media_id' => $source->media_id, 'content_source_id' => $source->id, 'locator' => ['page' => $page], 'percent' => round($page / $of * 100, 2), 'last_read_at' => now()]);
+    });
+
+    test('the last page of a comic offers the next volume in one tap, but only after a further forward move', function () {
+        ($this->resumeAt)($this->source, 5, 5);
+
+        $page = visit(($this->read)(), $this->desktop)->waitForText('Page 5 of 5')->wait(0.8)
+            ->assertMissing('[data-reader=finished]');
+
+        // Right to left: ArrowLeft is forward.
+        $page->keys(':root', 'ArrowLeft')->wait(0.5)
+            ->assertVisible('[data-reader=finished]')
+            ->assertSeeIn('[data-reader=finished]', 'Volume 2')
+            ->assertSeeIn('[data-reader=finished] a[data-reader=next-link]', 'Next volume')
+            ->assertAttribute('[data-reader=finished] a[data-reader=next-link]', 'href', route('reader.show', ['slug' => $this->second->media->slug, 'source' => $this->second->id]));
+
+        $page->click('[data-reader=finished] a[data-reader=next-link]')
+            ->waitForText('Page 1 of 4')
+            ->assertScript('location.pathname', '/read/'.$this->second->media->slug)
+            ->assertNoJavaScriptErrors();
+    });
+
+    test('a swipe forward from the last page opens the card too, and Esc closes it', function () {
+        ($this->resumeAt)($this->source, 5, 5);
+
+        $page = visit(($this->read)(), $this->phone + ['hasTouch' => true])->waitForText('Page 5 of 5')->wait(0.8);
+
+        $page->script('(async () => { const stage = document.querySelector("[data-reader=pages-stage]"); const fire = (type, x) => stage.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "touch", isPrimary: true, clientX: x, clientY: 400, bubbles: true, cancelable: true })); fire("pointerdown", 80); await new Promise((r) => setTimeout(r, 80)); fire("pointermove", 200); await new Promise((r) => setTimeout(r, 80)); fire("pointerup", 300); })()');
+        $page->wait(0.6)->assertVisible('[data-reader=finished]')->assertSeeIn('[data-reader=finished]', 'Volume 2');
+
+        $page->keys(':root', 'Escape')->wait(0.4)->assertMissing('[data-reader=finished]')->assertSeeIn('[data-reader=meta]', 'Page 5 of 5');
+    });
+
+    test('the final volume says so and offers the story, not a list', function () {
+        ($this->resumeAt)($this->second, 4, 4);
+
+        visit(route('reader.show', $this->second->media->slug), $this->desktop)->waitForText('Page 4 of 4')->wait(0.8)
+            ->keys(':root', 'ArrowLeft')->wait(0.5)
+            ->assertVisible('[data-reader=finished]')
+            ->assertSeeIn('[data-reader=finished]', 'This is the last one in the series so far.')
+            ->assertMissing('[data-reader=finished] [data-reader=next-link]')
+            ->assertAttribute('[data-reader=finished] a[href="'.route('stories.show', $this->second->media->slug).'"]', 'href', route('stories.show', $this->second->media->slug))
             ->assertNoJavaScriptErrors();
     });
 });

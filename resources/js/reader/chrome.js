@@ -341,8 +341,9 @@ export default function readerChrome(Alpine) {
             return !this.rtl;
         },
 
+        // A forward move from the last page opens the end card: a book, and a paged comic (whose card never opens on arrival, Task 7.4).
         turn(forward) {
-            if (forward && this.atEnd && this.engine === 'epub') {
+            if (forward && this.atEnd && (this.engine === 'epub' || this.engine === 'pages')) {
                 this.finished = true;
             }
 
