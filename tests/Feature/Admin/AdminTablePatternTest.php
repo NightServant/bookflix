@@ -87,3 +87,19 @@ test('admin pages use only the four admin button variants and never the native c
             ->not->toContain("variant='light'", $page);
     }
 });
+
+test('every danger button on an admin page leads with a trash or warning icon (D2-26)', function () {
+    $pages = [...glob(resource_path('views/pages/admin/⚡*.blade.php')), ...glob(resource_path('views/pages/admin/*/⚡*.blade.php'))];
+    $buttons = [];
+
+    foreach ($pages as $page) {
+        preg_match_all('/<x-cta\b[^>]*variant="danger"[^>]*>/', (string) file_get_contents($page), $found);
+        $buttons = [...$buttons, ...$found[0]];
+    }
+
+    expect($buttons)->toHaveCount(3);
+
+    foreach ($buttons as $button) {
+        expect($button)->toMatch('/\bicon="(trash|exclamation-triangle)"/');
+    }
+});

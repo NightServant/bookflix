@@ -318,10 +318,10 @@ new #[Title('Reports')] class extends AdminTablePage {
                                             :body="__('It leaves the story page and every list at once, and every open report about it is closed. Nothing is deleted: Restore under Hidden puts it back.')"
                                             :confirm="__('Hide it')"
                                             :action="'hide('.$card->open_id.')'"
-                                            icon="eye-slash"
+                                            icon="exclamation-triangle"
                                         >
                                             <x-slot:trigger>
-                                                <x-cta variant="danger" icon="eye-slash" :aria-label="__('Hide the reported :thing on :title', ['thing' => $isReview ? __('review') : __('outside review'), 'title' => $target->media->title])">{{ __('Hide') }}</x-cta>
+                                                <x-cta variant="danger" icon="exclamation-triangle" :aria-label="__('Hide the reported :thing on :title', ['thing' => $isReview ? __('review') : __('outside review'), 'title' => $target->media->title])">{{ __('Hide') }}</x-cta>
                                             </x-slot:trigger>
                                         </x-confirm-dialog>
                                     @endunless

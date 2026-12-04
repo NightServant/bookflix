@@ -90,9 +90,6 @@ class ContentSource extends Model
     }
 
     /**
-     * Whether the source has been verified: by an admin, or for an owner's own upload by the upload itself (no admin, so `verified_by` is null).
-     */
-    /**
      * Sources waiting for an admin to vouch for them: never a reader's own upload (which needs no admin), and not one an admin already stamped
      * (the rows isVerified() accepts). The Reading files page's Unverified tab and the Overview's work queue both read this.
      *
@@ -104,6 +101,9 @@ class ContentSource extends Model
             ->where(fn (Builder $query) => $query->whereNull('verified_at')->orWhereNull('verified_by'));
     }
 
+    /**
+     * Whether the source has been verified: by an admin, or for an owner's own upload by the upload itself (no admin, so `verified_by` is null).
+     */
     public function isVerified(): bool
     {
         if ($this->verified_at === null) {
