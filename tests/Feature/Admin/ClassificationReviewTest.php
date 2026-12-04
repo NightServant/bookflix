@@ -27,11 +27,14 @@ test('the queue lists pending rows lowest confidence first with a status badge',
     Livewire::test('pages::admin.classifications.index')->set('status', 'accepted')->assertSee('Done')->assertSee('Accepted')->assertDontSee('High');
 });
 
-test('the queue is paginated', function () {
-    classified(Media::factory()->count(26)->create(), '813', status: 'pending');
+test('the queue is paginated ten a page', function () {
+    classified(Media::factory()->count(11)->create(), '813', status: 'pending');
     $this->actingAs(User::factory()->admin()->create());
 
-    expect(Livewire::test('pages::admin.classifications.index')->instance()->rows)->toHaveCount(25);
+    $page = Livewire::test('pages::admin.classifications.index');
+
+    expect($page->instance()->rows)->toHaveCount(10)->and($page->instance()->rows->total())->toBe(11);
+    $page->assertSee('Showing 1–10 of 11 classes');
 });
 
 test('the admin index links to the queue', function () {
@@ -182,7 +185,7 @@ test('a fourth secondary class is refused', function () {
 });
 
 test('the queue steps back to the last page when an action empties the current one', function () {
-    $media = classified(Media::factory()->count(26)->create(), '813', status: 'pending');
+    $media = classified(Media::factory()->count(11)->create(), '813', status: 'pending');
     $last = MediaDeweyClass::where('media_id', $media->last()->id)->first();
     $this->actingAs(User::factory()->admin()->create());
 
@@ -244,4 +247,78 @@ test('every action rejects a non admin caller', function () {
     }
 
     expect($row->fresh()->review_status)->toBe(ReviewStatus::Pending)->and(MediaDeweyClass::count())->toBe(1);
+});
+
+test('the figures count what waits, since when, and what an admin decided', function () {
+    $reviewer = User::factory()->admin()->create();
+    classified(Media::factory()->count(3)->create(), '813', status: 'pending');
+    MediaDeweyClass::query()->update(['created_at' => now()->subWeeks(2)]);
+    classified(Media::factory()->count(2)->create(), '813', status: 'accepted')
+        ->each(fn (Media $media) => $media->deweyClasses()->update(['reviewed_at' => now()->subDays(3), 'reviewed_by' => $reviewer->id]));
+    classified(Media::factory()->create(), '813', status: 'accepted')->deweyClasses()->update(['reviewed_at' => now()->subDays(60)]);
+    classified(Media::factory()->create(), '813', status: 'rejected')->deweyClasses()->update(['reviewed_at' => now()->subDay()]);
+    $this->actingAs($reviewer);
+
+    $html = Livewire::test('pages::admin.classifications.index')->html();
+    $card = fn (string $title) => '//*[@data-test="stat-card"][p[1][normalize-space()="'.$title.'"]]';
+
+    expect(htmlQuery($html, $card('Pending').'/p[2][normalize-space()="3"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Pending').'/p[3][normalize-space()="oldest waiting 2 weeks"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Accepted').'/p[2][normalize-space()="3"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Accepted').'/p[3][normalize-space()="2 in the last 30 days"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Rejected').'/p[2][normalize-space()="1"]')->length)->toBe(1)
+        ->and(htmlQuery($html, $card('Rejected').'/p[3][normalize-space()="1 in the last 30 days"]')->length)->toBe(1);
+});
+
+test('the chart has an Accepted and a Rejected series by the day of the decision', function () {
+    $this->actingAs($admin = User::factory()->admin()->create());
+    $rows = classified(Media::factory()->count(3)->create(), '813', status: 'pending')->map(fn (Media $media) => $media->deweyClasses()->first());
+
+    $page = Livewire::test('pages::admin.classifications.index')->call('accept', $rows[0]->id)->call('accept', $rows[1]->id)->call('reject', $rows[2]->id);
+    $chart = $page->instance()->chart;
+
+    expect(array_column($chart['datasets'], 'label'))->toBe(['Accepted', 'Rejected'])
+        ->and(end($chart['datasets'][0]['data']))->toBe(2)
+        ->and(end($chart['datasets'][1]['data']))->toBe(1)
+        ->and($chart['labels'])->toHaveCount(30);
+});
+
+test('the class filter and the title search narrow the queue together', function () {
+    classified(Media::factory()->create(['title' => 'Dune']), '813', status: 'pending');
+    classified(Media::factory()->create(['title' => 'Dune Messiah']), '500', status: 'pending');
+    classified(Media::factory()->create(['title' => 'Emma']), '813', status: 'pending');
+    $this->actingAs(User::factory()->admin()->create());
+
+    $titles = fn (array $query) => Livewire::withQueryParams($query)->test('pages::admin.classifications.index')->instance()->rows->pluck('media.title')->sort()->values()->all();
+
+    expect($titles(['class' => '813']))->toBe(['Dune', 'Emma'])
+        ->and($titles(['q' => 'dune']))->toBe(['Dune', 'Dune Messiah'])
+        ->and($titles(['q' => 'dune', 'class' => '813']))->toBe(['Dune'])
+        ->and($titles(['class' => 'not-a-class']))->toBe(['Dune', 'Dune Messiah', 'Emma']);
+});
+
+test('the queue is least confident first by default and can be sorted by when the class was suggested', function () {
+    $sure = classified(Media::factory()->create(['title' => 'Sure']), '813', status: 'pending', confidence: 0.9);
+    $unsure = classified(Media::factory()->create(['title' => 'Unsure']), '813', status: 'pending', confidence: 0.4);
+    $sure->deweyClasses()->update(['created_at' => now()]);
+    $unsure->deweyClasses()->update(['created_at' => now()->subDay()]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $order = fn (array $query) => Livewire::withQueryParams($query)->test('pages::admin.classifications.index')->instance()->rows->pluck('media.title')->all();
+
+    expect($order([]))->toBe(['Unsure', 'Sure'])
+        ->and($order(['sort' => '-confidence']))->toBe(['Sure', 'Unsure'])
+        ->and($order(['sort' => '-created_at']))->toBe(['Sure', 'Unsure'])
+        ->and($order(['sort' => 'reviewed_by']))->toBe(['Unsure', 'Sure']);
+});
+
+test('remove sits behind a dialog of its own per row, opened from the row menu', function () {
+    $row = classified(Media::factory()->create(['title' => 'Dune']), '813', status: 'pending')->deweyClasses()->first();
+    $this->actingAs(User::factory()->admin()->create());
+
+    $html = Livewire::test('pages::admin.classifications.index')->html();
+
+    expect(htmlQuery($html, '//*[@data-test="remove-class-'.$row->id.'"][contains(@*[name()="x-on:click"], "$flux.modal(\'remove-class-'.$row->id.'\').show()")]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//*[@data-modal="remove-class-'.$row->id.'"]//*[@data-test="confirm-remove-class-'.$row->id.'"][@*[name()="wire:click"]="remove('.$row->id.')"]')->length)->toBe(1)
+        ->and($html)->toContain('Remove 813 from “Dune”?')->not->toContain('wire:confirm');
 });
