@@ -355,7 +355,7 @@ new #[Title('Story')] class extends Component {
 
         <div class="px-gutter pt-22 pb-8 lg:pt-30 lg:pb-16">
             @if ($this->primaryClass)
-                <x-dewey-breadcrumb :dewey-class="$this->primaryClass" />
+                <x-dewey-breadcrumb :dewey-class="$this->primaryClass" :leaf="$media->title" />
             @endif
 
             <div class="mt-6 flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-16">

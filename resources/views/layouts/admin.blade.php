@@ -71,6 +71,9 @@
                 <x-admin.tabs :items="$tabs" class="mt-6" />
             @endif
 
+            {{-- A page under a tab (a record's edit page) gets the way up as a trail: the tab, then this page (P6-R17). --}}
+            <x-breadcrumbs :items="\App\Admin\AdminTrail::for(request()->route()?->getName(), $title ?? null)" class="mt-4" />
+
             {{ $slot }}
         </main>
 

@@ -167,7 +167,7 @@ new #[Title('Compare model versions')] class extends Component {
 }; ?>
 
 <section class="py-8">
-    <x-admin-header :back="route('admin.models')" :back-label="__('Models')" :title="__('Compare model versions')" :description="__('How each trained version scored when it was evaluated. A new version replaces the active one only when it holds up against it.')" />
+    <x-admin-header :title="__('Compare model versions')" :description="__('How each trained version scored when it was evaluated. A new version replaces the active one only when it holds up against it.')" />
 
     <nav aria-label="{{ __('Model') }}" class="mt-6 flex flex-wrap gap-2">
         @foreach ($this::MODELS as $key => $label)

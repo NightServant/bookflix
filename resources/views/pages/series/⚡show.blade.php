@@ -155,6 +155,7 @@ new #[Title('Series')] class extends Component {
             </div>
 
             <div x-data x-motion-reveal data-stagger="60" class="min-w-0 flex-1">
+                <x-breadcrumbs :items="[[__('Home'), route('home')], [$series->title, null]]" class="mb-2" />
                 <p class="text-legal uppercase tracking-widest text-ink-subtle">{{ __('Series') }}</p>
                 <h1 class="mt-2 line-clamp-3 break-words text-section tracking-tight text-balance text-ink md:text-title">{{ $series->title }}</h1>
                 @if ($summary['count'] > 0)
