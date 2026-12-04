@@ -76,6 +76,7 @@
     <template x-if="supported && !showForm">
         <div>
             <x-cta
+                variant="secondary"
                 icon="plus"
                 icon:variant="outline"
                 x-on:click="showForm = true"
@@ -102,6 +103,7 @@
 
             <div class="flex gap-2">
                 <x-cta
+                    variant="light"
                     icon="check"
                     icon:variant="outline"
                     x-on:click="register()"
