@@ -169,7 +169,9 @@ return [
             'pdf_mb' => 200,
             'cbz_mb' => 500,
             'quota_mb' => 2048,
-            'per_hour' => 10,
+            // Attempts an hour, refused ones included (P7-R6: 50, so a batch fits); a selection holds at most `max_batch` files.
+            'per_hour' => 50,
+            'max_batch' => 25,
         ],
         'cbr' => [
             'unar_path' => env('BOOKFLIX_UNAR_PATH', 'unar'),

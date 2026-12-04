@@ -138,9 +138,9 @@ test('every settings card but Profile\'s has the Profile page surface; Profile\'
         // Profile's card is bare (P4-R21): no background and no border, only the hairline between its groups.
         ->assertScript('(() => { const card = getComputedStyle(document.querySelector("#profile [data-settings-card]")); return card.backgroundColor === "rgba(0, 0, 0, 0)" && card.borderTopWidth === "0px" && card.borderLeftWidth === "0px"; })()', true)
         ->assertScript('document.querySelectorAll("[data-settings-card][data-bare]").length', 1)
-        // Each section is a heading over its cards; the summary has its two.
+        // Each section is a heading over its cards; the summary has its three (a reader's own files among them).
         ->assertScript('[...document.querySelectorAll("[data-settings-section]")].every((section) => section.querySelector("[data-settings-card]") !== null)', true)
-        ->assertScript('document.querySelectorAll("[data-test=settings-summary] > section").length', 2);
+        ->assertScript('document.querySelectorAll("[data-test=settings-summary] > section").length', 3);
 });
 
 test('Profile and Security are separate sections of one card each, every card is as wide as its section, and no field is wider than 448px', function (int $width) {

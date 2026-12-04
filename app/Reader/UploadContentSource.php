@@ -15,6 +15,7 @@ use App\Reader\Archives\MobiInspector;
 use App\Reader\Archives\UnsafeArchive;
 use App\Reader\Cbz\CbrConverter;
 use App\Reader\Cbz\CbzExtractor;
+use App\Reader\Uploads\UploadQuota;
 use finfo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,7 @@ class UploadContentSource
         private readonly MobiInspector $mobis,
         private readonly CbzExtractor $comics,
         private readonly CbrConverter $converter,
+        private readonly UploadQuota $quota,
     ) {}
 
     /**
@@ -104,9 +106,8 @@ class UploadContentSource
         }
 
         $quotaMb = (float) config('bookflix.reader.upload.quota_mb');
-        $used = (int) ContentSource::query()->where('access_type', AccessType::UserOwned)->where('owner_user_id', $user->id)->sum('byte_size');
 
-        if ($used + $size > $quotaMb * 1048576) {
+        if ($this->quota->used($user) + $size > $this->quota->limit()) {
             throw $this->refuse(__('This file would take you over your :size of storage.', ['size' => $quotaMb >= 1024 ? rtrim(rtrim(number_format($quotaMb / 1024, 1), '0'), '.').' GB' : $quotaMb.' MB']));
         }
 

@@ -304,7 +304,12 @@ test('readers who opted out of personalization can upload like anyone else', fun
         ->and(uploadBook($this->user, $this->media, upFileOf(upPdfBytes(), 'p.pdf')))->toBeInstanceOf(ContentSource::class);
 });
 
-test('the eleventh attempt in an hour is refused, refused attempts included', function () {
+test('the hourly limit is 50 attempts and a selection holds at most 25 files (P7-R6)', function () {
+    expect(config('bookflix.reader.upload.per_hour'))->toBe(50)->and(config('bookflix.reader.upload.max_batch'))->toBe(25);
+});
+
+test('the attempt past the hourly limit is refused, refused attempts included', function () {
+    config(['bookflix.reader.upload.per_hour' => 10]);
     RateLimiter::clear('reader-upload:'.$this->user->id);
 
     for ($i = 0; $i < 9; $i++) {
