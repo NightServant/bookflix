@@ -131,6 +131,20 @@ it('retries a 429 once after retry-after and then gives up', function () {
     Sleep::assertSequence([Sleep::for(5)->seconds()]);
 });
 
+it('names the provider\'s own error line in the reason, so a daily cap and a busy model can be told apart', function () {
+    $limited = ['error' => ['code' => 429, 'message' => 'Rate limit exceeded: free-models-per-day.']];
+    Http::fakeSequence()->push($limited, 429)->push($limited, 429);
+
+    expect(fn () => llm()->complete(llmRequest()))->toThrow(LlmUnavailable::class, 'The AI service answered HTTP 429. Rate limit exceeded: free-models-per-day.');
+});
+
+it('adds the upstream model\'s own reason a router passes along', function () {
+    $busy = ['error' => ['code' => 429, 'message' => 'Provider returned error', 'metadata' => ['raw' => 'model is temporarily rate-limited upstream.']]];
+    Http::fakeSequence()->push($busy, 429)->push($busy, 429);
+
+    expect(fn () => llm()->complete(llmRequest()))->toThrow(LlmUnavailable::class, 'The AI service answered HTTP 429. Provider returned error model is temporarily rate-limited upstream.');
+});
+
 it('succeeds when the retry after a 429 or 5xx works', function (int $status) {
     Http::fakeSequence()->push('', $status)->push(llmAnswer());
 
@@ -231,9 +245,12 @@ it('keeps the api key out of exceptions and logs', function () {
             ->and((string) $exception)->not->toContain('sk-secret-key-123');
     }
 
+    // The one line a failure leaves names the reason, never the key.
     Log::shouldNotHaveReceived('debug');
     Log::shouldNotHaveReceived('info');
-    Log::shouldNotHaveReceived('warning');
+    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $message === 'AI call failed'
+        && $context['reason'] === 'The AI service answered HTTP 500.'
+        && ! str_contains((string) json_encode($context), 'sk-secret-key-123'));
     Log::shouldNotHaveReceived('error');
 });
 
