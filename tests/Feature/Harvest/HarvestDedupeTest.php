@@ -2,13 +2,11 @@
 
 use App\Enums\ContentStatus;
 use App\Harvest\DuplicateOf;
-use App\Harvest\Enums\FileStatus;
 use App\Harvest\Enums\RecordState;
 use App\Harvest\HarvestDeduplicator;
 use App\Harvest\HarvestEnricher;
 use App\Harvest\HarvestPipeline;
 use App\Harvest\Jobs\RunHarvest;
-use App\Harvest\Models\HarvestFile;
 use App\Harvest\Models\RawRecord;
 use App\Models\ContentSource;
 use App\Models\ExternalSource;
@@ -27,36 +25,12 @@ beforeEach(function () {
 });
 
 /**
- * A harvested record with a downloaded file, in the given state.
- *
  * @param  list<string>  $creators
  * @param  list<string>  $isbns
  */
 function harvestedRecord(string $title, RecordState $state, ?string $sha = null, array $creators = ['Ada Example'], array $isbns = [], string $externalId = ''): RawRecord
 {
-    $source = HarvestTesting::approvedSource('demo-'.fake()->unique()->numberBetween(1, 1_000_000));
-    $record = RawRecord::factory()->for($source)->create([
-        'external_id' => $externalId !== '' ? $externalId : (string) fake()->unique()->numberBetween(1, 1_000_000),
-        'state' => $state,
-        'payload' => [
-            'provider' => 'demo',
-            'record' => ['title' => $title],
-            'source_url' => null,
-            'file' => ['url' => 'https://library.example/a.epub', 'format' => 'epub', 'expected_sha256' => null],
-            'rights' => ['text' => 'Public domain in the USA.', 'evidence_url' => null, 'jurisdiction' => 'US'],
-            'normalized' => [
-                'title' => $title,
-                'creators' => $creators,
-                'isbns' => $isbns,
-                'media_type' => 'novel',
-                'year' => null,
-                'dedupe_key' => HarvestDeduplicator::key($title, $creators),
-            ],
-        ],
-    ]);
-    HarvestFile::factory()->for($record, 'rawRecord')->create(['status' => FileStatus::Downloaded, 'sha256' => $sha ?? hash('sha256', $title.random_bytes(8)), 'bytes' => 100, 'storage_key' => 'raw/demo/'.$record->id.'.epub']);
-
-    return $record->fresh(['file', 'source']);
+    return HarvestTesting::harvested($title, $state, $sha, $creators, $isbns, $externalId);
 }
 
 function readyRecord(string $title, ?string $sha = null, array $creators = ['Ada Example'], array $isbns = []): RawRecord

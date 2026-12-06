@@ -2,7 +2,9 @@
 
 namespace App\Harvest\Models;
 
+use App\Catalog\Data\ProviderRecord;
 use App\Harvest\Enums\RecordState;
+use Carbon\CarbonImmutable;
 use Database\Factories\Harvest\RawRecordFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -92,5 +94,21 @@ class RawRecord extends Model
     public function promotion(): HasOne
     {
         return $this->hasOne(Promotion::class);
+    }
+
+    /**
+     * The source's own record as the provider gave it, rebuilt from the stored payload: what the adapter and the catalogue import read.
+     */
+    public function providerRecord(): ProviderRecord
+    {
+        $payload = $this->payload;
+
+        return new ProviderRecord(
+            provider: is_string($payload['provider'] ?? null) ? $payload['provider'] : $this->loadMissing('source')->source->adapter,
+            externalId: $this->external_id,
+            payload: is_array($payload['record'] ?? null) ? $payload['record'] : [],
+            sourceUrl: is_string($payload['source_url'] ?? null) ? $payload['source_url'] : null,
+            fetchedAt: CarbonImmutable::parse($this->fetched_at),
+        );
     }
 }

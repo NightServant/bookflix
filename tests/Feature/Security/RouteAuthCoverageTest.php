@@ -28,6 +28,7 @@ function authCoveragePublic(): array
         ['name', 'reader.show', 'the reader (P7-R13): a guest opens only a verified public-domain file (ContentAccessGate), else is sent to sign in; a signed-in account still needs `verified.signed-in` and `reader`'],
         ['name', 'reader.stream', 'a file (P7-R13): signed, short-lived, bound to the reader or to a guest\'s session hash, the gate asked again; guests throttled per address'],
         ['name', 'reader.page', 'a comic page (P7-R13): the same signature, binding, gate and guest throttle as `reader.stream`'],
+        ['name', 'internal.harvest.*', 'the internal harvest API (Task 8.7): no session; every route carries `harvest.token` (the service bearer token, compared with hash_equals, 503 while none is set) after `throttle:60,1`, which InternalApiTest checks'],
         ['name', 'login', 'guest sign-in form'],
         ['name', 'login.store', 'sign-in; throttled by the `login` limiter'],
         ['name', 'register', 'guest sign-up form'],

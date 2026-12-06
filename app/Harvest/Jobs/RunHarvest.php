@@ -20,7 +20,6 @@ use App\Harvest\Models\RawRecord;
 use App\Harvest\Models\Source;
 use App\Harvest\Politeness;
 use App\Harvest\SourceRefused;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -289,7 +288,7 @@ final class RunHarvest implements ShouldBeUnique, ShouldQueue
                     }
 
                     try {
-                        $rights = $adapter->rights($this->providerRecord($record));
+                        $rights = $adapter->rights($record->providerRecord());
                     } catch (RateLimitedByProvider|ProviderUnavailable $exception) {
                         $counts['failed']++;
                         Log::warning('A harvested record\'s rights could not be read; it waits for the next run.', ['record' => $record->id, 'error' => $exception->getMessage()]);
@@ -377,19 +376,6 @@ final class RunHarvest implements ShouldBeUnique, ShouldQueue
     private function validators(array $incremental): array
     {
         return array_filter(array_intersect_key($incremental, array_flip(['etag', 'last_modified'])), is_string(...));
-    }
-
-    private function providerRecord(RawRecord $record): ProviderRecord
-    {
-        $payload = $record->payload;
-
-        return new ProviderRecord(
-            provider: is_string($payload['provider'] ?? null) ? $payload['provider'] : $record->loadMissing('source')->source->adapter,
-            externalId: $record->external_id,
-            payload: is_array($payload['record'] ?? null) ? $payload['record'] : [],
-            sourceUrl: is_string($payload['source_url'] ?? null) ? $payload['source_url'] : null,
-            fetchedAt: CarbonImmutable::parse($record->fetched_at),
-        );
     }
 
     /**

@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * A harvested record copied into the catalogue (brief F5 `promotions`). `bookflix_media_id` and `promoted_by` name rows of the app's database by
- * number only; `promoted_by` is null for a system promotion (auto-approve), which leaves the reading file unverified (P8-R12).
+ * number only; `promoted_by` is null for a system promotion (auto-approve), which leaves the reading file unverified (P8-R15).
  *
  * @property int $id
  * @property int $raw_record_id
