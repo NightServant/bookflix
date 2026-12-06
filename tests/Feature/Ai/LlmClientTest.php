@@ -234,6 +234,16 @@ it('records usage per user and feature including cached tokens', function () {
         ->and([$usage->input_tokens, $usage->output_tokens, $usage->cached_input_tokens])->toBe([120, 30, 100]);
 });
 
+it('skips the budget when asked, so an assistant answer under way finishes', function () {
+    $user = User::factory()->create();
+    config()->set('bookflix.ai.daily_token_cap', 100);
+    AiUsage::factory()->create(['user_id' => $user->id, 'input_tokens' => 500]);
+    Http::fake(['*' => Http::response(llmAnswer())]);
+
+    expect(fn () => llm()->complete(llmRequest(['user' => $user])))->toThrow(LlmUnavailable::class)
+        ->and(llm()->complete(llmRequest(['user' => $user, 'checkBudget' => false]))->text)->toBe('hello');
+});
+
 it('keeps the api key out of exceptions and logs', function () {
     Log::spy();
     Http::fake(['*' => Http::response('boom', 500)]);

@@ -53,6 +53,30 @@ export default function (Alpine) {
         count: 0,
         reading: false,
         notice: '',
+        busy: false,
+
+        // Sends the field and empties it at once. send() empties `message` only once the text is sent, so when it is not (a limit, an
+        // outage, a message too long) the text comes back to be sent again (P11-R23). A second Enter while one is on its way does nothing.
+        async submit() {
+            if (this.busy) return;
+
+            const input = this.$refs.input;
+            this.busy = true;
+            this.pending = input.value.trim();
+            input.value = '';
+            this.count = 0;
+
+            try {
+                await this.$wire.send();
+            } finally {
+                this.busy = false;
+
+                if (this.$wire.message !== '') {
+                    input.value = this.$wire.message;
+                    this.count = input.value.length;
+                }
+            }
+        },
 
         settle(focus) {
             this.$nextTick(() => {

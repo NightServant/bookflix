@@ -70,6 +70,17 @@
 
     @unless ($showArchived)
         <div class="mt-3 shrink-0 border-t border-hairline pt-2">
+            {{-- The Usage page, with today's share of the reader's AI limit beside it. --}}
+            <a
+                href="{{ route('assistant.usage') }}"
+                wire:navigate
+                data-test="usage-link"
+                @if ($usageOpen) aria-current="page" @endif
+                class="focus-ring inline-flex min-h-11 w-full items-center gap-2 rounded-control px-3 text-meta text-ink-subtle hover:bg-surface-card hover:text-ink aria-[current=page]:bg-surface-card aria-[current=page]:text-ink"
+            >
+                <flux:icon name="chart-bar" variant="micro" class="size-4" />{{ __('Usage') }}
+                <span class="ms-auto tabular-nums">{{ __(':percent% today', ['percent' => $usageToday]) }}</span>
+            </a>
             <button type="button" wire:click="toggleArchived" class="focus-ring inline-flex min-h-11 w-full items-center gap-2 rounded-control px-3 text-meta text-ink-subtle hover:bg-surface-card hover:text-ink">
                 <flux:icon name="archive-box" variant="micro" class="size-4" />{{ __('Archived') }}
             </button>

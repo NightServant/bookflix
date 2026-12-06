@@ -804,6 +804,22 @@ select:focus[data-flux-control] {
     }
 }
 
+/* The Usage page's meters fill in once from the left as the page opens; under reduced motion they show at their value. */
+.usage-fill {
+    transform-origin: left;
+    animation: usage-fill 700ms var(--ease-out-bookflix) both;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+@keyframes usage-fill {
+    from {
+        transform: scaleX(0);
+    }
+}
+
 .assistant-typing::after {
     content: '';
     display: inline-block;

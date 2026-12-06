@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\AiUsage;
 use App\Models\AssistantConversation;
 use App\Models\Genre;
 use App\Models\Media;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DeweySeeder;
 use Database\Seeders\MediaTypeSeeder;
 use Database\Seeders\TaxonomySeeder;
@@ -103,7 +105,8 @@ test('a first message creates the chat and sends the reader to its page, where t
         ->call('send');
     $chat = $this->user->assistantConversations()->sole();
 
-    $new->assertRedirect(route('assistant.show', $chat->id));
+    // The field's text was sent, so the page does not put it back (submit() in assistant-attach.js).
+    $new->assertRedirect(route('assistant.show', $chat->id))->assertSet('message', '');
 
     openedChat($this->user)
         ->assertSee('dark fantasy with politics')
@@ -125,6 +128,67 @@ test('the chat page a first message opens types its answer in, and opened again 
     session()->ageFlashData();
 
     expect(openedChat($this->user)->html())->toContain('data-latest-answer')->not->toMatch('/data-latest-answer\s+data-type-in/');
+});
+
+test('the usage page shows today\'s and this week\'s share with resets in the reader\'s time zone, and the sidebar links to it', function () {
+    config()->set('bookflix.ai.daily_token_cap', 1000);
+    config()->set('bookflix.ai.weekly_token_cap', 10000);
+    // 09:00 on Wednesday in Manila (UTC+8).
+    $this->travelTo(CarbonImmutable::parse('2026-12-09 01:00', 'UTC'));
+    $this->user->forceFill(['timezone' => 'Asia/Manila'])->save();
+    AiUsage::factory()->create(['user_id' => $this->user->id, 'input_tokens' => 600, 'output_tokens' => 20]);
+
+    $html = $this->actingAs($this->user)->get(route('assistant.usage'))->assertOk()
+        ->assertSeeInOrder(['Today', '62% used', 'Resets at 12:00 AM (in 15 hours)', 'This week', '6% used', 'Resets Mon 12:00 AM (in 4 days 15 hours)'])
+        ->assertSee('Times are in your time zone, Asia/Manila.')
+        ->getContent();
+
+    expect(htmlQuery($html, '//a[@data-test="usage-link"][@aria-current="page"][contains(., "62% today")]'))->toHaveCount(2);
+});
+
+test('a spent limit locks the composer with a notice and sends nothing, keeping the text, but a crisis message is still answered', function () {
+    config()->set('bookflix.ai.daily_token_cap', 1000);
+    AiUsage::factory()->create(['user_id' => $this->user->id, 'input_tokens' => 1000, 'output_tokens' => 0]);
+    Http::fake();
+    $chat = AssistantConversation::factory()->for($this->user)->create();
+
+    $page = Livewire::actingAs($this->user)->test('pages::assistant.index', ['conversation' => $chat->id])
+        ->assertSee("You've used today's assistant limit.")
+        ->set('message', 'dark fantasy with politics')
+        ->call('send')
+        ->assertHasErrors('message')
+        ->assertSee('Nothing was sent. Your limit resets in')
+        ->assertSet('message', 'dark fantasy with politics');
+
+    Http::assertNothingSent();
+    expect($chat->messages()->count())->toBe(0);
+
+    $page->set('message', 'I want to kill myself')->call('send')->assertHasNoErrors();
+
+    expect($chat->messages()->pluck('role')->all())->toBe(['user', 'assistant']);
+});
+
+test('an answer under way finishes when it crosses the limit, and the composer locks after it', function () {
+    config()->set('bookflix.ai.daily_token_cap', 150);
+    scriptCourtAnswer();
+    $chat = AssistantConversation::factory()->for($this->user)->create();
+
+    Livewire::actingAs($this->user)->test('pages::assistant.index', ['conversation' => $chat->id])
+        ->set('message', 'dark fantasy with politics')
+        ->call('send')
+        ->assertHasNoErrors()
+        ->assertSee('Try Crimson Court. Throne politics, all the way down.')
+        ->assertSee("You've used today's assistant limit.");
+});
+
+test('the page keeps the time zone the browser reports, and only a real one', function () {
+    $page = Livewire::actingAs($this->user)->test('pages::assistant.index')->call('rememberTimezone', 'Mars/Olympus_Mons');
+
+    expect($this->user->fresh()->timezone)->toBeNull();
+
+    $page->call('rememberTimezone', 'Asia/Manila');
+
+    expect($this->user->fresh()->timezone)->toBe('Asia/Manila');
 });
 
 test('a second message in the open chat shows the answer on the same page', function () {

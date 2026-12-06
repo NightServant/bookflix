@@ -37,7 +37,9 @@ class LlmClient
             throw new LlmUnavailable('AI is not configured.');
         }
 
-        $this->budget->check($request->user, $request->feature);
+        if ($request->checkBudget) {
+            $this->budget->check($request->user, $request->feature);
+        }
 
         $body = $this->body($request, $model);
 
