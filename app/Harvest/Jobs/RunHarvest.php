@@ -7,11 +7,13 @@ use App\Catalog\Data\ProviderRecord;
 use App\Catalog\Providers\ProviderUnavailable;
 use App\Catalog\Providers\RateLimitedByProvider;
 use App\Harvest\Contracts\HarvestAdapter;
+use App\Harvest\Enums\FileStatus;
 use App\Harvest\Enums\RecordState;
 use App\Harvest\HarvestAdapters;
 use App\Harvest\HarvestStore;
 use App\Harvest\LicenseGate;
 use App\Harvest\MissingHarvestContact;
+use App\Harvest\Models\HarvestFile;
 use App\Harvest\Models\HarvestRun;
 use App\Harvest\Models\RawRecord;
 use App\Harvest\Models\Source;
@@ -130,6 +132,7 @@ final class RunHarvest implements ShouldBeUnique, ShouldQueue
     private function run(Source $source, HarvestAdapter $adapter, HarvestRun $run): void
     {
         $counts = self::NO_COUNTS;
+        $this->requeueStaleDownloads($source);
         $capped = $this->gate($source, $adapter, $counts);
         $finished = $this->walk($source, $adapter, $run, $counts);
         $capped = $this->gate($source, $adapter, $counts) || $capped;
@@ -305,6 +308,24 @@ final class RunHarvest implements ShouldBeUnique, ShouldQueue
             });
 
         return $capped;
+    }
+
+    /**
+     * A file still queued an hour after it was last touched lost its job (a worker died, or the source could not run at the time): queue it
+     * again. The job is unique per record, so one already waiting is not doubled.
+     */
+    private function requeueStaleDownloads(Source $source): void
+    {
+        $stale = HarvestFile::query()
+            ->whereIn('raw_record_id', RawRecord::query()->select('id')->where('source_id', $source->id))
+            ->where('status', FileStatus::Queued->value)
+            ->where('updated_at', '<', now()->subHour())
+            ->pluck('raw_record_id');
+
+        foreach ($stale as $recordId) {
+            HarvestFile::query()->where('raw_record_id', $recordId)->update(['updated_at' => now()]);
+            DownloadHarvestFile::dispatch((int) $recordId);
+        }
     }
 
     /**
