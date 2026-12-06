@@ -103,6 +103,24 @@ return [
         // own role (`pgsql`) cannot change the schema (database/sql/app-role.sql, docs/SECURITY.md). Every DB_OWNER_* setting falls back to its `pgsql` value, so
         // local development and CI, which use one role for everything, change nothing. In production DB_OWNER_HOST is Neon's direct (unpooled) host.
         // A URL overrides the separate host and user settings, so when DB_URL is set, set DB_OWNER_URL too (or the owner connection inherits the app's URL).
+        // The harvester's own database (D2-2): sources, raw records, files and licence evidence, never joined with the app's tables. Local-first on the same
+        // server (database `bookflix_harvest`); moving it to its own Neon project is a change of these HARVEST_DB_* values only. Its migrations live in
+        // database/migrations/harvest and run with `php artisan migrate --database=harvest --path=database/migrations/harvest`.
+        'harvest' => [
+            'driver' => 'pgsql',
+            'url' => env('HARVEST_DB_URL'),
+            'host' => env('HARVEST_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('HARVEST_DB_PORT', env('DB_PORT', '5432')),
+            'database' => env('HARVEST_DB_DATABASE', 'bookflix_harvest'),
+            'username' => env('HARVEST_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('HARVEST_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('HARVEST_DB_SSLMODE', env('DB_SSLMODE', 'prefer')),
+        ],
+
         'pgsql_owner' => [
             'driver' => 'pgsql',
             'url' => env('DB_OWNER_URL', env('DB_URL')),

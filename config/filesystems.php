@@ -64,6 +64,23 @@ return [
             'report' => false,
         ],
 
+        // The harvester's raw files (D2-2): downloads, and the quarantine for files that failed a check (kept, never served). Private, with no URL; local by
+        // default, or its own bucket with HARVEST_RAW_DRIVER=s3 and the HARVEST_AWS_* values.
+        'harvest-raw' => [
+            'driver' => env('HARVEST_RAW_DRIVER', 'local'),
+            'root' => storage_path('app/harvest-raw'),
+            'key' => env('HARVEST_AWS_ACCESS_KEY_ID'),
+            'secret' => env('HARVEST_AWS_SECRET_ACCESS_KEY'),
+            'region' => env('HARVEST_AWS_DEFAULT_REGION'),
+            'bucket' => env('HARVEST_AWS_BUCKET'),
+            'endpoint' => env('HARVEST_AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('HARVEST_AWS_USE_PATH_STYLE_ENDPOINT', true),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

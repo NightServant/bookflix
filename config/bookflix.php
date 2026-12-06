@@ -968,4 +968,42 @@ return [
         ['name' => 'calibre', 'url' => 'https://calibre-ebook.com', 'platforms' => 'Windows, macOS, Linux', 'good_for' => 'Organizing and converting a library (ignore its download plugins)'],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Harvest (Phase 8, brief F3 to F5)
+    |--------------------------------------------------------------------------
+    |
+    | The harvester fetches public-domain and openly licensed books from vetted
+    | sources into its own database (connection `harvest`) and private disk
+    | (`harvest-raw`), and hands ready items to an admin's Verify click. Every
+    | switch starts off: nothing runs until HARVEST_ENABLED=true AND the owner
+    | has approved a source with `php artisan harvest:approve` (no other path
+    | approves one). `auto_approve` never publishes an unscanned file (D2-12).
+    | `service_token` guards the internal API; it is set in the environment
+    | only, never in a file. `api_url` null means the admin screen reads the
+    | harvest database in process; set it when the harvester runs elsewhere.
+    | `breaker_threshold` failed runs in a row pause a source. The default caps
+    | apply to a source whose own `max_files` / `max_bytes` are unset.
+    |
+    */
+
+    'harvest' => [
+        'enabled' => (bool) env('HARVEST_ENABLED', false),
+        'contact_email' => env('HARVEST_CONTACT_EMAIL'),
+        'service_token' => env('HARVEST_SERVICE_TOKEN'),
+        'api_url' => env('HARVEST_API_URL'),
+        'auto_approve' => (bool) env('HARVEST_AUTO_APPROVE', false),
+        'breaker_threshold' => 5,
+        'queue' => 'harvest',
+        'disk' => 'harvest-raw',
+        'max_file_mb' => 100,
+        'default_caps' => ['files' => 50, 'bytes_mb' => 2048],
+        // TODO(owner): the storage price per GB a month, once the harvest bucket is chosen; the run report says "storage price not set" until then.
+        'storage_price_per_gb_month' => null,
+        'adapters' => [],
+        'license_policies' => [],
+        'excluded_hosts' => [],
+        'excluded_names' => [],
+    ],
+
 ];

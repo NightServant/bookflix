@@ -31,6 +31,17 @@
         <env name="DB_USERNAME" value="postgres"/>
         <env name="DB_PASSWORD" value="postgres"/>
         <env name="DB_URL" value=""/>
+        <!-- The harvest connection's own test database (created by hand locally and by a CI step); the harvester stays off whatever a local .env says. -->
+        <env name="HARVEST_DB_HOST" value="127.0.0.1"/>
+        <env name="HARVEST_DB_PORT" value="5432"/>
+        <env name="HARVEST_DB_DATABASE" value="bookflix_harvest_test"/>
+        <env name="HARVEST_DB_USERNAME" value="postgres"/>
+        <env name="HARVEST_DB_PASSWORD" value="postgres"/>
+        <env name="HARVEST_DB_URL" value=""/>
+        <env name="HARVEST_ENABLED" value="false" force="true"/>
+        <env name="HARVEST_AUTO_APPROVE" value="false" force="true"/>
+        <env name="HARVEST_API_URL" value="(null)" force="true"/>
+        <env name="HARVEST_SERVICE_TOKEN" value="(null)" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

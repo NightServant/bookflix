@@ -73,6 +73,17 @@ return [
             'after_commit' => false,
         ],
 
+        // The Horizon `harvest` supervisor's connection: the same Redis list as `redis` (jobs are pushed there on queue `harvest`), but a job is
+        // only handed out again after 660 seconds, longer than the supervisor's 600-second timeout, so a long run is never started twice.
+        'harvest' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'harvest',
+            'retry_after' => 660,
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],
