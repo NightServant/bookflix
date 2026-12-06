@@ -144,6 +144,7 @@ test('with no outside reviews the section is left out', function () {
 
 test('ratings show Bookflix readers out of ten and each site in its own scale', function () {
     ExternalSource::query()->updateOrCreate(['key' => 'anilist'], ExternalSource::factory()->make(['key' => 'anilist', 'name' => 'AniList'])->getAttributes());
+    ExternalSource::query()->updateOrCreate(['key' => 'hardcover'], ExternalSource::factory()->make(['key' => 'hardcover', 'name' => 'Hardcover'])->getAttributes());
     Rating::factory()->create(['media_id' => $this->media->id, 'score' => 8]);
     Rating::factory()->create(['media_id' => $this->media->id, 'score' => 9]);
     ExternalRating::factory()->create(['media_id' => $this->media->id, 'source' => 'anilist', 'score' => 72, 'votes' => 2301]);
@@ -152,9 +153,29 @@ test('ratings show Bookflix readers out of ten and each site in its own scale', 
 
     storyReviews($this->media)
         ->assertSee('8.5 / 10')->assertSee('2 ratings')
-        ->assertSee('72 / 100')->assertSee('2,301 ratings')
-        ->assertSee('4.1 / 5')
+        ->assertSee('72 / 100 on AniList (2,301 ratings)')
+        ->assertSee('4.1 on Hardcover (12 ratings)')->assertDontSee('4.1 / 5')
+        ->assertSee('Rated 4.1 out of 5 on Hardcover, from 12 ratings.')
         ->assertSee('Each site’s own scale. Updated monthly.');
+});
+
+test('an outside rating reads "4.1 on Open Library (2,345 ratings)", links to the source and stays out of the reader reviews', function () {
+    ExternalSource::query()->updateOrCreate(['key' => 'openlibrary'], ExternalSource::factory()->make(['key' => 'openlibrary', 'name' => 'Open Library'])->getAttributes());
+    ExternalRating::factory()->create(['media_id' => $this->media->id, 'source' => 'openlibrary', 'score' => 82, 'votes' => 2345, 'url' => 'https://openlibrary.org/works/OL1W']);
+    $this->actingAs($this->reader);
+
+    $html = storyReviews($this->media)->assertSee('4.1 on Open Library (2,345 ratings)')->html();
+
+    expect(htmlQuery($html, '//aside[@aria-label="Ratings"]//a[@href="https://openlibrary.org/works/OL1W"][@rel="noopener noreferrer nofollow ugc"]'))->toHaveCount(1)
+        ->and(htmlQuery($html, '//*[@data-section="reader-reviews"]//*[contains(., "on Open Library")]'))->toHaveCount(0);
+});
+
+test('an outside rating with no count of ratings reads as the value and the source alone', function () {
+    ExternalSource::query()->updateOrCreate(['key' => 'openlibrary'], ExternalSource::factory()->make(['key' => 'openlibrary', 'name' => 'Open Library'])->getAttributes());
+    ExternalRating::factory()->create(['media_id' => $this->media->id, 'source' => 'openlibrary', 'score' => 82, 'votes' => null]);
+    $this->actingAs($this->reader);
+
+    storyReviews($this->media)->assertSee('4.1 on Open Library')->assertDontSee('4.1 on Open Library (')->assertSee('Rated 4.1 out of 5 on Open Library.');
 });
 
 test('what readers say shows the summary once there are five reviews', function () {
