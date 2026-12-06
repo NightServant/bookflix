@@ -238,7 +238,7 @@ new #[Title('Story')] class extends Component {
 
     /**
      * The file this reader opens from the story: their own upload first, else a verified public-domain or licensed one. Null when there is none, and
-     * always for an account with no reader side (an admin).
+     * always for an account with no reader side (an admin). A guest gets a verified public-domain file only (the gate's guest rule, P7-R13).
      */
     #[Computed]
     public function readSource(): ?\App\Models\ContentSource
@@ -257,7 +257,7 @@ new #[Title('Story')] class extends Component {
     {
         $user = auth()->user();
 
-        if ($user === null || ! Gate::forUser($user)->allows('use-reader-side')) {
+        if ($user !== null && ! Gate::forUser($user)->allows('use-reader-side')) {
             return ['source' => null, 'links' => new Collection];
         }
 
@@ -265,7 +265,8 @@ new #[Title('Story')] class extends Component {
         $sources = \App\Models\ContentSource::query()->where('media_id', $this->media->id)->get();
         $source = $chooser->fromLoaded($user, $this->media, $sources);
 
-        return ['source' => $source, 'links' => $source === null ? $chooser->linksFrom($sources) : new Collection];
+        // A guest sees no links out, as before guests could read (Phase 6); only the file they may open.
+        return ['source' => $source, 'links' => $source === null && $user !== null ? $chooser->linksFrom($sources) : new Collection];
     }
 
     /**
@@ -292,6 +293,27 @@ new #[Title('Story')] class extends Component {
                 ? __('Continue reading · :percent%', ['percent' => ReadingProgress::label(floor($percent))])
                 : ($own ? __('Read your copy') : __('Start reading')),
         ];
+    }
+
+    /**
+     * The line under the red action for a file Bookflix hosts (P7-R9): where it is in the public domain when an admin recorded that, else its
+     * license, then a reminder that this holds where it says. Null for the reader's own upload and when there is nothing to read.
+     */
+    #[Computed]
+    public function readNotice(): ?string
+    {
+        $source = $this->readSource;
+
+        if ($source === null || ! in_array($source->access_type, [AccessType::PublicDomain, AccessType::Licensed], true)) {
+            return null;
+        }
+
+        $license = Str::squish((string) $source->license);
+        $where = $source->access_type === AccessType::PublicDomain && filled($source->jurisdiction)
+            ? __('Public domain in :place.', ['place' => $source->jurisdiction])
+            : ($license === '' ? '' : rtrim($license, '.').'.');
+
+        return ltrim($where.' '.__("Check your local laws if you're elsewhere."));
     }
 
     /**
@@ -436,6 +458,11 @@ new #[Title('Story')] class extends Component {
 
                     @if ($this->readAction && $this->readAction['own'])
                         <p class="mt-3 text-meta text-ink-muted">{{ __('Your uploaded copy. Only you can read it.') }}</p>
+                    @elseif ($this->readNotice)
+                        <p class="mt-3 text-meta text-ink-muted" data-test="read-notice">
+                            {{ $this->readNotice }}
+                            <a href="{{ route('help.reading-apps') }}" class="focus-ring rounded-control text-ink-subtle underline underline-offset-4 hover:text-ink">{{ __('See free reading apps') }}</a>
+                        </p>
                     @endif
 
                     @if ($neighbours)

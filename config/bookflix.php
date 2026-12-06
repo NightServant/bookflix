@@ -136,7 +136,8 @@ return [
     | and the ratio to its compressed size) so a zip bomb cannot harm the server;
     | `max_page_mb` refuses a single comic page whose declared size is above it.
     | `upload` caps a reader's own files (megabytes per format, a total quota and
-    | uploads per hour). `cbr` names the tools that unpack RAR comics, run with a
+    | uploads per hour); `mobi_mb` covers MOBI, AZW3 and KF8, and `fb2_mb` a
+    | FictionBook file, which is plain XML and so larger than its EPUB. `cbr` names the tools that unpack RAR comics, run with a
     | timeout. `fetch` caps a public-domain file downloaded from a provider.
     | `session_gap_minutes` is how long after a save the reader's next one still
     | belongs to the same reading session (one history row, one signal).
@@ -154,6 +155,8 @@ return [
     'reader' => [
         'disk' => env('BOOKFLIX_READER_DISK', 'local'),
         'url_ttl_minutes' => 10,
+        // Guests reading verified public-domain books (P7-R13): file and comic-page requests a minute, per address. Signed-in readers have 600.
+        'guest_per_minute' => 120,
         'session_gap_minutes' => 10,
         'archive' => [
             'max_entries' => 2000,
@@ -163,10 +166,14 @@ return [
         ],
         'upload' => [
             'epub_mb' => 100,
+            'mobi_mb' => 100,
+            'fb2_mb' => 50,
             'pdf_mb' => 200,
             'cbz_mb' => 500,
             'quota_mb' => 2048,
-            'per_hour' => 10,
+            // Attempts an hour, refused ones included (P7-R6: 50, so a batch fits); a selection holds at most `max_batch` files.
+            'per_hour' => 50,
+            'max_batch' => 25,
         ],
         'cbr' => [
             'unar_path' => env('BOOKFLIX_UNAR_PATH', 'unar'),
@@ -285,7 +292,7 @@ return [
         'operator_name' => env('BOOKFLIX_LEGAL_OPERATOR') ?: null,
         'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL') ?: 'bookflixadmin@gmail.com',
         'hosting_provider' => env('BOOKFLIX_LEGAL_HOSTING') ?: null,
-        'updated_at' => '2026-12-03',
+        'updated_at' => '2026-12-04',
 
         'collected' => [
             [
@@ -937,6 +944,28 @@ return [
         'vercel' => (bool) env('VERCEL_ANALYTICS', env('VERCEL', false)),
         'script' => env('VERCEL_ANALYTICS_SCRIPT', '/_vercel/insights/script.js'),
         'masked_paths' => ['/assistant/', '/collections/', '/email/verify/', '/reset-password/', '/exports/'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Reading apps
+    |--------------------------------------------------------------------------
+    |
+    | The free apps the public help page (/help/reading-apps, Task 7.6) lists,
+    | in this order. Each `url` is the project's own site and nothing else
+    | (tests/Feature/HelpReadingAppsTest.php holds the exact list). The text
+    | is English source text, translated where it is shown.
+    |
+    */
+
+    'reading_apps' => [
+        ['name' => 'Readest', 'url' => 'https://readest.com', 'platforms' => 'All platforms, including the web', 'good_for' => 'All-round EPUB and PDF reading'],
+        ['name' => 'Koodo Reader', 'url' => 'https://koodoreader.com', 'platforms' => 'All platforms', 'good_for' => 'Managing a personal EPUB and PDF library'],
+        ['name' => 'KOReader', 'url' => 'https://koreader.rocks', 'platforms' => 'E-ink devices, Android, Linux', 'good_for' => 'Reading on e-ink devices'],
+        ['name' => 'Foliate', 'url' => 'https://johnfactotum.github.io/foliate/', 'platforms' => 'Linux', 'good_for' => 'Clean EPUB reading on Linux'],
+        ['name' => 'Thorium Reader', 'url' => 'https://thoriumreader.com', 'platforms' => 'Windows, macOS, Linux', 'good_for' => 'Accessible EPUB reading'],
+        ['name' => 'Sumatra PDF', 'url' => 'https://sumatrapdfreader.org', 'platforms' => 'Windows', 'good_for' => 'Lightweight PDF, EPUB and CBZ reading'],
+        ['name' => 'calibre', 'url' => 'https://calibre-ebook.com', 'platforms' => 'Windows, macOS, Linux', 'good_for' => 'Organizing and converting a library (ignore its download plugins)'],
     ],
 
 ];

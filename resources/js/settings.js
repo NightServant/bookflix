@@ -3,7 +3,7 @@
  *
  * `settingsNav`: the sticky bar of section links marks the section being read with aria-current="true". One IntersectionObserver (never a scroll
  * listener) watches a band from 25% to 35% down the window; the first section in it is the current one. A short last section can never reach the
- * band, so a second observer on a line at the end of the sections marks the last one once the page is scrolled to its end; above the first
+ * band, so a second observer on a line at the end of the sections marks the last one once that line is in view or above it; above the first
  * section, the first one is marked. A click marks its section at once. On a phone the bar is a strip that scrolls sideways, and the current link is kept in view inside it.
  *
  * `settingToggle(ok)`: the line under a setting that saves on its own (<x-settings.toggle-status>). "Saved." fades after three seconds; an error
@@ -50,10 +50,15 @@ export default function settings(Alpine) {
             const end = document.querySelector('[data-settings-end]');
 
             if (end) {
-                this.end = new IntersectionObserver(([entry]) => {
-                    atEnd = entry.isIntersecting;
-                    update();
-                });
+                // The line counts while it is in view or anywhere above the window (on a phone the summary comes after the sections, so the end of the
+                // page is past it). The root reaches far above the window so that a jump from below the line to above it is still one crossing.
+                this.end = new IntersectionObserver(
+                    ([entry]) => {
+                        atEnd = entry.isIntersecting;
+                        update();
+                    },
+                    { rootMargin: '1000000px 0px 0px 0px' },
+                );
                 this.end.observe(end);
             }
         },

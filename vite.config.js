@@ -30,6 +30,32 @@ const foliateSandbox = () => ({
 });
 
 /**
+ * foliate-js 1.0.1 renders again on every resize and attribute change, even in the moment after the next section's iframe switches to its new
+ * document and before that document has a body; `render()` then calls `getComputedStyle(null)` and the reader logs an uncaught error (seen when a
+ * MOBI book turns to its next section). The section renders itself once it loads, so a render with no body yet is skipped. As above, a foliate-js
+ * update that changes the line stops the build.
+ */
+const foliateRenderGuard = () => ({
+    name: 'bookflix:foliate-render-guard',
+    enforce: 'pre',
+    transform(code, id) {
+        const file = id.split('?')[0].replace(/\\/g, '/');
+
+        if (!/\/node_modules\/foliate-js\/paginator\.js$/.test(file)) {
+            return null;
+        }
+
+        const line = 'render() {\n        if (!this.#view) return\n';
+
+        if (!code.includes(line)) {
+            this.error(`foliate-js render() line not found in ${file}: review the update.`);
+        }
+
+        return { code: code.replace(line, 'render() {\n        if (!this.#view?.document?.body) return\n'), map: null };
+    },
+});
+
+/**
  * pdf.js loads its optional data on demand: the WebAssembly decoders (JPEG 2000, JBIG2, ICC colour), the CJK character maps and the standard fonts.
  * They are copied to `build/pdfjs/` under their own names (pdf.js asks for them by name, so no hashes), next to the worker, same origin.
  */
@@ -65,6 +91,7 @@ export default defineConfig({
         }),
         tailwindcss(),
         foliateSandbox(),
+        foliateRenderGuard(),
         pdfjsData(),
     ]),
     // foliate-js must go through the sandbox transform above under `vite dev` too, so it is not pre-bundled.

@@ -37,6 +37,8 @@ new #[Title('Reading files')] class extends AdminTablePage {
 
     public string $rightsHolder = '';
 
+    public string $jurisdiction = '';
+
     public function boot(): void
     {
         Gate::authorize('access-admin');
@@ -143,6 +145,7 @@ new #[Title('Reading files')] class extends AdminTablePage {
         $this->verifying = $source->id;
         $this->license = $source->license;
         $this->rightsHolder = (string) $source->rights_holder;
+        $this->jurisdiction = (string) $source->jurisdiction;
         $this->resetErrorBag();
 
         Flux::modal('verify-content')->show();
@@ -154,9 +157,9 @@ new #[Title('Reading files')] class extends AdminTablePage {
 
         $source = $this->listed()->with('media:id,title')->findOrFail($this->verifying);
 
-        $verify->handle($source, auth()->user(), $this->license, $this->rightsHolder === '' ? null : $this->rightsHolder);
+        $verify->handle($source, auth()->user(), $this->license, $this->rightsHolder === '' ? null : $this->rightsHolder, $this->jurisdiction);
 
-        $this->reset('verifying', 'license', 'rightsHolder');
+        $this->reset('verifying', 'license', 'rightsHolder', 'jurisdiction');
         unset($this->sources, $this->stats);
 
         Flux::modal('verify-content')->close();
@@ -312,6 +315,8 @@ new #[Title('Reading files')] class extends AdminTablePage {
 
             <flux:textarea wire:model="license" :label="__('License')" rows="4" maxlength="2000" required />
             <flux:input wire:model="rightsHolder" :label="__('Rights holder (optional)')" maxlength="255" autocomplete="off" />
+            {{-- TODO(owner): fill jurisdiction on existing Standard Ebooks and Gutenberg rows --}}
+            <flux:input wire:model="jurisdiction" :label="__('Jurisdiction')" :description:trailing="__('Where this file is in the public domain or licensed, for example the United States. Leave blank if unknown.')" maxlength="120" autocomplete="off" />
 
             <div class="flex flex-wrap justify-end gap-3">
                 <flux:modal.close>

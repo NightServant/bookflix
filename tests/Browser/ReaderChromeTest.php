@@ -88,6 +88,102 @@ test('the settings change the book and are kept on this device', function () {
         ->assertAttribute('[data-reader-option="theme:sepia"]', 'aria-checked', 'true');
 });
 
+test('Light theme paints the book pale, is kept on reload, and Sepia and Dark still work', function () {
+    $background = "getComputedStyle({$this->doc}.body).backgroundColor";
+
+    $page = visit(($this->read)(), $this->desktop)->waitForText('Chapter 1 of 2')->wait(0.4);
+
+    $page->click('[data-reader=settings-button]')->wait(0.3)->click('[data-reader-option="theme:light"]')->wait(0.6)
+        ->assertScript($background, 'rgb(246, 244, 239)')
+        ->assertScript("getComputedStyle({$this->doc}.body).color", 'rgb(28, 28, 28)')
+        ->assertScript("getComputedStyle({$this->doc}.documentElement).colorScheme", 'light')
+        ->assertAttribute('[data-reader-option="theme:light"]', 'aria-checked', 'true')
+        ->assertScript('JSON.parse(localStorage.getItem("bookflix.reader.settings")).theme', 'light');
+
+    $page->script('location.reload()');
+    $page->wait(3)->waitForText('Chapter 1 of 2')->wait(0.8)->assertScript($background, 'rgb(246, 244, 239)');
+
+    $page->script('window.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse" }))');
+    $page->click('[data-reader=settings-button]')->wait(0.3)
+        ->click('[data-reader-option="theme:sepia"]')->wait(0.6)->assertScript($background, 'rgb(33, 28, 20)')
+        ->click('[data-reader-option="theme:dark"]')->wait(0.6)->assertScript($background, 'rgb(10, 10, 10)')
+        ->assertScript("getComputedStyle({$this->doc}.documentElement).colorScheme", 'dark');
+});
+
+test('the theme choices answer the arrow keys in a cycle of three', function () {
+    $page = visit(($this->read)(), $this->desktop)->waitForText('Chapter 1 of 2')->wait(0.4);
+
+    $page->click('[data-reader=settings-button]')->wait(0.3)->script('document.querySelector(\'[data-reader-option="theme:dark"]\').focus()');
+
+    $page->keys('[data-reader-option="theme:dark"]', 'ArrowRight')->wait(0.2)->assertAttribute('[data-reader-option="theme:sepia"]', 'aria-checked', 'true')
+        ->assertScript('document.activeElement.dataset.readerOption', 'theme:sepia');
+    $page->keys('[data-reader-option="theme:sepia"]', 'ArrowRight')->wait(0.2)->assertAttribute('[data-reader-option="theme:light"]', 'aria-checked', 'true');
+    $page->keys('[data-reader-option="theme:light"]', 'ArrowRight')->wait(0.2)->assertAttribute('[data-reader-option="theme:dark"]', 'aria-checked', 'true');
+    $page->keys('[data-reader-option="theme:dark"]', 'ArrowLeft')->wait(0.2)->assertAttribute('[data-reader-option="theme:light"]', 'aria-checked', 'true');
+});
+
+test('Margins change the gap around the text and are kept', function (string $margin, string $gap) {
+    $page = visit(($this->read)(), $this->desktop)->waitForText('Chapter 1 of 2')->wait(0.4);
+
+    // Another margin first, so choosing Normal (the default) is a change that gets stored.
+    $page->click('[data-reader=settings-button]')->wait(0.3)
+        ->click('[data-reader-option="margin:'.($margin === 'wide' ? 'narrow' : 'wide').'"]')->wait(0.3)
+        ->click('[data-reader-option="margin:'.$margin.'"]')->wait(0.4)
+        ->assertScript('document.querySelector("foliate-view").renderer.getAttribute("gap")', $gap)
+        ->assertScript('JSON.parse(localStorage.getItem("bookflix.reader.settings")).margin', $margin)
+        ->assertAttribute('[data-reader-option="margin:'.$margin.'"]', 'aria-checked', 'true');
+
+    $page->script('location.reload()');
+    $page->wait(3)->waitForText('Chapter 1 of 2')->wait(0.8)
+        ->assertScript('document.querySelector("foliate-view").renderer.getAttribute("gap")', $gap);
+})->with([['narrow', '4%'], ['normal', '8%'], ['wide', '14%']]);
+
+test('on a phone the margins are 3%, 6% and 10%, and Normal is the default', function () {
+    $gap = 'document.querySelector("foliate-view").renderer.getAttribute("gap")';
+
+    $page = visit(($this->read)(), $this->phone)->waitForText('Chapter 1 of 2')->wait(0.4)->assertScript($gap, '6%');
+
+    $page->click('[data-reader=settings-button]')->wait(0.3)
+        ->click('[data-reader-option="margin:narrow"]')->wait(0.4)->assertScript($gap, '3%')
+        ->click('[data-reader-option="margin:wide"]')->wait(0.4)->assertScript($gap, '10%')
+        ->click('[data-reader-option="margin:normal"]')->wait(0.4)->assertScript($gap, '6%');
+});
+
+test('a stored margin or theme the reader does not know falls back to Normal and Dark', function () {
+    $page = visit(($this->read)(), $this->desktop)->waitForText('Chapter 1 of 2')->wait(0.4);
+
+    $page->script('localStorage.setItem("bookflix.reader.settings", JSON.stringify({ margin: "huge", theme: "neon" })); location.reload()');
+    $page->wait(3)->waitForText('Chapter 1 of 2')->wait(0.8)
+        ->assertScript('document.querySelector("foliate-view").renderer.getAttribute("gap")', '8%')
+        ->assertScript("getComputedStyle({$this->doc}.body).backgroundColor", 'rgb(10, 10, 10)');
+});
+
+test('swiping a book on a touch screen turns the page (foliate does it natively)', function () {
+    $page = visit(($this->read)(), $this->phone + ['hasTouch' => true])->waitForText('Chapter 1 of 2')->wait(0.6);
+
+    // The screen page inside the chapter: the "page n of N" label counts foliate's text locations, which one screen need not cross.
+    $number = fn (): int => (int) $page->script('document.querySelector("foliate-view").renderer.page');
+    $before = $number();
+
+    $page->script(<<<JS
+        (async () => {
+            const body = {$this->doc}.body;
+            const touch = (x) => new Touch({ identifier: 1, target: body, screenX: x, screenY: 400, clientX: x, clientY: 400 });
+            const fire = (type, x) => body.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [touch(x)], changedTouches: [touch(x)], bubbles: true, cancelable: true }));
+            const later = () => new Promise((resolve) => setTimeout(resolve, 16));
+
+            fire('touchstart', 300);
+            for (const x of [260, 200, 140, 80]) { await later(); fire('touchmove', x); }
+            await later();
+            fire('touchend', 80);
+        })()
+        JS);
+
+    $page->wait(1.2);
+
+    expect($before)->toBeGreaterThan(0)->and($number())->toBe($before + 1);
+});
+
 test('the bars hide after three seconds, never while a panel is open, and come back on mouse move', function () {
     $moved = 'window.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse" }))';
 

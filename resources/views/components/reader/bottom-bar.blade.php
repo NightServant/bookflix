@@ -1,4 +1,4 @@
-@props(['format', 'percent' => 0, 'meta' => null, 'direction' => 'ltr'])
+@props(['format', 'percent' => 0, 'meta' => null, 'direction' => 'ltr', 'guest' => false])
 
 @php
     $value = number_format((float) $percent, 1, '.', '');
@@ -9,7 +9,8 @@
 {{--
     The bottom bar (88px; not for a webtoon, which has its own progress line). A native range (role slider) drawn by `.reader-range`, then the meta row:
     where the reader is on the left, the percent (or the chapter) and Next chapter on the right. At the end of the book the button reads "Last chapter"
-    and is disabled with aria-disabled (the script flips it); a right-to-left comic fills the track from the right.
+    and is disabled with aria-disabled (the script flips it); a right-to-left comic fills the track from the right. A guest (P7-R13) also gets a quiet
+    line under where they are: their place is kept on this device only.
 --}}
 <div data-reader="bottom-bar" role="region" aria-label="{{ __('Reading position') }}" {{ $attributes->class('reader-chrome fixed inset-x-0 bottom-0 z-40 h-22 border-t border-hairline bg-surface-deep px-4 lg:px-6') }} :class="chrome || panel ? 'opacity-100' : 'pointer-events-none opacity-0'">
     <input
@@ -33,7 +34,12 @@
     >
 
     <div class="flex items-center justify-between gap-4">
-        <p data-reader="meta" x-text="meta" class="min-w-0 truncate text-meta text-ink-muted">{{ $meta }}</p>
+        <div class="min-w-0">
+            <p data-reader="meta" x-text="meta" class="truncate text-meta text-ink-muted">{{ $meta }}</p>
+            @if ($guest)
+                <p data-reader="guest-note" class="truncate text-meta text-ink-muted">{{ __('Sign in to keep your place on every device') }}</p>
+            @endif
+        </div>
 
         <div class="flex shrink-0 items-center gap-4">
             <p data-reader="percent" x-text="percentLabel" class="text-meta font-medium text-ink">{{ $whole }}%</p>

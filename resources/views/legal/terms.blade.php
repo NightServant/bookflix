@@ -40,6 +40,7 @@
     <x-legal.section id="reading" :title="__('What you can read and upload')">
         <p>{{ __('The books you can read in Bookflix are in the public domain, openly licensed, or files you upload yourself. The rest of the catalog is information about stories: titles, creators, descriptions and covers from open catalogs.') }}</p>
         <p>{{ __('Upload only files you have the right to read this way, such as books in the public domain or books you own without copy protection. Never upload anything that sexualises minors.') }}</p>
+        <p>{{ __('You can read public-domain books on Bookflix without an account. Your reading position is stored only in your browser.') }}</p>
     </x-legal.section>
 
     <x-legal.section id="copyright" :title="__('Copyright')">

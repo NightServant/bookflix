@@ -9,14 +9,15 @@ use App\Reader\Archives\UnsafeArchive;
 use App\Reader\Cbz\CbzExtractor;
 use App\Reader\Cbz\CbzPage;
 use App\Reader\ContentAccessGate;
+use App\Reader\ContentUrl;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use ZipArchive;
 
 /**
- * Serves one page of a comic. Like the stream route, the address is signed but not trusted on its own: the signed `user` must be the person signed
- * in and the access gate is asked again. The image is streamed out of the zip in chunks (never extracted to disk, never held whole in memory), from the one open archive of the request: a disk that is not local is copied once, and the copy goes when the stream ends. A page
+ * Serves one page of a comic. Like the stream route, the address is signed but not trusted on its own: it must be for whoever asks (ContentUrl::isFor)
+ * and the access gate is asked again. The image is streamed out of the zip in chunks (never extracted to disk, never held whole in memory), from the one open archive of the request: a disk that is not local is copied once, and the copy goes when the stream ends. A page
  * whose declared size is above `reader.archive.max_page_mb` is refused, the first 64 KB name its type from its own bytes (an entry named `.jpg`
  * that holds HTML is refused, not served), and the stream stops at the declared size.
  */
@@ -31,10 +32,8 @@ class PageController extends Controller
 
     public function __invoke(Request $request, ContentAccessGate $gate, CbzExtractor $extractor, ContentSource $source, int $page): Response
     {
-        $user = $request->user();
-
-        abort_unless((string) $request->query('user') === (string) $user->id, 403);
-        abort_unless($gate->allows($user, $source), 403);
+        abort_unless(ContentUrl::isFor($request), 403);
+        abort_unless($gate->allows($request->user(), $source), 403);
         abort_unless($source->format === ContentFormat::Cbz, 404);
 
         // The archive is opened once: sniffed here, streamed from the same open zip below.

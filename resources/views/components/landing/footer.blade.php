@@ -11,6 +11,7 @@
             ...($hasTopTen ? [['#top-10', __('Top 10')]] : []),
             ['#together', __('Why Bookflix')],
             ['#faq', __('Questions')],
+            [route('help.reading-apps'), __('Reading apps')],
         ],
         __('Account') => [
             [route('register'), __('Create an account')],

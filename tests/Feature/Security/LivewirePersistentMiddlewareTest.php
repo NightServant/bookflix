@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ReviewState;
+use App\Http\Middleware\EnsureEmailIsVerifiedWhenSignedIn;
 use App\Http\Middleware\EnsureOnboarded;
 use App\Http\Middleware\EnsureReaderAccount;
 use App\Http\Middleware\RequirePassword;
@@ -45,7 +46,7 @@ $replay = fn (User $user, string $snapshot) => $call($user, $snapshot, '$refresh
 
 test('livewire updates re-run the middleware their page route ran', function (string $middleware) {
     expect(Livewire::getPersistentMiddleware())->toContain($middleware);
-})->with([EnsureEmailIsVerified::class, EnsureReaderAccount::class, EnsureOnboarded::class, RequirePassword::class]);
+})->with([EnsureEmailIsVerified::class, EnsureEmailIsVerifiedWhenSignedIn::class, EnsureReaderAccount::class, EnsureOnboarded::class, RequirePassword::class]);
 
 test('the replay helper works for the user who owns the snapshot', function () use ($snapshotOf, $replay) {
     $reader = User::factory()->create();
