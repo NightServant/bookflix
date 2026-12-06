@@ -32,7 +32,11 @@ function engineData(string $html, string $name): ?string
 }
 
 describe('access', function () {
-    test('a guest is sent to sign in', function () {
+    test('a guest reads a verified public-domain file (P7-R13), and is sent to sign in when there is nothing else', function () {
+        $this->get(route('reader.show', $this->media->slug))->assertOk()->assertSee('data-guest="1"', false);
+
+        $this->source->update(['access_type' => 'licensed', 'license' => 'CC BY 4.0']);
+
         $this->get(route('reader.show', $this->media->slug))->assertRedirect(route('login'));
     });
 
@@ -217,6 +221,14 @@ describe('the engine container', function () {
             ->and(engineData($strip, 'data-page-count'))->toBe('3');
     });
 
+    test('a manga whose pages are tall strips opens the webtoon engine, an ordinary manga stays paged', function () {
+        // comicSource() fakes the disk afresh, so each comic is opened before the next is made.
+        $tall = ($this->open)(comicSource('manga', 5, [100, 250], title: 'Tall Tides')->media)->getContent();
+
+        expect($tall)->toContain('data-reader-engine="webtoon"')->and(engineData($tall, 'data-direction'))->toBe('vertical')
+            ->and(($this->open)(comicSource('manga', 5, [40, 60], title: 'Short Tides')->media)->getContent())->toContain('data-reader-engine="pages"');
+    });
+
     test('the end of the book card names the next story of the series, and offers Start reading when it can be opened', function () {
         $series = Series::factory()->create();
         $next = Media::factory()->novel()->create(['title' => 'Through the Looking-Glass', 'publication_year' => 1871]);
@@ -230,8 +242,24 @@ describe('the engine container', function () {
         ($this->open)()->assertSee('Start reading')->assertSee(route('reader.show', $next->slug), false);
     });
 
-    test('a story that is last in its series, or in none, has no next story', function () {
-        ($this->open)()->assertDontSee('Next in the series');
+    test('a story that is last in its series, or in none, has no next story, and only the last in a series says so', function () {
+        ($this->open)()->assertDontSee('Next in the series')->assertDontSee('This is the last one in the series so far.');
+
+        Series::factory()->create()->media()->attach($this->media->id, ['position' => 1]);
+
+        ($this->open)()->assertDontSee('Next in the series')->assertSee('This is the last one in the series so far.');
+    });
+
+    test('a paged comic has the end card too, offering the next volume by its series label straight into its file', function () {
+        $first = comicSource('manga', 3, title: 'Vagabond Tides');
+        $second = ContentSource::factory()->for(Media::factory()->manga()->create(['title' => 'Vagabond Tides 2']))->publicDomain()->verified()->cbz(3)->create();
+        Series::factory()->create()->media()->attach([$first->media_id => ['position' => 1, 'label' => 'Volume 1'], $second->media_id => ['position' => 2, 'label' => 'Volume 2']]);
+
+        $html = ($this->open)($first->media)->assertSee('Next in the series')->assertSee('Volume 2')->assertSee('Vagabond Tides 2')->getContent();
+
+        expect($html)->toContain('data-reader="finished"')
+            ->and(htmlQuery($html, '//a[@data-reader="next-link"]')->item(0)?->getAttribute('href'))->toBe(route('reader.show', ['slug' => $second->media->slug, 'source' => $second->id]))
+            ->and(htmlQuery($html, '//a[@data-reader="next-link"]')->item(0)?->textContent)->toContain('Next volume');
     });
 });
 

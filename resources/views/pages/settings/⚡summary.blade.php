@@ -82,5 +82,9 @@ new class extends Component {
         </x-settings.summary-card>
     @endif
 
-    {{-- Phase 7: storage quota card; Phase 9: country field --}}
+    @can('use-reader-side')
+        <x-settings.upload-quota />
+    @endcan
+
+    {{-- Phase 9: country field --}}
 </div>

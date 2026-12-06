@@ -52,10 +52,12 @@ beforeEach(function () {
 
 test('a file that has no local path is checked and stored all the same, and the local copy goes', function () {
     $before = count(($this->leftovers)());
+    // Built once: a zip records the time, so two calls a second apart differ.
+    $bytes = tinyEpub();
 
-    $source = app(UploadContentSource::class)->handle($this->user, $this->media, ($this->bucketFile)(tinyEpub()));
+    $source = app(UploadContentSource::class)->handle($this->user, $this->media, ($this->bucketFile)($bytes));
 
-    expect($source->format->value)->toBe('epub')->and($source->byte_size)->toBe(strlen(tinyEpub()))->and($source->checksum)->toBe(hash('sha256', tinyEpub()))
+    expect($source->format->value)->toBe('epub')->and($source->byte_size)->toBe(strlen($bytes))->and($source->checksum)->toBe(hash('sha256', $bytes))
         ->and(Storage::disk(ContentSource::disk())->exists($source->storage_path))->toBeTrue()
         ->and(count(($this->leftovers)()))->toBe($before);
 });
@@ -72,7 +74,7 @@ test('every check still applies to a file without a local path', function () {
     })();
 
     expect($refused('', 'empty.pdf'))->toBe('This file is empty.')
-        ->and($refused('<html><script>alert(1)</script></html>', 'book.epub'))->toBe('This file is not an EPUB, PDF, CBZ or CBR.');
+        ->and($refused('<html><script>alert(1)</script></html>', 'book.epub'))->toBe('This file is not a supported book. Use EPUB, MOBI, AZW3, FB2, PDF, CBZ or CBR.');
 
     config(['bookflix.reader.upload.epub_mb' => 0.0001]);
 

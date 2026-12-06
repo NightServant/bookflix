@@ -15,6 +15,9 @@ Route::get('/', [LandingController::class, 'show'])->name('landing');
 Route::view('privacy', 'legal.privacy')->name('legal.privacy');
 Route::view('terms', 'legal.terms')->name('legal.terms');
 
+// Free apps that open a reader's files (Task 7.6, P7-R10): public, on the landing layout.
+Route::view('help/reading-apps', 'help.reading-apps')->name('help.reading-apps');
+
 // Public on purpose: the landing page's three.js book textures a cover for guests too, and every cover on a page comes through here (every
 // source caches its covers, P6-R20; see Media::displayCover), hence the roomy limit. A public cover is kept by the CDN (P6-R22). Still not
 // an open proxy (see the controller).

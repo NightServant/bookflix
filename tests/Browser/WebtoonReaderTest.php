@@ -110,7 +110,7 @@ test('the end of the strip offers the next episode of the series', function () {
     $series = Series::factory()->create();
     $next = Media::factory()->ofType('webcomic')->create(['title' => 'Harbour Lights 13']);
     $series->media()->attach([$this->source->media_id => ['position' => 1], $next->id => ['position' => 2]]);
-    ContentSource::factory()->for($next)->publicDomain()->verified()->cbz(2)->create();
+    $file = ContentSource::factory()->for($next)->publicDomain()->verified()->cbz(2)->create();
 
     $page = visit(($this->read)(), $this->desktop)->waitForText('Page 1 of 60')->wait(0.6);
 
@@ -119,7 +119,8 @@ test('the end of the strip offers the next episode of the series', function () {
     $page->wait(1)
         ->assertSeeIn('[data-reader=page-pill]', 'Page 60 of 60')
         ->assertSeeIn('[data-reader=next-episode]', 'Next episode')
-        ->assertAttribute('[data-reader=next-episode]', 'href', route('reader.show', $next->slug))
+        // Straight into the file the reader will get (NextChapter, Task 7.4).
+        ->assertAttribute('[data-reader=next-episode]', 'href', route('reader.show', ['slug' => $next->slug, 'source' => $file->id]))
         ->assertNoJavaScriptErrors();
 });
 

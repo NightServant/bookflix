@@ -11,7 +11,8 @@ use Livewire\Livewire;
 
 /*
  * The upload screen (`library.upload`): who may open it, the story picker (the mature gate holds), a file through Livewire's temporary upload into
- * UploadContentSource, the refusals it shows under the right field, Your files with the quota, and deleting only your own.
+ * a row and then UploadContentSource, the refusals it shows where they belong, Your files with the quota, and deleting only your own. The batch
+ * flow itself (matching, several files, quota mid-batch) is in BulkUploadTest.
  */
 
 afterEach(fn () => Livewire::flushState());
@@ -21,8 +22,9 @@ beforeEach(function () {
 
     $this->reader = User::factory()->create();
     $this->media = Media::factory()->novel()->create(['title' => 'The Open Book']);
-    $this->epub = fn (string $name = 'book.epub') => UploadedFile::fake()->createWithContent($name, tinyEpub());
     $this->upload = fn () => Livewire::actingAs($this->reader)->test('pages::library.upload');
+    // One file up through Livewire's temporary upload, then taken by the page, as resources/js/upload.js does.
+    $this->send = fn ($page, string $name, ?string $bytes = null) => $page->set('incoming', UploadedFile::fake()->createWithContent($name, $bytes ?? tinyEpub()))->call('receive');
 });
 
 describe('access', function () {
@@ -85,11 +87,14 @@ describe('the story', function () {
         expect($page->instance()->stories())->toBeEmpty();
     });
 
-    test('a story behind the mature gate cannot be chosen', function () {
+    test('a story behind the mature gate cannot be chosen for a file', function () {
         $mature = matureStory();
+        // A PDF that names no story, so nothing is picked for it.
+        $page = ($this->send)(($this->upload)(), 'notes.pdf', tinyPdf());
+        $id = $page->get('rows')[0]['id'];
 
-        ($this->upload)()->set('story', $mature->slug)->set('file', ($this->epub)())->set('own', true)->call('save')
-            ->assertHasErrors('media')->assertSee('Choose a story from the catalog.');
+        $page->call('setRowStory', $id, $mature->slug)->assertSee('Choose a story from the catalog.')->assertSet("picks.{$id}", '')
+            ->set('own', true)->call('save')->assertSee('Choose the story this file belongs to.');
 
         expect(ContentSource::count())->toBe(0);
     });
@@ -97,41 +102,50 @@ describe('the story', function () {
 
 describe('uploading', function () {
     test('a valid EPUB becomes the reader\'s own source for the chosen story, and is listed', function () {
-        ($this->upload)()->set('story', $this->media->slug)->set('file', ($this->epub)('mine.epub'))->set('own', true)->call('save')
-            ->assertHasNoErrors()->assertSee('Added. Open it from the story or from Your files.')->assertSet('story', '')->assertSet('own', false)->assertSet('file', null)
-            ->assertSee('The Open Book')->assertSee('EPUB');
+        $page = ($this->send)(($this->upload)(), 'mine.epub');
+
+        $page->call('setRowStory', $page->get('rows')[0]['id'], $this->media->slug)->set('own', true)->call('save')
+            ->assertHasNoErrors()->assertSee('Added. Open it from the story or from Your files.')->assertSet('own', false)->assertSet('queued', [])
+            ->assertSeeHtml('data-status="added"')->assertSee('The Open Book')->assertSee('EPUB');
 
         $source = ContentSource::sole();
         expect($source->media_id)->toBe($this->media->id)->and($source->owner_user_id)->toBe($this->reader->id)->and($source->access_type)->toBe(AccessType::UserOwned);
     });
 
     test('the ownership box is required', function () {
-        ($this->upload)()->set('story', $this->media->slug)->set('file', ($this->epub)())->call('save')
+        $page = ($this->send)(($this->upload)(), 'book.epub');
+
+        $page->call('setRowStory', $page->get('rows')[0]['id'], $this->media->slug)->call('save')
             ->assertHasErrors(['own' => 'accepted'])->assertSee('Confirm that this is your own copy.');
 
         expect(ContentSource::count())->toBe(0);
     });
 
     test('a story must be chosen', function () {
-        ($this->upload)()->set('file', ($this->epub)())->set('own', true)->call('save')
-            ->assertHasErrors(['story' => 'required'])->assertSee('Choose the story this file belongs to.');
-    });
-
-    test('a file must be chosen', function () {
-        ($this->upload)()->set('story', $this->media->slug)->set('own', true)->call('save')->assertHasErrors(['file' => 'required']);
-    });
-
-    test('a refused file shows the action\'s message under the file field', function () {
-        ($this->upload)()->set('story', $this->media->slug)->set('file', UploadedFile::fake()->createWithContent('book.epub', '<html>not a book</html>'))->set('own', true)->call('save')
-            ->assertHasErrors('file')->assertSee('This file is not an EPUB, PDF, CBZ or CBR.')->assertSeeHtml('role="alert"');
+        ($this->send)(($this->upload)(), 'notes.pdf', tinyPdf())->set('own', true)->call('save')
+            ->assertSee('Choose the story this file belongs to.')->assertSeeHtml('data-status="queued"');
 
         expect(ContentSource::count())->toBe(0);
     });
 
-    test('the chosen file shows its name, type from the extension and size, and can be removed', function () {
-        ($this->upload)()->set('file', ($this->epub)('alice.epub'))
-            ->assertSee('alice.epub')->assertSeeHtml('data-chosen-file')->assertSee('EPUB ·')
-            ->call('removeFile')->assertSet('file', null)->assertDontSeeHtml('data-chosen-file');
+    test('a file must be chosen', function () {
+        ($this->upload)()->set('own', true)->call('save')->assertHasErrors('file')->assertSee('Choose a file to add.')->assertSeeHtml('id="upload-file-error"');
+    });
+
+    test('a refused file shows the action\'s message on its row', function () {
+        $page = ($this->send)(($this->upload)(), 'book.epub', '<html>not a book</html>');
+
+        $page->call('setRowStory', $page->get('rows')[0]['id'], $this->media->slug)->set('own', true)->call('save')
+            ->assertSeeHtml('data-status="error"')->assertSee('This file is not a supported book. Use EPUB, MOBI, AZW3, FB2, PDF, CBZ or CBR.')->assertSeeHtml('role="alert"');
+
+        expect(ContentSource::count())->toBe(0);
+    });
+
+    test('a received file shows its name, type from the extension and size, and can be removed', function () {
+        $page = ($this->send)(($this->upload)(), 'alice.epub');
+
+        $page->assertSee('alice.epub')->assertSeeHtml('data-upload-row')->assertSee('EPUB ·')->assertSeeHtml('aria-label="Remove alice.epub"')
+            ->call('removeRow', $page->get('rows')[0]['id'])->assertSet('rows', [])->assertSet('queued', [])->assertDontSee('alice.epub');
     });
 });
 
@@ -142,7 +156,8 @@ describe('what it says about this server', function () {
 
         $html = ($this->upload)()->html();
 
-        expect($html)->toContain('EPUB up to 100 MB')->toContain('PDF up to 200 MB');
+        expect($html)->toContain('EPUB up to 100 MB')->toContain('MOBI up to 100 MB')->toContain('FB2 up to 50 MB')->toContain('PDF up to 200 MB')
+            ->toContain('accept=".epub,.mobi,.azw3,.fb2,.pdf,.cbz');
 
         if ($available) {
             expect($html)->toContain('CBZ or CBR up to 500 MB')->toContain('.cbr');
@@ -160,7 +175,7 @@ describe('your files', function () {
         ContentSource::factory()->for($this->media)->create(['access_type' => AccessType::UserOwned, 'owner_user_id' => $this->reader->id, 'byte_size' => 38 * 1048576]);
 
         ($this->upload)()->assertSee('38 MB of 2 GB used')->assertSee('The Open Book')->assertSeeHtml('aria-valuemax="100"')->assertSeeHtml('aria-valuenow="2"')
-            ->assertSee('Up to 10 uploads an hour.');
+            ->assertSee('Up to 50 uploads an hour.');
     });
 
     test('another reader\'s files are not listed, and a Read link opens the reader on that source', function () {

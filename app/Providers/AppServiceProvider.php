@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Discovery\Search\FallbackQueryParser;
 use App\Discovery\Search\QueryParser;
+use App\Http\Middleware\EnsureEmailIsVerifiedWhenSignedIn;
 use App\Http\Middleware\EnsureOnboarded;
 use App\Http\Middleware\EnsureReaderAccount;
 use App\Http\Middleware\RequirePassword;
@@ -81,9 +82,10 @@ class AppServiceProvider extends ServiceProvider
             'external_review' => ExternalReview::class,
         ]);
 
-        // Livewire re-runs only auth and can: on /livewire/update; these four are replayed too, so an update is refused as the page was.
+        // Livewire re-runs only auth and can: on /livewire/update; these are replayed too, so an update is refused as the page was.
         Livewire::addPersistentMiddleware([
             EnsureEmailIsVerified::class,
+            EnsureEmailIsVerifiedWhenSignedIn::class,
             EnsureReaderAccount::class,
             EnsureOnboarded::class,
             RequirePassword::class,
@@ -124,7 +126,10 @@ class AppServiceProvider extends ServiceProvider
         // pdf.js reads a file in many small ranges, so a reader gets a roomy allowance (per person, not per address).
         // One save every couple of seconds while reading, plus the beacons; a person, not an address.
         RateLimiter::for('reader-progress', fn (Request $request): Limit => Limit::perMinute(120)->by($request->user()?->id ?: $request->ip()));
-        RateLimiter::for('reader-stream', fn (Request $request): Limit => Limit::perMinute(600)->by($request->user()?->id ?: $request->ip()));
+        // A guest reads verified public-domain files only (P7-R13), at `guest_per_minute` per address; a signed-in reader at 600 a minute, per account.
+        RateLimiter::for('reader-stream', fn (Request $request): Limit => $request->user() === null
+            ? Limit::perMinute((int) config('bookflix.reader.guest_per_minute'))->by('guest:'.$request->ip())
+            : Limit::perMinute(600)->by((string) $request->user()->id));
 
         foreach (config('bookflix.providers') as $key => $provider) {
             if ($provider['class'] === null) {

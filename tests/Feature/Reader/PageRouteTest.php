@@ -113,8 +113,8 @@ test('an unverified source is refused', function () {
     $this->actingAs($this->reader)->get(($this->page)(1, $source))->assertForbidden();
 });
 
-test('a guest is sent to sign in', function () {
-    $this->get(($this->page)(1))->assertRedirect(route('login'));
+test('a reader\'s page address is refused to a guest (P7-R13: a guest needs an address bound to their own session)', function () {
+    $this->get(($this->page)(1))->assertForbidden();
 });
 
 test('an unverified email address is refused', function () {

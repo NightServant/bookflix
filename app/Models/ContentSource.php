@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $storage_path
  * @property string|null $url
  * @property string $license
+ * @property string|null $jurisdiction
  * @property string|null $rights_holder
  * @property int|null $owner_user_id
  * @property int|null $verified_by
@@ -40,7 +41,7 @@ use Illuminate\Support\Facades\Storage;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['media_id', 'access_type', 'format', 'storage_path', 'url', 'license', 'rights_holder', 'owner_user_id', 'verified_by', 'verified_at', 'status', 'failure_reason', 'byte_size', 'mime_type', 'checksum', 'original_name', 'external_key'])]
+#[Fillable(['media_id', 'access_type', 'format', 'storage_path', 'url', 'license', 'jurisdiction', 'rights_holder', 'owner_user_id', 'verified_by', 'verified_at', 'status', 'failure_reason', 'byte_size', 'mime_type', 'checksum', 'original_name', 'external_key'])]
 class ContentSource extends Model
 {
     /** @use HasFactory<ContentSourceFactory> */

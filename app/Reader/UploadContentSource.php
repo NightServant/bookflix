@@ -9,10 +9,13 @@ use App\Jobs\ConvertCbrToCbz;
 use App\Models\ContentSource;
 use App\Models\Media;
 use App\Models\User;
+use App\Reader\Archives\EpubDrmDetector;
 use App\Reader\Archives\EpubInspector;
+use App\Reader\Archives\MobiInspector;
 use App\Reader\Archives\UnsafeArchive;
 use App\Reader\Cbz\CbrConverter;
 use App\Reader\Cbz\CbzExtractor;
+use App\Reader\Uploads\UploadQuota;
 use finfo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -25,19 +28,35 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Takes a reader's own book (P9-R12). Nothing the client says is believed: the type comes from the bytes (PDF magic with finfo, a zip that passes
- * the EPUB rules or the comic rules, the RAR signature), the size caps and the per-reader quota come from config, and the file is stored
- * streaming under a server-made name, so the client name never reaches a path. Every attempt counts against the hourly limit, refused or not,
- * and is counted before the file is read. A CBR is saved pending and converted in the background.
+ * Takes a reader's own book (P9-R12). Nothing the client says is believed: the type comes from the bytes (PDF magic with finfo, a zip that
+ * passes the EPUB rules or the comic rules, the RAR signature, a Kindle book's PalmDB header, a FictionBook root near the start), the size
+ * caps and the per-reader quota come from config, and the file is stored streaming under a server-made name, so the client name never
+ * reaches a path. Every attempt counts against the hourly limit, refused or not, and is counted before the file is read. A CBR is saved
+ * pending and converted in the background.
  */
 class UploadContentSource
 {
     private const RAR_SIGNATURES = ["Rar!\x1A\x07\x00", "Rar!\x1A\x07\x01\x00"];
 
+    /**
+     * Never mentions removing or getting round the protection (Global Constraints).
+     */
+    public const PROTECTED_MESSAGE = "This book is copy-protected, so Bookflix can't open it. Add a DRM-free copy instead.";
+
+    public const UNSUPPORTED_MESSAGE = 'This file is not a supported book. Use EPUB, MOBI, AZW3, FB2, PDF, CBZ or CBR.';
+
+    /**
+     * How far into a file its FictionBook root may start (after an XML declaration, a byte order mark or a comment).
+     */
+    private const FB2_HEAD_BYTES = 1024;
+
     public function __construct(
         private readonly EpubInspector $epubs,
+        private readonly EpubDrmDetector $drm,
+        private readonly MobiInspector $mobis,
         private readonly CbzExtractor $comics,
         private readonly CbrConverter $converter,
+        private readonly UploadQuota $quota,
     ) {}
 
     /**
@@ -87,9 +106,8 @@ class UploadContentSource
         }
 
         $quotaMb = (float) config('bookflix.reader.upload.quota_mb');
-        $used = (int) ContentSource::query()->where('access_type', AccessType::UserOwned)->where('owner_user_id', $user->id)->sum('byte_size');
 
-        if ($used + $size > $quotaMb * 1048576) {
+        if ($this->quota->used($user) + $size > $this->quota->limit()) {
             throw $this->refuse(__('This file would take you over your :size of storage.', ['size' => $quotaMb >= 1024 ? rtrim(rtrim(number_format($quotaMb / 1024, 1), '0'), '.').' GB' : $quotaMb.' MB']));
         }
 
@@ -214,7 +232,33 @@ class UploadContentSource
             }
         }
 
-        throw $this->refuse(__('This file is not an EPUB, PDF, CBZ or CBR.'));
+        if ($this->mobis->matches($path)) {
+            // An encrypted Kindle book is refused as DRM (P7-R1): foliate could not open it.
+            if ($this->mobis->isEncrypted($path)) {
+                throw $this->refuse(__(self::PROTECTED_MESSAGE));
+            }
+
+            return ContentFormat::Mobi;
+        }
+
+        if ($this->isFictionBook($path)) {
+            return ContentFormat::Fb2;
+        }
+
+        throw $this->refuse(__(self::UNSUPPORTED_MESSAGE));
+    }
+
+    /**
+     * XML whose root is `<FictionBook`, within the first 1024 bytes and after nothing but a byte order mark, white space, an XML declaration or comments.
+     * A FictionBook inside a zip (`.fbz`) is not taken (P7-R1).
+     */
+    private function isFictionBook(string $path): bool
+    {
+        $head = (string) @file_get_contents($path, false, null, 0, self::FB2_HEAD_BYTES);
+        $head = ltrim(str_starts_with($head, "\xEF\xBB\xBF") ? substr($head, 3) : $head);
+
+        return (str_starts_with($head, '<?xml') || str_starts_with($head, '<!--') || str_starts_with($head, '<FictionBook'))
+            && preg_match('/<FictionBook[\s>]/', $head) === 1;
     }
 
     /**
@@ -224,10 +268,19 @@ class UploadContentSource
     {
         try {
             $this->epubs->check($path);
-
-            return ContentFormat::Epub;
+            $epub = true;
         } catch (UnsafeArchive) {
             // Not an EPUB (or not safe): the comic rules decide next, and their message is the one a hostile archive gets.
+            $epub = false;
+        }
+
+        if ($epub) {
+            // A copy-protected EPUB cannot be opened, so it is refused rather than stored (Task 7.7); font obfuscation alone is not protection.
+            if ($this->drm->isProtected($path)) {
+                throw $this->refuse(__(self::PROTECTED_MESSAGE));
+            }
+
+            return ContentFormat::Epub;
         }
 
         try {
@@ -239,7 +292,7 @@ class UploadContentSource
                 throw $this->refuse($e->getMessage());
             }
 
-            throw $this->refuse(__('This file is not an EPUB, PDF, CBZ or CBR.'));
+            throw $this->refuse(__(self::UNSUPPORTED_MESSAGE));
         }
     }
 

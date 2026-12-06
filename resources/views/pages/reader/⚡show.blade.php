@@ -5,11 +5,13 @@ use App\Enums\ReadingMode;
 use App\Models\ContentSource;
 use App\Models\Media;
 use App\Models\ReadingProgress;
-use App\Models\Series;
 use App\Reader\Cbz\CbzExtractor;
 use App\Reader\Cbz\CbzPageUrl;
+use App\Reader\Cbz\WebtoonDetector;
 use App\Reader\ContentAccessGate;
 use App\Reader\ContentUrl;
+use App\Reader\NextChapter;
+use App\Reader\NextChapterTarget;
 use App\Reader\SourceChooser;
 use App\Reader\Archives\UnsafeArchive;
 use Illuminate\Contracts\View\View;
@@ -24,6 +26,8 @@ use Livewire\Component;
  * sources readable by them, see SourceChooser), the signed address of the file and of a comic's pages (each asked for again, and each one re-checks
  * the access gate: a 403 is what the page turns into "no longer available"), where the reader left off, and which engine runs. The engine (EPUB, PDF,
  * comic pager, webtoon) is the browser's: its container is `wire:ignore` and carries what it needs as `data-` attributes.
+ * A guest reads too, only verified public-domain files (P7-R13): their addresses are bound to their session, and their place is kept in their
+ * browser (`data-guest`, resources/js/reader/progress.js), never on the server.
  */
 new #[Layout('layouts::reader')] class extends Component {
     /** The most comic pages one `pageUrls` call signs. */
@@ -38,7 +42,8 @@ new #[Layout('layouts::reader')] class extends Component {
     /**
      * A merged-away slug answers 301 to the story it became; a story the reader may not see is a 404 (and so is one that is gone); a story with nothing
      * this reader may open sends them back to its page, where "Where to read" says what there is, with a toast saying why (and, when they had
-     * started it, that their place is kept: a file withdrawn since is the usual reason).
+     * started it, that their place is kept: a file withdrawn since is the usual reason). A guest with nothing they may open is sent to sign in, and
+     * back here after.
      */
     public function mount(string $slug): void
     {
@@ -53,6 +58,10 @@ new #[Layout('layouts::reader')] class extends Component {
 
         $requested = request()->query('source');
         $source = app(SourceChooser::class)->for($user, $media, is_string($requested) && ctype_digit($requested) ? (int) $requested : null);
+
+        if ($source === null && $user === null) {
+            abort(redirect()->guest(route('login')));
+        }
 
         if ($source === null) {
             $started = ReadingProgress::query()->where('user_id', $user->id)->where('media_id', $media->id)->exists();
@@ -140,15 +149,20 @@ new #[Layout('layouts::reader')] class extends Component {
     }
 
     /**
-     * Which engine runs: `epub`, `pdf`, `pages` (a comic one page at a time) or `webtoon` (one long strip, by the story type's reading mode).
+     * Which engine runs: `epub`, `pdf`, `pages` (a comic one page at a time) or `webtoon` (one long strip: by the story type's reading mode, or
+     * for a comic zip whose first pages are strips, P7-R2).
      */
     #[Computed]
     public function engine(): string
     {
+        $strip = $this->media->mediaType->reading_mode === ReadingMode::VerticalScroll;
+
         return match ($this->source->format) {
-            ContentFormat::Epub => 'epub',
+            // foliate reads all three book formats (Task 7.1); epub.js names the file by format so it picks the parser.
+            ContentFormat::Epub, ContentFormat::Mobi, ContentFormat::Fb2 => 'epub',
             ContentFormat::Pdf => 'pdf',
-            default => $this->media->mediaType->reading_mode === ReadingMode::VerticalScroll ? 'webtoon' : 'pages',
+            ContentFormat::Cbz => $strip || app(WebtoonDetector::class)->isStrip($this->source) ? 'webtoon' : 'pages',
+            default => $strip ? 'webtoon' : 'pages',
         };
     }
 
@@ -167,13 +181,18 @@ new #[Layout('layouts::reader')] class extends Component {
     }
 
     /**
-     * Where this reader left off: the locator only when it was saved in this very file (a CFI means nothing in a PDF), always the percent.
+     * Where this reader left off: the locator only when it was saved in this very file (a CFI means nothing in a PDF), always the percent. A guest's
+     * place is in their browser, so the server has none.
      *
      * @return array{locator: array<string, mixed>|null, percent: float, chapter: string|null}
      */
     #[Computed]
     public function resume(): array
     {
+        if (auth()->guest()) {
+            return ['locator' => null, 'percent' => 0.0, 'chapter' => null];
+        }
+
         $progress = ReadingProgress::query()->where('user_id', auth()->id())->where('media_id', $this->mediaId)->first();
 
         return [
@@ -184,31 +203,16 @@ new #[Layout('layouts::reader')] class extends Component {
     }
 
     /**
-     * The story after this one in its first series, with what the end-of-book card shows, and whether this reader can open it.
-     *
-     * @return array{media: Media, readable: bool}|null
+     * The next volume of the series (NextChapter, P7-R7): the first of the next 25 this reader can open, else the very next one pointing at its
+     * story; null when the story is in no series or is its last.
      */
     #[Computed]
-    public function next(): ?array
+    public function next(): ?NextChapterTarget
     {
-        $series = $this->media->series->first();
+        $target = app(NextChapter::class)->for($this->media, $this->source, auth()->user());
+        $target?->media->loadMissing('creators');
 
-        if (! $series instanceof Series) {
-            return null;
-        }
-
-        $user = auth()->user();
-        $volumes = $series->window($this->media, 1, $user)->values();
-        $index = $volumes->search(fn (Media $volume): bool => $volume->is($this->media));
-        $next = $index === false ? null : $volumes->get($index + 1);
-
-        if ($next === null) {
-            return null;
-        }
-
-        $next->load('creators');
-
-        return ['media' => $next, 'readable' => app(SourceChooser::class)->for($user, $next) !== null];
+        return $target;
     }
 
     public function render(): View
@@ -227,6 +231,7 @@ new #[Layout('layouts::reader')] class extends Component {
     $percentLabel = rtrim(rtrim(number_format($percent, 1, '.', ''), '0'), '.');
     $backUrl = route('stories.show', $media->slug);
     $paged = in_array($engine, ['epub', 'pages'], true);
+    $guest = auth()->guest();
     $pageCount = in_array($engine, ['pages', 'webtoon'], true) ? $this->pageCount : null;
     $page = (int) ($resume['locator']['page'] ?? 1);
 
@@ -248,7 +253,9 @@ new #[Layout('layouts::reader')] class extends Component {
         'data-source-id' => $this->sourceId,
         'data-format' => $this->source->format->value,
         'data-wire-id' => $this->getId(),
-        'data-progress-url' => route('reader.progress', $this->sourceId, absolute: false),
+        // A guest's place is kept in the browser only (P7-R13): no address to save it to.
+        'data-progress-url' => $guest ? null : route('reader.progress', $this->sourceId, absolute: false),
+        'data-guest' => $guest ? '1' : null,
         'data-stream-url' => in_array($engine, ['epub', 'pdf'], true) ? ContentUrl::for(auth()->user(), $this->source) : null,
         'data-resume-locator' => $resume['locator'] === null ? null : json_encode($resume['locator']),
         'data-resume-percent' => $percent,
@@ -323,16 +330,20 @@ new #[Layout('layouts::reader')] class extends Component {
 
         <p data-reader="page-pill" role="status" x-text="meta" class="fixed bottom-6 start-6 z-30 rounded-full bg-surface-card px-3 py-1.5 text-legal text-ink">{{ $meta }}</p>
 
+        @if ($guest)
+            <p data-reader="guest-note" class="fixed bottom-16 start-6 z-30 max-w-[calc(100%-3rem)] truncate rounded-full bg-surface-card px-3 py-1.5 text-legal text-ink-muted">{{ __('Sign in to keep your place on every device') }}</p>
+        @endif
+
         {{-- At the end of the strip: the next episode when the series has one, otherwise a way back to the story. --}}
         <a
             data-reader="{{ $next ? 'next-episode' : 'strip-back' }}"
-            href="{{ $next ? ($next['readable'] ? route('reader.show', $next['media']->slug) : route('stories.show', $next['media']->slug)) : $backUrl }}"
+            href="{{ $next?->url ?? $backUrl }}"
             x-show="atEnd"
             style="display: none"
             class="focus-ring fixed end-6 bottom-6 z-30 inline-flex min-h-11 items-center gap-2 rounded-control border border-hairline bg-surface-deep ps-4 pe-3 text-body font-medium text-ink hover:bg-surface-card"
         >@if ($next){{ __('Next episode') }} <flux:icon name="chevron-right" variant="outline" class="size-5" />@else{{ __('Back to the story') }}@endif</a>
     @else
-        <x-reader.bottom-bar :format="$engine" :percent="$percent" :meta="$meta" :direction="$direction === 'rtl' ? 'rtl' : 'ltr'" />
+        <x-reader.bottom-bar :format="$engine" :percent="$percent" :meta="$meta" :direction="$direction === 'rtl' ? 'rtl' : 'ltr'" :guest="$guest" />
     @endif
 
     @if ($paged)
@@ -363,8 +374,8 @@ new #[Layout('layouts::reader')] class extends Component {
         <x-reader.settings-panel variant="strip" />
     @endif
 
-    {{-- The end of the book card: an EPUB or a PDF; a comic ends on its last page and a webtoon on "Next episode". --}}
-    @if (in_array($engine, ['epub', 'pdf'], true))
-        <x-reader.finished :title="$media->title" :back-url="$backUrl" :next="$next['media'] ?? null" :next-readable="$next['readable'] ?? false" />
+    {{-- The end card: a book (EPUB, PDF) and a paged comic, after a forward move from the last page; a webtoon ends on "Next episode". --}}
+    @if (in_array($engine, ['epub', 'pdf', 'pages'], true))
+        <x-reader.finished :title="$media->title" :back-url="$backUrl" :next="$next" :comic="$engine === 'pages'" :series-end="$next === null && $media->series->isNotEmpty()" />
     @endif
 </div>

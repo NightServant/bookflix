@@ -30,6 +30,7 @@ class ContentSourceFactory extends Factory
             'access_type' => AccessType::PublicDomain,
             'format' => ContentFormat::Epub,
             'license' => 'Public domain in the United States',
+            'jurisdiction' => null,
             'status' => ContentStatus::Pending,
         ];
     }

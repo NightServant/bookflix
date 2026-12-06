@@ -4,6 +4,7 @@
  * (`navigator.sendBeacon`, which can only send a form), and again, with backoff, when the network failed. `seconds` is the time the tab was visible
  * since the last save that went through; `client_session` is a random id made once per page load and `client_seq` a number that only goes up within
  * it, which is what the server orders saves by (no clock is read). A 403 or 404 means the file was withdrawn: saving stops, `reader:error` says `unavailable`, and the place on screen is kept.
+ * A guest's place is never sent: it is kept in the browser only (`guestKey`).
  */
 const DEBOUNCE = 2000;
 const MAX_WAIT = 15000;
@@ -11,7 +12,51 @@ const RETRY_FROM = 2000;
 const RETRY_TO = 60000;
 const MAX_SECONDS = 86400;
 
-export default function startProgress({ url }) {
+/**
+ * A guest's place (P7-R13): never sent, only kept in this browser under `key` (`bookflix.guest.progress.<sourceId>`), as `{ locator, percent }`.
+ * Every write may throw (private windows, blocked site data): the reader goes on without it.
+ */
+function keepInBrowser(key) {
+    const onRelocate = ({ detail }) => {
+        if (!detail?.locator || detail.initial) {
+            return;
+        }
+
+        try {
+            window.localStorage.setItem(key, JSON.stringify({ locator: detail.locator, percent: Number(detail.percent) || 0 }));
+        } catch {
+            // Not kept; reading goes on.
+        }
+    };
+
+    window.addEventListener('reader:relocate', onRelocate);
+
+    return () => window.removeEventListener('reader:relocate', onRelocate);
+}
+
+/**
+ * Where a guest left off in this browser, or null: a locator object and a percent from 0 to 100, as `keepInBrowser` wrote them.
+ */
+export function guestPlace(key) {
+    try {
+        const place = JSON.parse(window.localStorage.getItem(key) ?? 'null');
+        const percent = Number(place?.percent);
+
+        if (place === null || typeof place.locator !== 'object' || place.locator === null || !Number.isFinite(percent) || percent < 0 || percent > 100) {
+            return null;
+        }
+
+        return { locator: place.locator, percent };
+    } catch {
+        return null;
+    }
+}
+
+export default function startProgress({ url, guestKey = null }) {
+    if (guestKey) {
+        return keepInBrowser(guestKey);
+    }
+
     const token = () => window.livewireScriptConfig?.csrf ?? document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
     let latest = null;

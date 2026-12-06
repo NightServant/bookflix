@@ -14,6 +14,7 @@ import adminChart from './admin-chart';
 import readerChrome from './reader/chrome';
 import assistantAttach from './assistant-attach';
 import settings from './settings';
+import bulkUpload from './upload';
 import registerRequestErrors from './request-errors';
 
 // Plugins must be registered before Livewire.start() boots Alpine.
@@ -29,6 +30,7 @@ Alpine.plugin(adminChart);
 Alpine.plugin(readerChrome);
 Alpine.plugin(assistantAttach);
 Alpine.plugin(settings);
+Alpine.plugin(bulkUpload);
 
 // A failed Livewire request ends in one readable toast, not the raw error modal (request-errors.js).
 registerRequestErrors(Livewire);

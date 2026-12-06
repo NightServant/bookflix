@@ -6,6 +6,9 @@ import { emit, fill, Unavailable, NetworkError, expiryOf, REFRESH_MARGIN, BACKOF
  * `pages`: a comic one page at a time (or two side by side on a wide screen, never splitting a page that is wider than tall), fitted to the height
  * or the width of the window, right to left when the reader says so (the chrome swaps the arrows; here only the order of a spread turns round).
  * Only the pages next to the one on screen have an `<img>` (two before, three after): they are what "preload" means, and the others are dropped.
+ * Zoom (paged only): the page grows inside the stage, which scrolls; turning the page or changing a setting returns it to fit. While it is zoomed
+ * the stage lets the browser pan in both directions; at fit only up and down (a page fitted to the width), so a sideways swipe stays a swipe.
+ * Taps on the stage are told apart from double-taps here and sent on as `reader:tap` after 300 ms; `reader:zoom` and `reader:swipe` tell the chrome.
  * `webtoon`: one centered strip of every page, each an `<img loading="lazy">` in a box of the size of the first page until it has loaded; the
  * browser fetches an image when it is near the screen, and an IntersectionObserver asks the page's Livewire component for signed addresses in
  * batches of 50 as the reader nears pages that have none.
@@ -21,6 +24,18 @@ const WIDE = 1024;
 const STRIP_WIDTH = 720;
 const BAR = 64;
 const FOOT = 88;
+
+// Zoom and swipe on a paged comic (Task 7.3): a double-tap or double-click zooms to 2.5 and back, a pinch or ctrl and the wheel up to 4. Two taps are
+// one double-tap within 300 ms and 30 px; a tap moves less than 10 px. A swipe is at least 60 px across, 1.5 times as far across as down, in under
+// 600 ms.
+const ZOOM_STEP = 2.5;
+const ZOOM_MAX = 4;
+const DOUBLE_MS = 300;
+const DOUBLE_PX = 30;
+const TAP_PX = 10;
+const SWIPE_PX = 60;
+const SWIPE_RATIO = 1.5;
+const SWIPE_MS = 600;
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -276,9 +291,163 @@ export default function startPages(container, { settings, mode }) {
         row.style.paddingBottom = phone ? '32px' : '0';
         row.style.minHeight = '100%';
         items.forEach((img, i) => {
-            img.style.height = `${Math.floor(height)}px`;
-            img.style.width = `${Math.floor(height * ratios[i])}px`;
+            img.style.height = `${Math.floor(height * zoom)}px`;
+            img.style.width = `${Math.floor(height * ratios[i] * zoom)}px`;
         });
+    }
+
+    // ---- zoom, pinch and swipe ----
+
+    let zoom = 1;
+    const pointers = new Map();
+    let pinch = null;
+    let press = null;
+    let lastTap = null;
+    let lastTouch = -Infinity;
+    let tapTimer = 0;
+
+    // The box the shown pages fill on screen.
+    function shownBox() {
+        const rects = shown.map((n) => imgs.get(n)?.getBoundingClientRect()).filter(Boolean);
+
+        if (rects.length === 0) {
+            return null;
+        }
+
+        const left = Math.min(...rects.map((r) => r.left));
+        const top = Math.min(...rects.map((r) => r.top));
+
+        return { left, top, width: Math.max(1, Math.max(...rects.map((r) => r.right)) - left), height: Math.max(1, Math.max(...rects.map((r) => r.bottom)) - top) };
+    }
+
+    function zoomChanged() {
+        stage.dataset.zoom = String(zoom);
+        stage.style.touchAction = zoom > 1 ? 'pan-x pan-y' : 'pan-y';
+        emit('reader:zoom', { zoomed: zoom > 1 });
+    }
+
+    // Zoom to `value` (1 to 4) keeping the spot under `point` (the finger, the pointer; the middle of the stage otherwise) where it is.
+    function setZoom(value, point = null) {
+        const rounded = Math.min(ZOOM_MAX, Math.max(1, Math.round(value * 100) / 100));
+        const target = rounded < 1.02 ? 1 : rounded;
+
+        if (target === zoom || !shown.length) {
+            return;
+        }
+
+        const box = stage.getBoundingClientRect();
+        const x = point?.x ?? box.left + box.width / 2;
+        const y = point?.y ?? box.top + box.height / 2;
+        const before = shownBox();
+        const fx = before ? Math.min(1, Math.max(0, (x - before.left) / before.width)) : 0.5;
+        const fy = before ? Math.min(1, Math.max(0, (y - before.top) / before.height)) : 0.5;
+
+        zoom = target;
+        layoutPaged();
+
+        const after = shownBox();
+
+        if (after) {
+            stage.scrollLeft += after.left + fx * after.width - x;
+            stage.scrollTop += after.top + fy * after.height - y;
+        }
+
+        zoomChanged();
+    }
+
+    // Back to fit without laying out (the caller does).
+    function unzoom() {
+        if (zoom !== 1) {
+            zoom = 1;
+            zoomChanged();
+        }
+    }
+
+    function tapped(x, y, time) {
+        if (lastTap && time - lastTap.time <= DOUBLE_MS && Math.hypot(x - lastTap.x, y - lastTap.y) <= DOUBLE_PX) {
+            clearTimeout(tapTimer);
+            lastTap = null;
+            setZoom(zoom > 1 ? 1 : ZOOM_STEP, { x, y });
+
+            return;
+        }
+
+        lastTap = { x, y, time };
+        clearTimeout(tapTimer);
+        tapTimer = setTimeout(() => {
+            lastTap = null;
+            alive && emit('reader:tap', { x: x / window.innerWidth });
+        }, DOUBLE_MS);
+    }
+
+    const pair = () => [...pointers.values()].slice(0, 2);
+
+    function onPointerDown(event) {
+        if (event.pointerType === 'mouse') {
+            return;
+        }
+
+        lastTouch = event.timeStamp;
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+        if (pointers.size >= 2) {
+            // A second finger: a pinch, never a tap or a swipe, until every finger is up.
+            const [a, b] = pair();
+
+            pinch = { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), zoom };
+            press = null;
+            lastTap = null;
+            clearTimeout(tapTimer);
+        } else if (!pinch) {
+            press = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
+        }
+    }
+
+    function onPointerMove(event) {
+        if (!pointers.has(event.pointerId)) {
+            return;
+        }
+
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+        if (pinch && pointers.size >= 2) {
+            const [a, b] = pair();
+
+            setZoom(pinch.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.distance), { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+        }
+    }
+
+    function onPointerUp(event) {
+        pointers.delete(event.pointerId);
+
+        if (event.pointerType === 'mouse') {
+            return;
+        }
+
+        if (pinch) {
+            pointers.size === 0 && (pinch = null);
+
+            return;
+        }
+
+        const start = press?.id === event.pointerId ? press : null;
+        const dx = start ? event.clientX - start.x : 0;
+        const dy = start ? event.clientY - start.y : 0;
+
+        press = null;
+
+        if (Math.hypot(dx, dy) <= TAP_PX) {
+            event.pointerType === 'touch' && tapped(event.clientX, event.clientY, event.timeStamp);
+        } else if (zoom === 1 && Math.abs(dx) >= SWIPE_PX && Math.abs(dx) >= SWIPE_RATIO * Math.abs(dy) && event.timeStamp - start.time < SWIPE_MS) {
+            // Forward is the way the pages turn: a swipe to the left in a left to right comic, to the right in a right to left one.
+            emit('reader:swipe', { forward: current.direction === 'rtl' ? dx > 0 : dx < 0 });
+        }
+    }
+
+    function onPointerCancel(event) {
+        pointers.delete(event.pointerId);
+        press = null;
+        pointers.size === 0 && (pinch = null);
     }
 
     function drop(n) {
@@ -335,6 +504,7 @@ export default function startPages(container, { settings, mode }) {
 
             const pages = spreadOn() && n < count && one && two && !wide(one) && !wide(two) ? [n, n + 1] : [n];
 
+            pages[0] !== page && unzoom();
             shown = pages;
 
             for (const [p, img] of imgs) {
@@ -343,6 +513,7 @@ export default function startPages(container, { settings, mode }) {
 
             layoutPaged();
             stage.scrollTop = 0;
+            stage.scrollLeft = 0;
             relocate(pages);
         } catch (error) {
             fail(error);
@@ -574,7 +745,13 @@ export default function startPages(container, { settings, mode }) {
 
             if (webtoon) {
                 layoutStrip();
-            } else if (spread !== spreadOn()) {
+
+                return;
+            }
+
+            unzoom();
+
+            if (spread !== spreadOn()) {
                 show(shown[0] ?? first);
             } else if (shown.length) {
                 layoutPaged();
@@ -592,6 +769,12 @@ export default function startPages(container, { settings, mode }) {
 
     function reset() {
         showToken++;
+        clearTimeout(tapTimer);
+        lastTap = null;
+        press = null;
+        pinch = null;
+        pointers.clear();
+        webtoon || unzoom();
         failed = false;
         initial = true;
         learned = false;
@@ -678,9 +861,24 @@ export default function startPages(container, { settings, mode }) {
             }
         });
     } else {
-        row.style.cssText = 'display:flex;align-items:center;justify-content:center;';
+        // As wide as its pages and at least the stage: a zoomed page then overflows to the right and down only, so every edge can be scrolled to.
+        row.style.cssText = 'display:flex;align-items:center;justify-content:center;width:max-content;min-width:100%;';
         row.dataset.reader = 'pages-row';
+        stage.dataset.zoom = '1';
+        stage.style.touchAction = 'pan-y';
         stage.append(row);
+        on(stage, 'pointerdown', onPointerDown);
+        on(stage, 'pointermove', onPointerMove);
+        on(stage, 'pointerup', onPointerUp);
+        on(stage, 'pointercancel', onPointerCancel);
+        // A double-tap may also fire `dblclick`: the touch has handled it already.
+        on(stage, 'dblclick', (event) => event.timeStamp - lastTouch > 800 && setZoom(zoom > 1 ? 1 : ZOOM_STEP, { x: event.clientX, y: event.clientY }));
+        on(stage, 'wheel', (event) => {
+            if (event.ctrlKey) {
+                event.preventDefault();
+                setZoom(zoom * Math.exp(-event.deltaY / 200), { x: event.clientX, y: event.clientY });
+            }
+        }, { passive: false });
     }
 
     container.append(stage);
@@ -696,6 +894,7 @@ export default function startPages(container, { settings, mode }) {
 
     return () => {
         alive = false;
+        clearTimeout(tapTimer);
         cancelAnimationFrame(frame);
         clearInterval(timer);
         observer?.disconnect();

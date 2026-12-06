@@ -5,7 +5,7 @@
 
 <x-legal.section id="uploads" :title="__('Books you upload')">
     <p>{{ __('Books you upload are private. Only you can open them, through links that stop working after a few minutes, and they are kept in Bookflix\'s private storage.') }}</p>
-    <p>{{ __('A file can be up to :epub for EPUB, :pdf for PDF and :cbz for comic archives, and you can keep up to :quota in total.', ['epub' => $size('epub_mb'), 'pdf' => $size('pdf_mb'), 'cbz' => $size('cbz_mb'), 'quota' => $size('quota_mb')]) }}</p>
+    <p>{{ __('A file can be up to :epub for EPUB, :mobi for MOBI and AZW3, :fb2 for FB2, :pdf for PDF and :cbz for comic archives, and you can keep up to :quota in total.', ['epub' => $size('epub_mb'), 'mobi' => $size('mobi_mb'), 'fb2' => $size('fb2_mb'), 'pdf' => $size('pdf_mb'), 'cbz' => $size('cbz_mb'), 'quota' => $size('quota_mb')]) }}</p>
     <p>{{ __('They are deleted when you delete them, or with your account (see below).') }}</p>
 
     @if (filled(config('bookflix.legal.contact_email')))

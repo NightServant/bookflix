@@ -156,7 +156,7 @@ test('a CBR is refused with the CBZ-only message when no tool is installed', fun
 test('files that are not a book are refused whatever their name says', function (string $name, string $body) {
     $e = upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf($body, $name)));
 
-    expect($e->errors()['file'][0])->toBe('This file is not an EPUB, PDF, CBZ or CBR.');
+    expect($e->errors()['file'][0])->toBe('This file is not a supported book. Use EPUB, MOBI, AZW3, FB2, PDF, CBZ or CBR.');
     expect(ContentSource::count())->toBe(0);
 })->with([
     'exe' => ['book.epub', "MZ\x90\x00\x03\x00\x00\x00 program"],
@@ -169,7 +169,7 @@ test('files that are not a book are refused whatever their name says', function 
 test('a zip that is not an EPUB and has no images is refused', function () {
     $e = upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf(upZipOf(['notes.txt' => 'hello']), 'x.cbz')));
 
-    expect($e->errors()['file'][0])->toBe('This file is not an EPUB, PDF, CBZ or CBR.');
+    expect($e->errors()['file'][0])->toBe('This file is not a supported book. Use EPUB, MOBI, AZW3, FB2, PDF, CBZ or CBR.');
 });
 
 test('an unsafe archive is refused with the guard message', function () {
@@ -304,7 +304,12 @@ test('readers who opted out of personalization can upload like anyone else', fun
         ->and(uploadBook($this->user, $this->media, upFileOf(upPdfBytes(), 'p.pdf')))->toBeInstanceOf(ContentSource::class);
 });
 
-test('the eleventh attempt in an hour is refused, refused attempts included', function () {
+test('the hourly limit is 50 attempts and a selection holds at most 25 files (P7-R6)', function () {
+    expect(config('bookflix.reader.upload.per_hour'))->toBe(50)->and(config('bookflix.reader.upload.max_batch'))->toBe(25);
+});
+
+test('the attempt past the hourly limit is refused, refused attempts included', function () {
+    config(['bookflix.reader.upload.per_hour' => 10]);
     RateLimiter::clear('reader-upload:'.$this->user->id);
 
     for ($i = 0; $i < 9; $i++) {
@@ -364,4 +369,62 @@ test('purging a deactivated account deletes its uploaded files', function () {
     $disk->assertExists($theirs->storage_path);
     $disk->assertExists($public->storage_path);
     expect(User::find($gone->id))->toBeNull()->and(ContentSource::find($mine->id))->toBeNull();
+});
+
+test('a MOBI is detected from its bytes and stored ready as mobi, whatever it is named', function (string $name) {
+    $source = uploadBook($this->user, $this->media, upFileOf(tinyMobi(), $name));
+
+    expect($source->format)->toBe(ContentFormat::Mobi)->and($source->status)->toBe(ContentStatus::Ready)
+        ->and($source->storage_path)->toEndWith('.mobi')->and($source->mime_type)->toBe('application/x-mobipocket-ebook');
+})->with(['a.mobi', 'a.azw3', 'a.bin']);
+
+test('a FictionBook file is accepted as fb2, with or without its XML declaration or a BOM, and an html page named .fb2 is not', function () {
+    expect(uploadBook($this->user, $this->media, upFileOf(tinyFb2(), 'a.fb2'))->format)->toBe(ContentFormat::Fb2)
+        ->and(uploadBook($this->user, $this->media, upFileOf("\xEF\xBB\xBF".tinyFb2(), 'b.xml'))->format)->toBe(ContentFormat::Fb2)
+        ->and(uploadBook($this->user, $this->media, upFileOf(substr(tinyFb2(), strpos(tinyFb2(), '<FictionBook')), 'c.fb2'))->mime_type)->toBe('application/x-fictionbook+xml');
+
+    expect(upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf('<html><body>hi</body></html>', 'a.fb2')))->errors()['file'][0])
+        ->toBe('This file is not a supported book. Use EPUB, MOBI, AZW3, FB2, PDF, CBZ or CBR.');
+});
+
+test('a FictionBook root further in than the first 1024 bytes is not taken for one', function () {
+    $late = '<?xml version="1.0"?><!-- '.str_repeat('x', 1100).' -->'.substr(tinyFb2(), strpos(tinyFb2(), '<FictionBook'));
+
+    expect(upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf($late, 'a.fb2')))->errors()['file'][0])
+        ->toBe('This file is not a supported book. Use EPUB, MOBI, AZW3, FB2, PDF, CBZ or CBR.');
+});
+
+test('a MOBI with its encryption field set is refused with the copy-protection message', function (int $encryption) {
+    expect(upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf(tinyMobi(encryption: $encryption), 'a.mobi')))->errors()['file'][0])
+        ->toBe("This book is copy-protected, so Bookflix can't open it. Add a DRM-free copy instead.");
+    expect(ContentSource::count())->toBe(0);
+})->with([1, 2]);
+
+test('a file that only claims BOOKMOBI, with no readable first record, is not a book', function () {
+    $stub = str_repeat("\0", 60).'BOOKMOBI'.str_repeat("\0", 8).pack('n', 1).pack('NN', 5000, 0);
+
+    expect(upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf($stub, 'a.mobi')))->errors()['file'][0])
+        ->toBe('This file is not a supported book. Use EPUB, MOBI, AZW3, FB2, PDF, CBZ or CBR.');
+});
+
+test('a MOBI over mobi_mb and an FB2 over fb2_mb are refused by size', function () {
+    config(['bookflix.reader.upload.mobi_mb' => 0.001, 'bookflix.reader.upload.fb2_mb' => 0.001]);
+
+    expect(upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf(tinyMobi(), 'a.mobi')))->errors()['file'][0])->toStartWith('This file is larger than')
+        ->and(upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf(tinyFb2(), 'a.fb2')))->errors()['file'][0])->toStartWith('This file is larger than');
+});
+
+test('a DRM-protected EPUB is refused with a plain explanation and nothing is stored', function () {
+    $e = upRefusal(fn () => uploadBook($this->user, $this->media, upFileOf(epubWith(['META-INF/encryption.xml' => encryptionXml('http://www.w3.org/2001/04/xmlenc#aes128-cbc')]), 'locked.epub')));
+
+    expect($e->errors()['file'][0])->toBe("This book is copy-protected, so Bookflix can't open it. Add a DRM-free copy instead.")
+        ->and($e->errors()['file'][0])->not->toMatch('/remov|decrypt|bypass|crack|strip/i')
+        ->and(ContentSource::count())->toBe(0)
+        ->and(Storage::disk(ContentSource::disk())->allFiles())->toBe([]);
+});
+
+test('an EPUB with font obfuscation uploads normally', function () {
+    $source = uploadBook($this->user, $this->media, upFileOf(epubWith(['META-INF/encryption.xml' => encryptionXml('http://www.idpf.org/2008/embedding')]), 'fonts.epub'));
+
+    expect($source)->format->toBe(ContentFormat::Epub)->status->toBe(ContentStatus::Ready);
 });

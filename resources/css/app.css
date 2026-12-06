@@ -30,11 +30,13 @@
     --color-featured-from: #192247;
     --color-featured-via: #461518;
     --color-featured-to: #6f181d;
-    /* The reader's two book themes (reading settings): the swatches in the panel and the colors the EPUB engine sets inside the book. */
+    /* The reader's three book themes (reading settings): the swatches in the panel and the colors the EPUB engine sets inside the book. */
     --color-reader-dark: #0a0a0a;
     --color-reader-dark-ink: #ebebeb;
     --color-reader-sepia: #211c14;
     --color-reader-sepia-ink: #e8dcc6;
+    --color-reader-light: #f6f4ef;
+    --color-reader-light-ink: #1c1c1c;
     --color-paper: #e9e4d8; /* the edges of pages (<x-book-3d>) only: never text, never a surface */
 
     /* Flux reads zinc + accent; map them onto Bookflix surfaces */

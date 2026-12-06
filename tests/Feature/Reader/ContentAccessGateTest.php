@@ -87,6 +87,30 @@ test('a file that is pending, failed or missing is denied', function () {
         ->and($this->gate->allows($reader, ContentSource::factory()->publicDomain()->verified()->ready()->create(['storage_path' => null])))->toBeFalse();
 });
 
+test('a guest is allowed a verified public-domain file that is ready and stored, on a story they may see (P7-R13)', function () {
+    expect($this->gate->allows(null, ContentSource::factory()->publicDomain()->verified()->ready()->create()))->toBeTrue();
+});
+
+test('a guest is refused everything else', function (Closure $make) {
+    expect($this->gate->allows(null, $make()))->toBeFalse();
+})->with([
+    'a licensed file' => fn () => ContentSource::factory()->licensed()->verified()->ready()->create(),
+    'a reader upload' => fn () => ContentSource::factory()->userOwned(User::factory()->create())->ready()->create(),
+    'an unverified public-domain file' => fn () => ContentSource::factory()->publicDomain()->ready()->create(),
+    'one verified by nobody' => fn () => ContentSource::factory()->publicDomain()->ready()->create(['verified_at' => now()]),
+    'an external link' => fn () => ContentSource::factory()->externalLink()->verified()->create(),
+    'a pending file' => fn () => ContentSource::factory()->publicDomain()->verified()->ready()->create(['status' => 'pending']),
+    'a failed file' => fn () => ContentSource::factory()->publicDomain()->verified()->ready()->create(['status' => 'failed']),
+    'no stored file' => fn () => ContentSource::factory()->publicDomain()->verified()->ready()->create(['storage_path' => null]),
+    'a mature story' => fn () => ContentSource::factory()->for(Media::factory()->create(['age_rating' => 'adult']))->publicDomain()->verified()->ready()->create(),
+    'a deleted story' => function () {
+        $source = ContentSource::factory()->publicDomain()->verified()->ready()->create();
+        $source->media->delete();
+
+        return $source->fresh();
+    },
+]);
+
 test('unverifying blocks access at once', function () {
     $reader = User::factory()->create();
     $source = ContentSource::factory()->publicDomain()->verified()->ready()->create();

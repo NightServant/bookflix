@@ -45,12 +45,12 @@ test('the manifest names the app and every icon it lists exists at its size', fu
     }
 });
 
-test('robots.txt blocks private and auth paths, names no sitemap, and leaves public pages open', function () {
+test('robots.txt blocks private and auth paths and the reader (guests may read, P7-R13; the story page is the one to index), names no sitemap, and leaves public pages open', function () {
     $lines = array_map('trim', file(public_path('robots.txt'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
 
-    expect($lines)->toBe(['User-agent: *', 'Disallow: /admin', 'Disallow: /settings', 'Disallow: /library', 'Disallow: /login', 'Disallow: /register', 'Disallow: /forgot-password', 'Disallow: /reset-password', 'Disallow: /two-factor-challenge', 'Disallow: /user/', 'Disallow: /email/', 'Disallow: /passkeys/', 'Disallow: /livewire']);
+    expect($lines)->toBe(['User-agent: *', 'Disallow: /admin', 'Disallow: /settings', 'Disallow: /library', 'Disallow: /login', 'Disallow: /register', 'Disallow: /forgot-password', 'Disallow: /reset-password', 'Disallow: /two-factor-challenge', 'Disallow: /user/', 'Disallow: /email/', 'Disallow: /passkeys/', 'Disallow: /livewire', 'Disallow: /read/', 'Disallow: /reader/']);
 
-    foreach (['/', '/privacy', '/terms', '/stories/dune'] as $public) {
+    foreach (['/', '/privacy', '/terms', '/help/reading-apps', '/stories/dune'] as $public) {
         expect(collect($lines)->contains(fn (string $line) => str_starts_with($line, 'Disallow: ') && str_starts_with($public, substr($line, 10)) && substr($line, 10) !== ''))->toBeFalse("{$public} is blocked");
     }
 });
