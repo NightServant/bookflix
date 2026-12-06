@@ -77,6 +77,12 @@ test('the chart sits beside the figures from 1536 at their height, under them on
         ->assertScript("Math.abs({$chart}.height - {$stats}.height) < 1 && Math.abs({$chart}.top - {$stats}.top) < 1", true)
         ->assertScript('getComputedStyle(document.querySelector(".admin-table thead")).display !== "none"', true);
 
+    // Two cards beside the chart stack, one a row, at the chart's height (not two tall columns).
+    visit('/admin/media', ['viewport' => ['width' => 1536, 'height' => 900]])->wait(2)
+        ->assertScript("{$cards}.length", 2)
+        ->assertScript("(([a, b]) => Math.abs(a.left - b.left) < 1 && b.top >= a.bottom - 1 && Math.abs(a.width - {$stats}.width) < 1)({$cards})", true)
+        ->assertScript("Math.abs({$chart}.height - {$stats}.height) < 1", true);
+
     visit('/admin/users', ['viewport' => ['width' => 1280, 'height' => 800]])->wait(2)
         ->assertScript("{$chart}.top >= {$stats}.bottom - 1", true)
         ->assertScript($oneRow, true)
