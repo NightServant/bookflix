@@ -117,6 +117,7 @@ it('answers Quick with the fast model and stops after two tool turns with a last
 
     expect($bodies)->toHaveCount(3)
         ->and(array_column($bodies, 'model'))->toBe(['tiny-model', 'tiny-model', 'tiny-model'])
+        ->and($bodies[0]['tool_choice'])->toBe('required')
         ->and($bodies[1])->not->toHaveKey('tool_choice')
         ->and($bodies[2]['tool_choice'])->toBe('none');
 });

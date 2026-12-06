@@ -1,8 +1,10 @@
 <?php
 
+use App\Ai\Allowance;
 use App\Ai\Assistant\AssistantMode;
 use App\Ai\Assistant\AssistantRunner;
 use App\Ai\Assistant\Attachment;
+use App\Ai\BudgetGuard;
 use App\Ai\Safety\SafetyCheck;
 use App\Models\AssistantConversation;
 use App\Models\AssistantMessage;
@@ -75,8 +77,14 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
     /** Whether the chat list shows the archived chats. */
     public bool $showArchived = false;
 
+    /** The Usage page (assistant.usage): the main column shows the reader's AI limits instead of a chat. */
+    #[Locked]
+    public bool $showUsage = false;
+
     public function mount(?string $conversation = null): void
     {
+        $this->showUsage = request()->routeIs('assistant.usage');
+
         // With AI off the page is a notice and a link; no chat is looked up (P11-R17, P11-R20).
         if ($conversation === null || ! config('bookflix.ai.enabled')) {
             return;
@@ -265,6 +273,40 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
         $this->send();
     }
 
+    /**
+     * The time zone the reader's browser reports, so their limits start over at their own midnight. Only a real IANA zone is kept.
+     */
+    public function rememberTimezone(string $timezone): void
+    {
+        $user = auth()->user();
+
+        if ($timezone === $user->timezone || ! in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
+            return;
+        }
+
+        $user->forceFill(['timezone' => $timezone])->save();
+        unset($this->allowances);
+    }
+
+    /**
+     * The reader's two AI limits (today and this week), each with what they used and when it starts over.
+     *
+     * @return array{day: Allowance, week: Allowance}
+     */
+    #[Computed]
+    public function allowances(): array
+    {
+        return app(BudgetGuard::class)->allowances(auth()->user());
+    }
+
+    /**
+     * The limit that stops the reader now (the week's first, as it lasts longer), or null while both have room.
+     */
+    public function spentLimit(): ?Allowance
+    {
+        return collect([$this->allowances['week'], $this->allowances['day']])->first(fn (Allowance $allowance): bool => $allowance->spent());
+    }
+
     public function send(): void
     {
         $text = trim($this->message);
@@ -283,6 +325,14 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
 
         // A message about self-harm is answered whatever its length (the runner keeps it cut to the limit), and its chat is not named after it.
         $crisis = app(SafetyCheck::class)->assess($text)->isCrisis();
+        $this->resetErrorBag('message');
+
+        // A spent limit sends nothing and keeps the text; only a crisis message still goes, as its reply never calls the model (D2-19).
+        if (! $crisis && ($limit = $this->spentLimit()) !== null) {
+            $this->addError('message', __('Nothing was sent. Your limit resets in :time.', ['time' => $limit->resetsIn()]));
+
+            return;
+        }
 
         if (! $crisis) {
             $this->validate(
@@ -316,19 +366,24 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
             $this->dropAttachments();
         }
 
+        unset($this->allowances);
+
         if ($reply->fallback) {
             // The limit or an outage: nothing was saved, so a chat made for this message goes too, and the text stays in the field (P11-R23).
             if ($isNew) {
                 $chat->delete();
             }
 
-            $this->addError('message', $reply->text);
+            $limit = $this->spentLimit();
+            $this->addError('message', $limit === null ? $reply->text : __('Nothing was sent. Your limit resets in :time.', ['time' => $limit->resetsIn()]));
 
             return;
         }
 
         if ($isNew) {
-            // The reply is saved; the chat's own page shows it.
+            // The reply is saved; the chat's own page shows it, typing it in once. An empty message tells submit() the text was sent.
+            session()->flash('assistant_type_in', true);
+            $this->message = '';
             $this->redirectRoute('assistant.show', ['conversation' => $chat->id], navigate: true);
 
             return;
@@ -488,9 +543,14 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
 
 @php
     $enabled = (bool) config('bookflix.ai.enabled');
+    $sidebar = ['groups' => $enabled ? $this->groups : [], 'archived' => $enabled ? $this->archivedChats : collect(), 'showArchived' => $showArchived, 'currentId' => $conversationId, 'usageOpen' => $showUsage, 'usageToday' => $enabled ? $this->allowances['day']->percent() : 0];
 @endphp
 
-<div @class(['w-full', 'lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start' => $enabled])>
+{{-- The browser's time zone is passed up once it differs from the saved one, so the reader's limits start over at their own midnight. --}}
+<div
+    @class(['w-full', 'lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start' => $enabled])
+    @if ($enabled) x-data x-init="(zone => zone && zone !== @js(auth()->user()->timezone) && $wire.rememberTimezone(zone))(Intl.DateTimeFormat().resolvedOptions().timeZone)" @endif
+>
     @if ($enabled)
         {{-- The app shell's sidebar from the lg breakpoint: the logo, the way back to Home, then the saved chats (New chat first), scrolling on their own. On a phone the History button opens the chats in a drawer. --}}
         <aside aria-label="{{ __('Chat history') }}" class="sticky top-0 hidden h-dvh flex-col overflow-hidden border-e border-hairline bg-surface-deep px-4 py-5 lg:flex">
@@ -499,7 +559,7 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                 <flux:icon name="arrow-left" variant="micro" class="size-4" />{{ __('Back to Home') }}
             </a>
             <div class="mt-3 min-h-0 flex-1">
-                @include('partials.assistant-history', ['scope' => 'side', 'groups' => $this->groups, 'archived' => $this->archivedChats, 'showArchived' => $showArchived, 'currentId' => $conversationId])
+                @include('partials.assistant-history', ['scope' => 'side'] + $sidebar)
             </div>
         </aside>
     @endif
@@ -531,25 +591,32 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
             </main>
         @endif
 
-        @if ($enabled)
+        @if ($enabled && $showUsage)
+            <main id="main" tabindex="-1" class="flex-1 px-gutter py-8 outline-none lg:px-8 lg:py-16">
+                @include('partials.assistant-usage', ['allowances' => $this->allowances, 'timezone' => auth()->user()->timezone])
+            </main>
+        @elseif ($enabled)
             @php
+                $limit = $this->spentLimit();
                 $entries = $this->messages;
                 $cards = $this->cards;
                 $chips = [__('Something like Frieren'), __('A short classic for a train ride'), __('Dark fantasy manga with political intrigue')];
                 $lastAnswer = $entries->filter(fn ($entry) => $entry->role === 'assistant')->last()?->id;
+                // Set by send() for the chat page a first message opens, so only the answer just asked for types itself in.
+                $typeIn = session()->has('assistant_type_in');
                 $attached = count($files) + count($pdfs);
                 // The full label, and the short one a phone shows (the full one stays in the accessible name).
                 $tasks = ['find' => [__('Find stories'), __('Find')], 'ask' => [__('Ask about a story'), __('Ask')], 'plan' => [__('Plan my reading'), __('Plan')]];
                 $accept = '.txt,.md,.pdf,text/plain,text/markdown,application/pdf'.($this->visionOffered() ? ',image/jpeg,image/png,image/webp' : '');
             @endphp
 
-            {{-- assistantChat (resources/js/assistant-attach.js): the pending text, the character count, `settle` (brings the newest answer into view and, when asked, puts the cursor back in the field) and the attach button. --}}
+            {{-- assistantChat (resources/js/assistant-attach.js): the pending text, the character count, `settle` (brings the newest answer into view and, when asked, puts the cursor back in the field), `typeIn` (types the newest answer in) and the attach button. --}}
             <main
                 id="main"
                 tabindex="-1"
                 x-data="assistantChat(@js(['pdfTooBig' => __(':name is over 10 MB.'), 'pdfLocked' => __(':name is password protected.'), 'pdfUnreadable' => __(':name could not be read.'), 'tooBig' => __(':name is too large to attach.'), 'uploadFailed' => __('The upload failed. Try again.')]))"
-                x-init="if (@js($entries->isNotEmpty())) settle(innerWidth >= 1024)"
-                @assistant-answered.window="pending = ''; count = 0; settle(true)"
+                x-init="if (@js($entries->isNotEmpty())) settle(innerWidth >= 1024); if ($el.querySelector('[data-type-in]')) typeIn()"
+                @assistant-answered.window="pending = ''; count = 0; settle(true); $nextTick(() => typeIn())"
                 @class(['flex flex-1 flex-col outline-none', 'bg-featured-rise lg:justify-center' => $entries->isEmpty()])
             >
                 @if ($entries->isEmpty())
@@ -567,7 +634,8 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                                         wire:click="ask(@js($chip))"
                                         wire:loading.attr="disabled"
                                         wire:target="send,ask"
-                                        class="focus-ring min-h-11 rounded-full border border-ink/30 bg-canvas/20 px-4 text-start text-meta text-ink hover:border-ink/60 hover:bg-canvas/40"
+                                        @disabled($limit !== null)
+                                        class="focus-ring min-h-11 rounded-full border border-ink/30 bg-canvas/20 px-4 text-start text-meta text-ink hover:border-ink/60 hover:bg-canvas/40 disabled:pointer-events-none disabled:opacity-50"
                                     >{{ $chip }}</button>
                                 @endforeach
                             </div>
@@ -597,16 +665,16 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                                     </div>
                                 @else
                                     @php($stories = collect($entry->story_ids)->map(fn ($id) => $cards->get($id))->filter())
-                                    <div wire:key="entry-{{ $entry->id }}" @if ($entry->id === $lastAnswer) data-latest-answer @endif class="scroll-mt-20">
+                                    <div wire:key="entry-{{ $entry->id }}" @if ($entry->id === $lastAnswer) data-latest-answer @if ($typeIn) data-type-in @endif @endif class="scroll-mt-20">
                                         @if ($entry->mode === 'safety')
                                             {{-- Bookflix's own reply to a message about self-harm: the helplines' pages are links (escaped first, then only https URLs linked). --}}
                                             <p class="max-w-[70ch] whitespace-pre-line break-words text-body text-ink text-pretty" data-safety-reply><span class="sr-only">{{ __('Bookflix:') }} </span>{!! preg_replace('~https://[^\s()<>"]+~', '<a href="$0" target="_blank" rel="noopener noreferrer" class="focus-ring rounded-control underline underline-offset-4">$0</a>', e($entry->text)) !!}</p>
                                         @else
-                                            <p class="max-w-[70ch] whitespace-pre-line break-words text-body text-ink text-pretty"><span class="sr-only">{{ __('Bookflix:') }} </span>{{ $entry->text }}</p>
+                                            <p class="max-w-[70ch] whitespace-pre-line break-words text-body text-ink text-pretty"><span class="sr-only">{{ __('Bookflix:') }} </span><span data-answer-text>{{ $entry->text }}</span></p>
                                         @endif
 
                                         @if ($stories->isNotEmpty())
-                                            <ul class="-mx-1 mt-4 flex gap-3 overflow-x-auto p-1 sm:flex-wrap sm:overflow-visible" aria-label="{{ __('Stories from this answer') }}">
+                                            <ul data-answer-stories class="-mx-1 mt-4 flex gap-3 overflow-x-auto p-1 sm:flex-wrap sm:overflow-visible" aria-label="{{ __('Stories from this answer') }}">
                                                 @foreach ($stories as $story)
                                                     <li wire:key="card-{{ $entry->id }}-{{ $story->id }}" class="shrink-0"><x-cover-tile :media="$story" size="S" /></li>
                                                 @endforeach
@@ -622,12 +690,17 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                                 @endif
                             @endforeach
 
-                            {{-- Shown from the moment a message is sent until the answer is in (Send is disabled meanwhile). --}}
+                            {{-- Shown from the moment a message is sent until the answer is in (Send is disabled meanwhile): the message, marked sent, then dots pulsing while the answer is written. --}}
                             <div wire:loading.flex wire:target="send,ask" class="flex-col gap-8">
-                                <div x-show="pending !== ''" class="flex justify-end">
+                                <div x-show="pending !== ''" class="flex flex-col items-end gap-2">
                                     <p class="max-w-[85%] whitespace-pre-line break-words rounded-card bg-surface-card px-4 py-3 text-body text-ink lg:max-w-[70ch]" x-text="pending"></p>
+                                    <p class="inline-flex items-center gap-1 text-legal text-ink-subtle" data-test="assistant-sent">
+                                        <flux:icon name="check" variant="micro" class="size-4" />{{ __('Sent') }}
+                                    </p>
                                 </div>
-                                <p @class(['text-body', 'text-ink/80' => $entries->isEmpty(), 'text-ink-subtle' => $entries->isNotEmpty()])>{{ __('Finding stories…') }}</p>
+                                <p @class(['flex items-center gap-3 text-body', 'text-ink/80' => $entries->isEmpty(), 'text-ink-subtle' => $entries->isNotEmpty()])>
+                                    <span class="assistant-dots" aria-hidden="true"><span></span><span></span><span></span></span>{{ __('Finding stories…') }}
+                                </p>
                             </div>
 
                         </div>
@@ -662,8 +735,20 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
 
                     <p role="status" class="text-meta text-ink-subtle"><span x-show="reading" style="display: none" class="mb-2 block">{{ __('Reading PDF…') }}</span></p>
 
-                    {{-- The task (a radio group: arrow keys move through it) and the depth (a toggle). --}}
-                    <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                    {{-- A spent limit locks the pickers, the attach button and the suggestions. Typing and Send stay, so a message about self-harm still gets its helplines (D2-19); anything else sends nothing. --}}
+                    @if ($limit !== null)
+                        <div role="status" data-test="assistant-limit" class="mb-3 flex items-start gap-3 rounded-card border border-hairline bg-surface-card px-4 pt-3 pb-1">
+                            <flux:icon name="clock" variant="micro" class="mt-1 size-4 shrink-0 text-ink" />
+                            <div class="min-w-0">
+                                <p class="text-body text-ink">{{ $limit->period === 'week' ? __("You've used this week's assistant limit.") : __("You've used today's assistant limit.") }}</p>
+                                <p class="mt-1 text-meta text-ink-subtle">{{ $limit->resetsText() }}</p>
+                                <a href="{{ route('assistant.usage') }}" wire:navigate class="focus-ring -ms-1 inline-flex min-h-11 items-center rounded-control px-1 text-meta text-ink underline underline-offset-4">{{ __('See usage') }}</a>
+                            </div>
+                        </div>
+                    @endif
+
+                    {{-- The task (a radio group: arrow keys move through it) and the depth (a toggle); a disabled fieldset turns both off at once. --}}
+                    <fieldset @disabled($limit !== null) class="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 disabled:opacity-50">
                         <div role="radiogroup" aria-label="{{ __('What to do') }}" class="grid min-w-0 flex-1 grid-cols-3 rounded-control bg-surface-card sm:flex-none">
                             @foreach ($tasks as $value => [$label, $short])
                                 <label class="relative block">
@@ -688,16 +773,17 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                             <flux:icon :name="$depth === 'thorough' ? 'check' : 'bolt'" variant="micro" class="size-4" />{{ __('Thorough') }}
                         </button>
                         <span id="assistant-depth-hint" class="sr-only">{{ __('Quick answers fast. Thorough looks deeper and takes longer.') }}</span>
-                    </div>
+                    </fieldset>
 
-                    <form wire:submit="send" @submit="pending = $refs.input.value.trim()" class="flex gap-3">
+                    <form @submit.prevent="submit()" class="flex gap-3">
                         <input x-ref="picker" type="file" multiple accept="{{ $accept }}" class="hidden" tabindex="-1" aria-hidden="true" @change="pick($event)">
                         <button
                             type="button"
                             @click="$refs.picker.click()"
                             aria-label="{{ __('Attach files') }}"
                             data-test="attach"
-                            class="focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border-input bg-surface-input text-ink hover:bg-surface-card"
+                            @disabled($limit !== null)
+                            class="focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border-input bg-surface-input text-ink hover:bg-surface-card disabled:pointer-events-none disabled:opacity-50"
                         >
                             <flux:icon name="plus" class="size-5" />
                         </button>
@@ -775,7 +861,7 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                     </div>
 
                     <div class="min-h-0 flex-1">
-                        @include('partials.assistant-history', ['scope' => 'drawer', 'groups' => $this->groups, 'archived' => $this->archivedChats, 'showArchived' => $showArchived, 'currentId' => $conversationId])
+                        @include('partials.assistant-history', ['scope' => 'drawer'] + $sidebar)
                     </div>
                 </div>
             </flux:modal>

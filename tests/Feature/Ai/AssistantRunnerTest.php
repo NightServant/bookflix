@@ -250,7 +250,10 @@ it('stops after four tool turns and makes one last call that may not use tools',
         ->and($reply->text)->toBe('I found Crimson Court after a few searches.')
         ->and($reply->stories->pluck('id')->all())->toBe([$this->court->id]);
 
-    foreach (array_slice($bodies, 0, 4) as $body) {
+    // The first call must search (a title no tool returned is scrubbed), the middle ones may, the last may not.
+    expect($bodies[0]['tool_choice'])->toBe('required');
+
+    foreach (array_slice($bodies, 1, 3) as $body) {
         expect($body)->not->toHaveKey('tool_choice');
     }
 
