@@ -507,7 +507,7 @@ new #[Title('Add your own file')] class extends Component {
                                 </button>
                             </div>
                             <div x-show="! item.error" class="mt-2">
-                                <div role="progressbar" x-bind:aria-label="@js(__('Uploading')) + ' ' + item.name" aria-valuemin="0" aria-valuemax="100" x-bind:aria-valuenow="item.progress" x-bind:aria-valuetext="item.progress + '%'" class="h-1 overflow-hidden rounded-full bg-ink-muted/35">
+                                <div role="progressbar" x-bind:aria-label="@js(__('Uploading')) + ' ' + item.name" aria-valuemin="0" aria-valuemax="100" x-bind:aria-valuenow="item.progress" x-bind:aria-valuetext="item.progress + '%'" class="h-1 overflow-hidden bg-ink-muted/35">
                                     <div class="h-full bg-ink" x-bind:style="'width: ' + item.progress + '%'"></div>
                                 </div>
                             </div>
@@ -535,7 +535,7 @@ new #[Title('Add your own file')] class extends Component {
 
                             @if ($row['status'] === 'queued')
                                 <div class="mt-2">
-                                    <div role="progressbar" aria-label="{{ __('Uploading :name', ['name' => $row['name']]) }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="{{ __('Uploaded') }}" class="h-1 overflow-hidden rounded-full bg-ink-muted/35">
+                                    <div role="progressbar" aria-label="{{ __('Uploading :name', ['name' => $row['name']]) }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="{{ __('Uploaded') }}" class="h-1 overflow-hidden bg-ink-muted/35">
                                         <div class="h-full w-full bg-ink"></div>
                                     </div>
                                 </div>

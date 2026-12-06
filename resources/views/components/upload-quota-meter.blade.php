@@ -13,7 +13,7 @@
 
 <div {{ $attributes }} data-upload-quota>
     <p class="text-meta text-ink">{{ $usage }}</p>
-    <div role="progressbar" aria-label="{{ __('Storage used') }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $percent }}" aria-valuetext="{{ $usage }}" class="mt-2 h-1 overflow-hidden rounded-full bg-ink-muted/35">
+    <div role="progressbar" aria-label="{{ __('Storage used') }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $percent }}" aria-valuetext="{{ $usage }}" class="mt-2 h-1 overflow-hidden bg-ink-muted/35">
         <div class="h-full bg-ink" style="width: {{ $percent }}%"></div>
     </div>
 </div>
