@@ -14,6 +14,9 @@ use App\Catalog\Providers\MangaUpdates\MangaUpdatesProvider;
 use App\Catalog\Providers\Metron\MetronProvider;
 use App\Catalog\Providers\OpenLibrary\OpenLibraryProvider;
 use App\Catalog\Providers\StandardEbooks\StandardEbooksProvider;
+use App\Harvest\Adapters\DigitalComicMuseumAdapter;
+use App\Harvest\Adapters\GutenbergAdapter;
+use App\Harvest\Adapters\StandardEbooksAdapter;
 
 // The origin (scheme, host, port) of the S3 endpoint, when the reader or export disk is the bucket.
 $bucketParts = in_array('s3', [env('BOOKFLIX_READER_DISK', 'local'), env('BOOKFLIX_EXPORT_DISK', 'local')], true) ? parse_url((string) env('AWS_ENDPOINT')) : false;
@@ -1000,7 +1003,12 @@ return [
         'default_caps' => ['files' => 50, 'bytes_mb' => 2048],
         // TODO(owner): the storage price per GB a month, once the harvest bucket is chosen; the run report says "storage price not set" until then.
         'storage_price_per_gb_month' => null,
-        'adapters' => [],
+        // A source's `adapter` column names one of these. The comics adapter is a skeleton until vetting finds an official feed (P8-R9).
+        'adapters' => [
+            'gutenberg' => GutenbergAdapter::class,
+            'standardebooks' => StandardEbooksAdapter::class,
+            'digitalcomicmuseum' => DigitalComicMuseumAdapter::class,
+        ],
         'license_policies' => [],
 
         // Brief F4: never integrated, scraped, proxied, embedded or linked. A source is refused when its address, or any file host it lists, is one

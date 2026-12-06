@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Catalog\Providers\Gutenberg\GutenbergRights;
 use App\Catalog\Providers\ProviderUnavailable;
 use App\Enums\AccessType;
 use App\Enums\ContentStatus;
@@ -19,7 +20,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use SimpleXMLElement;
 use Throwable;
 
 /**
@@ -200,43 +200,17 @@ class FetchContentFile implements ShouldBeUnique, ShouldQueue
         $response = $this->send(fn () => Http::withUserAgent((string) config('bookflix.provider_user_agent'))
             ->timeout(30)
             ->retry(0)
-            ->get("https://www.gutenberg.org/cache/epub/{$id}/pg{$id}.rdf"));
+            ->get(GutenbergRights::url($id)));
 
         if ($response->status() === 404) {
             throw new ContentFetchRefused(__('Project Gutenberg has no record of this book.'));
         }
 
-        $rights = $this->rights($response->body());
+        $rights = GutenbergRights::parse($response->body());
 
         if (! collect($rights)->contains(fn (string $text) => str_contains($text, 'Public domain in the USA'))) {
             throw new ContentFetchRefused(__('Project Gutenberg marks this book as copyrighted.'));
         }
-    }
-
-    /**
-     * The `dcterms:rights` texts of an RDF record. The parser never loads external entities or the network.
-     *
-     * @return list<string>
-     */
-    private function rights(string $rdf): array
-    {
-        $previous = libxml_use_internal_errors(true);
-
-        try {
-            $xml = simplexml_load_string($rdf, SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($previous);
-        }
-
-        if ($xml === false) {
-            throw new ContentFetchRefused(__('Project Gutenberg\'s record of this book could not be read.'));
-        }
-
-        $xml->registerXPathNamespace('dcterms', 'http://purl.org/dc/terms/');
-        $found = $xml->xpath('//dcterms:rights') ?: [];
-
-        return array_values(array_map(fn ($node) => trim((string) $node), $found));
     }
 
     /**

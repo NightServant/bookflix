@@ -29,14 +29,14 @@ final class ExcludedSources
      */
     public static function hostReason(string $host): ?string
     {
-        $host = self::normalize($host);
+        $host = self::normalizeHost($host);
 
         if ($host === '') {
             return __('A source needs an https address.');
         }
 
         foreach (config()->array('bookflix.harvest.excluded_hosts', []) as $domain) {
-            $domain = self::normalize((string) $domain);
+            $domain = self::normalizeHost((string) $domain);
 
             if ($domain !== '' && ($host === $domain || str_ends_with($host, '.'.$domain))) {
                 return __(':host is on the list of sites Bookflix never uses.', ['host' => $domain]);
@@ -71,10 +71,13 @@ final class ExcludedSources
     {
         $host = parse_url(trim($url), PHP_URL_HOST);
 
-        return is_string($host) && self::normalize($host) !== '' ? self::normalize($host) : null;
+        return is_string($host) && self::normalizeHost($host) !== '' ? self::normalizeHost($host) : null;
     }
 
-    private static function normalize(string $host): string
+    /**
+     * A host lowercased, without a trailing dot, and in ASCII form when it is an international name.
+     */
+    public static function normalizeHost(string $host): string
     {
         $host = rtrim(strtolower(trim($host)), '.');
 

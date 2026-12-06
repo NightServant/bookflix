@@ -5,12 +5,14 @@ namespace App\Harvest\Models;
 use App\Harvest\Enums\SourceAccess;
 use App\Harvest\ExcludedSources;
 use App\Harvest\SourceRefused;
+use Carbon\CarbonImmutable;
 use Database\Factories\Harvest\SourceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Throwable;
 
 /**
  * A place the harvester may fetch from (brief F5 `sources`). A source starts disabled and unapproved; only the owner approves one
@@ -109,6 +111,30 @@ class Source extends Model
     public function canRun(): bool
     {
         return $this->enabled && $this->isApproved() && $this->paused_at === null && $this->refusal() === null;
+    }
+
+    /**
+     * A value the last run kept in `incremental` (`since`, `etag`, `last_modified`, a page token), when it is a non-empty string.
+     */
+    public function incrementalValue(string $key): ?string
+    {
+        $value = $this->incremental[$key] ?? null;
+
+        return is_string($value) && trim($value) !== '' ? $value : null;
+    }
+
+    /**
+     * When the last complete walk of the source started (`incremental.since`), so the next one asks only for what changed after it.
+     */
+    public function since(): ?CarbonImmutable
+    {
+        $since = $this->incrementalValue('since');
+
+        try {
+            return $since === null ? null : CarbonImmutable::parse($since);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**

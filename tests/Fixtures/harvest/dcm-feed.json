@@ -1,0 +1,22 @@
+[
+    {
+        "id": "1001",
+        "title": "The Lantern Keeper Comics No. 1",
+        "creators": ["Edna Placeholder", "Orrin Sample"],
+        "year": 1949,
+        "license": "Public domain",
+        "file_url": "https://comics.example/files/lantern-keeper-1.cbz",
+        "format": "cbz",
+        "url": "https://comics.example/comics/1001"
+    },
+    {
+        "id": "1002",
+        "title": "Tales of the Copper Valley",
+        "creators": ["Ida Invented"],
+        "year": 1952,
+        "license": "Public domain",
+        "file_url": "https://comics.example/files/copper-valley.cbz",
+        "format": "cbz",
+        "url": "https://comics.example/comics/1002"
+    }
+]
