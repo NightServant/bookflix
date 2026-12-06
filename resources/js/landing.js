@@ -6,11 +6,12 @@ const reducedMotion = '(prefers-reduced-motion: reduce)';
 
 export default function landing(Alpine) {
     /*
-     * The landing chrome (A1, C4): the header and the phone's sticky Get started leave once the FAQ reaches the top, and come back above it.
-     * `pastFaq` is fed by one IntersectionObserver (never a scroll listener) on a box that ends at a 1px sentinel just before the FAQ and reaches up
-     * past the top of the page: anywhere above the FAQ it is on screen, so every move across the line, even a jump, changes its state and calls back
-     * (a 1px target is missed by a jump from far below it to far above it). The observer's root is the viewport minus the header and 8px (P4-R5), so
-     * the header is gone exactly where an anchor link lands the FAQ under it. Its first callback runs on load, so a reload mid-page starts right.
+     * The landing chrome (A1, C4): the header and the phone's sticky Get started stay over the FAQ and leave once the closing section reaches the
+     * header, and come back above it. `pastFaq` is fed by one IntersectionObserver (never a scroll listener) on a box that ends at a 1px sentinel
+     * just after the FAQ and reaches up past the top of the page: anywhere above the closing section it is on screen, so every move across the line,
+     * even a jump, changes its state and calls back (a 1px target is missed by a jump from far below it to far above it). The observer's root is the
+     * viewport minus the header and 8px (P4-R5), so the header leaves as the closing section slides under it. Its first callback runs on load, so a
+     * reload mid-page starts right.
      */
     Alpine.store('landingChrome', { pastFaq: false });
 
