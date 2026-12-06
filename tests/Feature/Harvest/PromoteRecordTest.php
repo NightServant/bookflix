@@ -142,6 +142,17 @@ test('a source with no catalogue import, or a catalogue that does not know the p
     expect(ContentSource::query()->count())->toBe(0);
 });
 
+test('a source put on the exclusion list after its file was harvested is refused, and nothing reaches the catalogue', function () {
+    $admin = User::factory()->admin()->create();
+    $record = HarvestTesting::harvested('Frankenstein', adapter: 'gutenberg');
+    config(['bookflix.harvest.excluded_hosts' => [...config('bookflix.harvest.excluded_hosts'), 'gutenberg.org']]);
+
+    expect(fn () => promote($record, $admin->id))->toThrow(ContentFetchRefused::class, 'gutenberg.org is on the list of sites Bookflix never uses.');
+    expect(ContentSource::query()->count())->toBe(0)
+        ->and(Promotion::query()->count())->toBe(0)
+        ->and($record->fresh()->state)->toBe(RecordState::Ready);
+});
+
 test('a harvested file missing from the harvest store is refused, and nothing is marked ready', function () {
     $admin = User::factory()->admin()->create();
     $record = HarvestTesting::harvested('Frankenstein', adapter: 'gutenberg');

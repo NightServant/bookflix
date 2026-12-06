@@ -241,6 +241,9 @@ new #[Title('Reading files')] class extends AdminTablePage {
      */
     private function harvestStep(Closure $step, string $done): void
     {
+        // The section is shown only while the harvester is on; a crafted call while it is off changes nothing.
+        abort_unless(config()->boolean('bookflix.harvest.enabled'), 404);
+
         try {
             $step(app(HarvestApi::class));
         } catch (HarvestRequestRefused $refusal) {

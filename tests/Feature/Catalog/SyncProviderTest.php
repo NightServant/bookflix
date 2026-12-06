@@ -391,10 +391,17 @@ test('a provider never has two syncs queued or running at once', function () {
     expect((new SyncProvider('anilist'))->uniqueId())->toBe('anilist');
 });
 
-test('redis retry_after outlasts the longest horizon supervisor timeout', function () {
-    $longest = collect(config('horizon.defaults'))->max('timeout');
+test('each horizon supervisor\'s queue connection waits longer than its timeout before handing a job out again', function () {
+    // Each supervisor is checked against its own connection: the harvest supervisor (timeout 600) runs on the `harvest` connection, whose
+    // retry_after is its own (P8-R10), so the shared redis connection keeps its shorter wait.
+    foreach (config('horizon.defaults') as $name => $supervisor) {
+        $connection = $supervisor['connection'] ?? config('queue.default');
 
-    expect(config('queue.connections.redis.retry_after'))->toBeGreaterThan($longest);
+        expect(config("queue.connections.{$connection}.retry_after"))->toBeGreaterThan($supervisor['timeout'], "supervisor {$name} on {$connection}");
+    }
+
+    expect(config('horizon.defaults.harvest.connection'))->toBe('harvest')
+        ->and(config('queue.connections.redis.retry_after'))->toBeGreaterThan(config('horizon.defaults.ingestion.timeout'));
 });
 
 test('a configured provider without a class is unknown to the sync command and skipped by the job', function () {

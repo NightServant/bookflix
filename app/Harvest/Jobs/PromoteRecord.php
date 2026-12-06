@@ -37,8 +37,8 @@ use Throwable;
  * leaves it for an admin to verify (P8-R15). The `promotions` row is written last, so a crash part way leaves the record ready to try again.
  *
  * Refused with a plain `ContentFetchRefused`, never retried: a record that is not ready with a downloaded file, a person who is not an active
- * admin, a source whose adapter has no catalogue provider yet (the comics skeleton), a provider the catalogue does not know, a record the
- * import will not take, and a harvested file that is missing or no longer matches its checksum.
+ * admin, a source now on the F4 list, a source whose adapter has no catalogue provider yet (the comics skeleton), a provider the catalogue
+ * does not know, a record the import will not take, and a harvested file that is missing or no longer matches its checksum.
  */
 final class PromoteRecord implements ShouldBeUnique, ShouldQueue
 {
@@ -94,6 +94,13 @@ final class PromoteRecord implements ShouldBeUnique, ShouldQueue
 
         if ($this->adminId !== 0 && ! HarvestDesk::activeAdmin($this->adminId)) {
             throw new ContentFetchRefused(__('Only an active admin can add a harvested file to the catalogue.'));
+        }
+
+        // A source put on the F4 list after its file was harvested: nothing from it reaches the catalogue (the reason says which entry).
+        $refusal = $record->source->refusal();
+
+        if ($refusal !== null) {
+            throw new ContentFetchRefused($refusal);
         }
 
         $provider = HarvestAdapters::for($record->source)->metadataProvider();

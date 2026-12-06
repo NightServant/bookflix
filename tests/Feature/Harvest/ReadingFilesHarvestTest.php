@@ -27,6 +27,21 @@ test('the harvest section is hidden while the harvester is off', function () {
         ->assertOk()->assertDontSeeHtml('data-section="harvest-ready"')->assertDontSee('Frankenstein');
 });
 
+test('while the harvester is off a crafted harvest step is refused and changes nothing', function (string $action) {
+    config(['bookflix.harvest.enabled' => false]);
+    Bus::fake();
+    $record = $action === 'verifyHarvested' ? HarvestTesting::harvested('Frankenstein') : HarvestTesting::review();
+    $state = $record->state;
+    $decision = $record->evidence()->value('decision');
+
+    Livewire::actingAs(User::factory()->admin()->create())->test('pages::admin.content.index')
+        ->call($action, $record->id)->assertNotFound();
+
+    expect($record->fresh()->state)->toBe($state)
+        ->and($record->evidence()->value('decision'))->toBe($decision);
+    Bus::assertNothingDispatched();
+})->with(['verifyHarvested', 'allowDownload', 'rejectHarvested']);
+
 test('ready items show licence evidence, jurisdiction and a not-scanned badge, and Verify promotes', function () {
     Bus::fake([PromoteRecord::class]);
     $record = HarvestTesting::harvested('Frankenstein');
