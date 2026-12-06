@@ -1002,8 +1002,32 @@ return [
         'storage_price_per_gb_month' => null,
         'adapters' => [],
         'license_policies' => [],
-        'excluded_hosts' => [],
-        'excluded_names' => [],
+
+        // Brief F4: never integrated, scraped, proxied, embedded or linked. A source is refused when its address, or any file host it lists, is one
+        // of these domains or a subdomain of one (matched on the whole host, lowercased, trailing dot dropped), and when its name or key contains
+        // one of `excluded_names` (tools and kinds of site with no domain of their own). P8-R8: the domains are best effort, since mirrors move.
+        // TODO(owner): confirm current domains, and add any new mirror of these sites when one appears.
+        'excluded_hosts' => [
+            'annas-archive.org', 'annas-archive.li', 'annas-archive.se',
+            'z-library.sk', 'z-lib.org', '1lib.sk', 'singlelogin.re',
+            'libgen.is', 'libgen.rs', 'libgen.st', 'libgen.li',
+            'sci-hub.se', 'sci-hub.st', 'sci-hub.ru',
+            'mobilism.org', 'myanonamouse.net', 'welib.org', 'flibusta.is',
+            'oceanofpdf.com', 'oceanofepub.com', 'vdoc.pub', 'pdfcoffee.com',
+            'getcomics.org', 'getcomics.info', 'readcomiconline.li', 'batcave.biz',
+            'audiobookbay.lu', 'nyaa.si',
+            'mangafire.to', 'manganato.com', 'mangakatana.com', 'mangapill.com', 'mangahere.cc', 'fanfox.net', 'toonily.com',
+            'novelfire.net', 'ranobes.net',
+            // Directories of the sites above.
+            'wotaku.wiki', 'theindex.moe', 'everythingmoe.com',
+            // Metadata only (masterplan Global Constraints): never a source of chapter images or files.
+            'mangadex.org',
+        ],
+        // TODO(owner): name the magazine PDF sites the brief means; until then any source whose name says "magazine pdf" is refused.
+        'excluded_names' => [
+            'libation', 'acsm-calibre-plugin', 'audible', 'lightnovel crawler', 'webtoepub', 'fmd2', 'comics downloader', 'hdoujindownloader',
+            'calibre download plugin', 'kindle jailbreak', 'suwayomi', 'magazine pdf',
+        ],
     ],
 
 ];
