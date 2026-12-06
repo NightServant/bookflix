@@ -60,3 +60,70 @@ P8-R1 to P8-R9 are in the plan, with their costs. Rulings made while building fo
 - **8.7** Promotion runs the stored record through the catalogue's own `IngestionPipeline::import()` with the source's provider, so the story is found or created by the usual rules (a story the catalogue already holds gets the file, with no second story), then `RecordContentFile` turns the provider's offer into the reading file. The file is copied, never moved, from `harvest-raw` through a temporary file whose SHA-256 must still match the harvest row, to `content/pd/{ulid}.{ext}` on the reader disk; a reading file that already has a stored file keeps it. The licence comes from the evidence's full statement (falling back to its short licence, then the offer's), the jurisdiction from the evidence, and the admin's verification only on a file no admin verified yet. The `promotions` row and the `promoted` state are written last in one harvest transaction, so a crash part way leaves the record ready, and a second run changes nothing. Beyond the plan's cases: a reader, a deactivated admin or an unknown id is refused (by the API and again by the job), as are a source with no catalogue provider (the comics skeleton), a provider the catalogue does not know, a harvested file that is missing, and a quarantined file on a ready record. `RawRecord::providerRecord()` replaces `RunHarvest`'s private copy, and `HarvestTesting::harvested()` (a record with its stored file and evidence, optionally a Gutenberg book) replaces the dedupe test's helper. There is no `.env` in this container, so `APP_NAME` falls back to "Laravel" and the share-card test fails; the test runner now exports `APP_NAME=Bookflix` as `.env.example` does.
 - **8.8** Reject is an `outline` button, not `danger`: it blocks an item without deleting anything, and D2-26 keeps the admin pages' danger buttons to the three that destroy or hide (the pattern test counts them). The section is one table for both kinds of item, ready first, since an admin works through them in the same place; the File column says which is which ("Licence to review" for an item with no file yet). The visible rating line is `aria-hidden` and a screen-reader sentence carries the same facts, because "4.1 on Open Library" alone does not say out of what. The plan's F9 test also needs `data-section="reader-reviews"`, which the component already had. The harvest screen tests live in `tests/Feature/Harvest/ReadingFilesHarvestTest.php`, so they get the harvest database; `HarvestTesting::review()` is the shared review-item helper.
 - **8.9** Nothing was fetched for the notes: a field the brief and the code do not settle says `unknown, owner to check`, including the address of every source the brief names without one. The notes record what the code already does where it matters (Gutenberg's per-book RDF rights, both licence policies allowing US jurisdiction only, so a Faded Page record would go to review, and the comics adapter being a skeleton with no feed and no catalogue provider). The runbook caps the pilot through the default cap of 50 files, or `sources.max_files` set by hand, and gives the report as four read-only `psql` queries. Beyond the plan's test, `VettingNotesTest` checks the brief's key conditions, the fmhy "vet per title" line, the comics pilot line, that no excluded site is a section, and that the runbook holds no `migrate:fresh` and no token value.
+
+## Phase exit (2026-12-06, cloud container)
+
+| Step | Result |
+|---|---|
+| Update from `main` | PR #50 (landing header, admin stat cards) merged while the phase was being built. `origin/main` at `8d3d0ce` was merged in as `2c80472`, with no conflicts. PR #51 (assistant fixes, the Usage page, daily and weekly AI limits) was still open at exit, so the branch needs updating from `main` once #51 merges, and the PR says so. Phase 8 touches none of #51's files except `config/bookflix.php`, where it only adds the `harvest` block. |
+| First full gate (`composer test`) on `2c80472` | Pint passed; PHPStan passed. Unit and Feature: 4,433 passed (4,192 of them print the "no `.env`" warning, see Session setup), 3 failed. One of the three was this phase's; the other two fail only in this container. |
+| Failure 1: `SyncProviderTest` "redis retry_after outlasts the longest horizon supervisor timeout" | This phase's. The test compared the shared `redis` connection's `retry_after` (180) with every supervisor's timeout, and the new harvest supervisor's is 600. That supervisor runs on its own `harvest` connection, whose `retry_after` is 660 (P8-R10). The test now checks each supervisor against its own connection (fix wave). |
+| Failure 2: `LivewireFormsTest` "a switch holds only a boolean, whatever a crafted request sends" | This container only. Livewire 4.4.8 throws the `TypeError` for an array sent to a `bool` property only while `app.debug` is on; otherwise it drops the value, so bot probes are not reported as bugs. There is no `.env` here, so `APP_DEBUG` is off. `.env.example` sets it to true, and CI copies that file. The file passes with `APP_DEBUG=true` (31 of 31). This phase does not touch it. |
+| Failure 3: `AppRoleTest` "the role can refresh the popularity view, plainly and concurrently, without owning it" | This container only. Postgres here is 16, and `database/sql/app-role.sql` grants `MAINTAIN` on the view only from 17, as its own comment says. CI runs `pgvector/pgvector:pg17`. This phase does not touch it. |
+| Fix wave `1f9082f` | Three findings from the review and the gate (see Exit notes). `tests/Feature/Harvest` (230), `tests/Feature/Admin` (336) and `SyncProviderTest` (24): all passed. Each new test fails without its fix (checked by reverting the code). Pint and PHPStan passed. |
+| Full gate after the fix wave, on `1f9082f` | Pint passed (958 files); PHPStan passed with no errors. Unit and Feature: 4,439 passed, 1 failed: `AppRoleTest`'s view refresh, Failure 3 above (Postgres 16 here, 17 in CI). With `APP_DEBUG=true` exported, as `.env.example` sets it, `LivewireFormsTest` passes in the full run. 538 s. |
+| `npm run build` | Passes. |
+| Browser (one file at a time, `bookflix_test_browser`) | `AdminShellTest` (the plan's file) 5 passed; `AdminLayoutTest` 69 passed; `NoHorizontalScrollTest` 36 passed; `SocialPagesTest` 4 passed; `Components/TabsTest` 4 passed; `StoryPageTest` (outside ratings) 14 passed. No browser file changed in this phase. |
+| Browser setup | The project pins Playwright 1.64.1, which wants Chromium build 1248. This container has only build 1243, with its own Playwright 1.63.0, which is Pest's minimum. The first attempt failed before any assertion with `PlaywrightOutdatedException`. For these runs only, the untracked `node_modules/.bin/playwright` link pointed at the container's 1.63.0 and was then put back. Nothing was installed. Every `playwright run-server` the runs started was stopped by PID. |
+| Security review (the plan's five points, done by hand under the no-subagent rule) | No finding beyond the fix wave's second item. Details in Exit notes. |
+| Whole-branch review | `git diff origin/main...HEAD` read whole (98 files, about 7,100 lines added). Three findings, all fixed in `1f9082f`. |
+
+### Exit notes
+
+- **Fix wave (`1f9082f`).**
+  - **Reading files.** The harvest section is hidden while the harvester is off, but its three actions still answered a crafted Livewire call. That call could stamp an admin's decision on a review item and queue or block it. The jobs themselves already did nothing while the harvester was off (P8-R11). Each step now answers 404 while `HARVEST_ENABLED` is false. The new dataset test covers Verify, Allow download and Reject.
+  - **Promotion.** A source added to the F4 list after its files were harvested was refused at run and download time, but not at promotion. `PromoteRecord` now refuses it with the list's own reason, and nothing reaches the catalogue.
+  - **Queue test.** The retry_after test, as described in the table above.
+- **Security review.**
+  - **Token.**
+    - `VerifyHarvestToken` compares the bearer token with `hash_equals`.
+    - It answers 503 while the configured token is unset or shorter than 16 characters, so an empty token never matches an empty header.
+    - The throttle (60 a minute) runs before the token check, so guesses are throttled.
+    - The routes use the `api` group (no session, cookies or CSRF) and render errors as JSON. A refusal is not written to the log.
+    - `robots.txt` disallows `/internal/`.
+  - **Deny-list bypass.** Hosts are lowercased, with a trailing dot dropped and international names converted to ASCII. A listed domain matches any of its subdomains, and an address with credentials or a port other than 443 is refused. The list is checked:
+    - when a source is saved;
+    - before every run (`Source::canRun()`);
+    - before every download (`FileHosts`);
+    - and, after the fix wave, before every promotion.
+  - **SSRF.**
+    - File downloads use `SafeDownload`: https and port 443 only, on the adapter's own hosts, with no redirects, no credentials and a streamed size cap (`max_file_mb`, 100).
+    - `HarvestApi` talks only to an https `api_url`, with `withoutRedirecting()` and a 15-second timeout, and sends the token only there.
+    - Promotion makes no HTTP call.
+  - **Zips.**
+    - Every EPUB goes through the reader's `ZipGuard`, which refuses zip-slip paths, symlinks, too many entries and archives that unpack far larger than they are.
+    - Then come the EPUB layout check, the `%PDF-` check for PDFs, the type judged by bytes and not the name or header, the published checksum and the scanner seam.
+    - A bad file is quarantined and kept, never served.
+  - **Production writes.**
+    - Only `PromoteRecord` writes to the production connection, through the catalogue's own `IngestionPipeline` and `RecordContentFile`.
+    - It writes only after an active admin's Verify, or on auto-approve, which is off by default and never fires for an unscanned file.
+    - The file is copied, never moved, and its SHA-256 is checked again against the harvest row.
+    - No query joins the two connections: a test logs the harvest queries during a production match and finds no `media` table.
+- **Environment.** The setup notes at the top still hold. The gate also needed `COMPOSER_ALLOW_SUPERUSER=1` (the container runs as root), and `APP_NAME=Bookflix` and `APP_DEBUG=true` exported, as `.env.example` sets them. None of this changes code.
+- **Rulings.** P8-R1 to P8-R9 are in the plan, with their costs; P8-R10 to P8-R15 are above.
+- **Needs decision**, each with a recommendation:
+  1. **A separate Neon project and private bucket for the harvester (F5).** Today it is local-first (D2-2): its own `harvest` connection and the private `harvest-raw` disk. Recommendation: create both before the pilot runs anywhere but a local machine. Pointing `HARVEST_DB_*` and `HARVEST_RAW_DRIVER` at them needs no code change.
+  2. **A malware scanner (D2-12).** None is approved, so `NullScanner` marks every file "Not scanned", and auto-approve can never fire. Recommendation: approve ClamAV running as a `clamd` service, and add a small `FileScanner` that speaks its socket protocol. That needs no Composer package.
+  3. **Each source's robots policy and terms.** Nothing was fetched, so the vetting notes say "unknown, owner to check". Recommendation: the owner reads them for the pilot source before `harvest:approve`, and records what they find in the vetting notes or the source's `vetting` column. A robots.txt check in `Politeness` can follow if wanted (no dependency).
+  4. **The pilot source.** Recommendation: Project Gutenberg. Its adapter is ready, it reads each book's rights from its RDF record, and its licence policy is in place. Switch to a comics source only if Comic Book Plus or Digital Comic Museum documents automated access first (F5).
+  5. **The storage price per GB a month** (`config/bookflix.php`). Recommendation: set it from the chosen bucket's price, so the run report projects a cost instead of "storage price not set".
+  6. **The harvester as its own service (P8-R3).** HTTP mode is tested with faked HTTP only. Recommendation: keep in-process mode until the harvester is deployed separately, then try the runbook's last section against staging before relying on it.
+  7. **Who approves a source.** Today any active admin can run `harvest:approve`, and the runbook has the owner do it. Recommendation: keep it so while the owner is the only admin; if more admins join, limit the command to an owner list in the environment.
+  8. **The other F3 sources.** Standard Ebooks has an adapter but is unapproved; the rest have notes only. Recommendation: vet and approve one at a time after the pilot report, each as its own small change.
+- **TODO(owner)**, left in the code:
+  - `app/Harvest/Adapters/DigitalComicMuseumAdapter.php`: the feed shape is assumed until vetting finds an official machine-readable feed (P8-R9). Delete the adapter if there is none.
+  - `config/bookflix.php`, `harvest.storage_price_per_gb_month`: the storage price, once the bucket is chosen.
+  - `config/bookflix.php`, `harvest.excluded_hosts`: confirm the current domains, and add any new mirror when one appears (P8-R8).
+  - `config/bookflix.php`, `harvest.excluded_names`: name the magazine PDF sites the brief means. Until then, any source whose name says "magazine pdf" is refused.
+  - The runbook, `mp2-phase-8-pilot-runbook.md`, is for the owner to run, from step 1 to the stop in step 10. The agent has run none of it.
+- **Phase 7's TODO(owner)** (the jurisdiction backfill on the existing Standard Ebooks and Gutenberg reading files) is still open and is unchanged by this phase.
