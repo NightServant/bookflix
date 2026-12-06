@@ -82,7 +82,7 @@ test('a valid epub is stored with its checksum, detected type and an honest not-
         ->scanned_at->toBeNull()
         ->failure_reason->toBeNull()
         ->and($file->storage_key)->toStartWith('raw/demo/')->toEndWith('.epub')
-        ->and($file->rawRecord->state)->toBe(RecordState::Downloaded);
+        ->and($file->rawRecord->state)->toBe(RecordState::Ready);
     Storage::disk('harvest-raw')->assertExists($file->storage_key);
     expect(Storage::disk('harvest-raw')->get($file->storage_key))->toBe($bytes);
 });

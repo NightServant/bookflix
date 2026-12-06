@@ -10,6 +10,7 @@ use App\Harvest\Contracts\HarvestAdapter;
 use App\Harvest\Enums\FileStatus;
 use App\Harvest\Enums\RecordState;
 use App\Harvest\HarvestAdapters;
+use App\Harvest\HarvestDeduplicator;
 use App\Harvest\HarvestStore;
 use App\Harvest\LicenseGate;
 use App\Harvest\MissingHarvestContact;
@@ -392,18 +393,21 @@ final class RunHarvest implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * What dedupe and the review screen read without the provider: title, creator names, ISBNs, media type and year.
+     * What dedupe and the review screen read without the provider: title, creator names, ISBNs, media type, year and the dedupe key.
      *
-     * @return array{title: string, creators: list<string>, isbns: list<string>, media_type: string, year: ?int}
+     * @return array{title: string, creators: list<string>, isbns: list<string>, media_type: string, year: ?int, dedupe_key: ?string}
      */
     private static function summary(NormalizedMedia $media): array
     {
+        $creators = array_map(fn ($creator): string => $creator->name, $media->creators);
+
         return [
             'title' => $media->title,
-            'creators' => array_map(fn ($creator): string => $creator->name, $media->creators),
+            'creators' => $creators,
             'isbns' => $media->isbns,
             'media_type' => $media->mediaTypeSlug,
             'year' => $media->publicationYear,
+            'dedupe_key' => HarvestDeduplicator::key($media->title, $creators),
         ];
     }
 
