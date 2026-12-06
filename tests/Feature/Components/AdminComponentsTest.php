@@ -101,7 +101,8 @@ test('the figures sit beside the chart only from 1536px, the cards one row from 
 
     expect($outer)->toContain('2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')->not->toContain('lg:grid-cols')
         ->and($stats)->toContain('auto-rows-fr')->toContain('xl:flex')->toContain('xl:[&>*]:flex-1')->toContain('2xl:grid')->not->toContain('content-start')->not->toContain('lg:flex')
-        ->and($stats)->toContain('grid-cols-1')->toContain('sm:grid-cols-2')->toContain('sm:[&>:nth-child(odd):last-child]:col-span-2');
+        ->and($stats)->toContain('grid-cols-1')->toContain('sm:grid-cols-2')->toContain('sm:[&>:nth-child(odd):last-child]:col-span-2')
+        ->and($stats)->toContain('2xl:[&:has(>:nth-child(2):last-child)]:grid-cols-1');
 });
 
 test('the table footer says which rows are shown, of how many', function () {
