@@ -113,6 +113,20 @@ test('a first message creates the chat and sends the reader to its page, where t
         ->assertDontSee('What are you in the mood for?');
 });
 
+test('the chat page a first message opens types its answer in, and opened again later it does not', function () {
+    scriptCourtAnswer();
+
+    Livewire::actingAs($this->user)->test('pages::assistant.index')->set('message', 'dark fantasy with politics')->call('send');
+
+    expect(openedChat($this->user)->html())->toMatch('/data-latest-answer\s+data-type-in/');
+
+    // A real session ages flash data at the end of each request: the one that sent, then the one that opened the chat.
+    session()->ageFlashData();
+    session()->ageFlashData();
+
+    expect(openedChat($this->user)->html())->toContain('data-latest-answer')->not->toMatch('/data-latest-answer\s+data-type-in/');
+});
+
 test('a second message in the open chat shows the answer on the same page', function () {
     scriptCourtAnswer();
     $chat = AssistantConversation::factory()->for($this->user)->create();

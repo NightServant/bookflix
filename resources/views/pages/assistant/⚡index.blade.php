@@ -328,7 +328,8 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
         }
 
         if ($isNew) {
-            // The reply is saved; the chat's own page shows it.
+            // The reply is saved; the chat's own page shows it, typing it in once.
+            session()->flash('assistant_type_in', true);
             $this->redirectRoute('assistant.show', ['conversation' => $chat->id], navigate: true);
 
             return;
@@ -537,19 +538,21 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                 $cards = $this->cards;
                 $chips = [__('Something like Frieren'), __('A short classic for a train ride'), __('Dark fantasy manga with political intrigue')];
                 $lastAnswer = $entries->filter(fn ($entry) => $entry->role === 'assistant')->last()?->id;
+                // Set by send() for the chat page a first message opens, so only the answer just asked for types itself in.
+                $typeIn = session()->has('assistant_type_in');
                 $attached = count($files) + count($pdfs);
                 // The full label, and the short one a phone shows (the full one stays in the accessible name).
                 $tasks = ['find' => [__('Find stories'), __('Find')], 'ask' => [__('Ask about a story'), __('Ask')], 'plan' => [__('Plan my reading'), __('Plan')]];
                 $accept = '.txt,.md,.pdf,text/plain,text/markdown,application/pdf'.($this->visionOffered() ? ',image/jpeg,image/png,image/webp' : '');
             @endphp
 
-            {{-- assistantChat (resources/js/assistant-attach.js): the pending text, the character count, `settle` (brings the newest answer into view and, when asked, puts the cursor back in the field) and the attach button. --}}
+            {{-- assistantChat (resources/js/assistant-attach.js): the pending text, the character count, `settle` (brings the newest answer into view and, when asked, puts the cursor back in the field), `typeIn` (types the newest answer in) and the attach button. --}}
             <main
                 id="main"
                 tabindex="-1"
                 x-data="assistantChat(@js(['pdfTooBig' => __(':name is over 10 MB.'), 'pdfLocked' => __(':name is password protected.'), 'pdfUnreadable' => __(':name could not be read.'), 'tooBig' => __(':name is too large to attach.'), 'uploadFailed' => __('The upload failed. Try again.')]))"
-                x-init="if (@js($entries->isNotEmpty())) settle(innerWidth >= 1024)"
-                @assistant-answered.window="pending = ''; count = 0; settle(true)"
+                x-init="if (@js($entries->isNotEmpty())) settle(innerWidth >= 1024); if ($el.querySelector('[data-type-in]')) typeIn()"
+                @assistant-answered.window="pending = ''; count = 0; settle(true); $nextTick(() => typeIn())"
                 @class(['flex flex-1 flex-col outline-none', 'bg-featured-rise lg:justify-center' => $entries->isEmpty()])
             >
                 @if ($entries->isEmpty())
@@ -597,16 +600,16 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                                     </div>
                                 @else
                                     @php($stories = collect($entry->story_ids)->map(fn ($id) => $cards->get($id))->filter())
-                                    <div wire:key="entry-{{ $entry->id }}" @if ($entry->id === $lastAnswer) data-latest-answer @endif class="scroll-mt-20">
+                                    <div wire:key="entry-{{ $entry->id }}" @if ($entry->id === $lastAnswer) data-latest-answer @if ($typeIn) data-type-in @endif @endif class="scroll-mt-20">
                                         @if ($entry->mode === 'safety')
                                             {{-- Bookflix's own reply to a message about self-harm: the helplines' pages are links (escaped first, then only https URLs linked). --}}
                                             <p class="max-w-[70ch] whitespace-pre-line break-words text-body text-ink text-pretty" data-safety-reply><span class="sr-only">{{ __('Bookflix:') }} </span>{!! preg_replace('~https://[^\s()<>"]+~', '<a href="$0" target="_blank" rel="noopener noreferrer" class="focus-ring rounded-control underline underline-offset-4">$0</a>', e($entry->text)) !!}</p>
                                         @else
-                                            <p class="max-w-[70ch] whitespace-pre-line break-words text-body text-ink text-pretty"><span class="sr-only">{{ __('Bookflix:') }} </span>{{ $entry->text }}</p>
+                                            <p class="max-w-[70ch] whitespace-pre-line break-words text-body text-ink text-pretty"><span class="sr-only">{{ __('Bookflix:') }} </span><span data-answer-text>{{ $entry->text }}</span></p>
                                         @endif
 
                                         @if ($stories->isNotEmpty())
-                                            <ul class="-mx-1 mt-4 flex gap-3 overflow-x-auto p-1 sm:flex-wrap sm:overflow-visible" aria-label="{{ __('Stories from this answer') }}">
+                                            <ul data-answer-stories class="-mx-1 mt-4 flex gap-3 overflow-x-auto p-1 sm:flex-wrap sm:overflow-visible" aria-label="{{ __('Stories from this answer') }}">
                                                 @foreach ($stories as $story)
                                                     <li wire:key="card-{{ $entry->id }}-{{ $story->id }}" class="shrink-0"><x-cover-tile :media="$story" size="S" /></li>
                                                 @endforeach
@@ -622,12 +625,17 @@ new #[Layout('layouts::assistant'), Title('Ask Bookflix')] class extends Compone
                                 @endif
                             @endforeach
 
-                            {{-- Shown from the moment a message is sent until the answer is in (Send is disabled meanwhile). --}}
+                            {{-- Shown from the moment a message is sent until the answer is in (Send is disabled meanwhile): the message, marked sent, then dots pulsing while the answer is written. --}}
                             <div wire:loading.flex wire:target="send,ask" class="flex-col gap-8">
-                                <div x-show="pending !== ''" class="flex justify-end">
+                                <div x-show="pending !== ''" class="flex flex-col items-end gap-2">
                                     <p class="max-w-[85%] whitespace-pre-line break-words rounded-card bg-surface-card px-4 py-3 text-body text-ink lg:max-w-[70ch]" x-text="pending"></p>
+                                    <p class="inline-flex items-center gap-1 text-legal text-ink-subtle" data-test="assistant-sent">
+                                        <flux:icon name="check" variant="micro" class="size-4" />{{ __('Sent') }}
+                                    </p>
                                 </div>
-                                <p @class(['text-body', 'text-ink/80' => $entries->isEmpty(), 'text-ink-subtle' => $entries->isNotEmpty()])>{{ __('Finding stories…') }}</p>
+                                <p @class(['flex items-center gap-3 text-body', 'text-ink/80' => $entries->isEmpty(), 'text-ink-subtle' => $entries->isNotEmpty()])>
+                                    <span class="assistant-dots" aria-hidden="true"><span></span><span></span><span></span></span>{{ __('Finding stories…') }}
+                                </p>
                             </div>
 
                         </div>

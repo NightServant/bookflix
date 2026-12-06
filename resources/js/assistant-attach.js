@@ -61,6 +61,38 @@ export default function (Alpine) {
             });
         },
 
+        // Types the newest answer in behind a caret (about 12ms a character, 0.4–2.2s in all), then fades its story cards up. A screen
+        // reader gets the whole text once from a hidden copy; under reduced motion it all shows at once. A re-render puts the full text back.
+        typeIn() {
+            const answer = document.querySelector('[data-latest-answer]');
+            const target = answer?.querySelector('[data-answer-text]');
+
+            if (!target || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+            const full = target.textContent;
+            const cards = answer.querySelector('[data-answer-stories]');
+            const duration = Math.min(2200, Math.max(400, full.length * 12));
+            const start = performance.now();
+
+            target.before(Object.assign(document.createElement('span'), { className: 'sr-only', textContent: full }));
+            target.setAttribute('aria-hidden', 'true');
+            target.classList.add('assistant-typing');
+            target.textContent = '';
+            if (cards) cards.style.opacity = '0';
+
+            const step = (now) => {
+                const progress = Math.min(1, (now - start) / duration);
+                target.textContent = full.slice(0, Math.ceil(full.length * progress));
+
+                if (progress < 1 && target.isConnected) return requestAnimationFrame(step);
+
+                target.classList.remove('assistant-typing');
+                if (cards) Object.assign(cards.style, { transition: 'opacity 300ms ease-out', opacity: '1' });
+            };
+
+            requestAnimationFrame(step);
+        },
+
         async pick(event) {
             const input = event.target;
             const files = [...input.files];
