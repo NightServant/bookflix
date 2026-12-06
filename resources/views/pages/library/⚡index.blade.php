@@ -371,7 +371,7 @@ new #[Title('Library')] class extends Component {
 
             <div class="mt-6 flex flex-wrap items-center gap-3">
                 <label for="library-type" class="sr-only">{{ __('Format') }}</label>
-                <select id="library-type" wire:model.live="type" class="{{ $control }}">
+                <select id="library-type" wire:model.live="type" class="{{ $control }} max-w-full">
                     <option value="">{{ __('All formats') }}</option>
                     @foreach ($this->typeOptions as $option)
                         <option value="{{ $option->slug }}" wire:key="type-{{ $option->id }}">{{ $option->name }}</option>

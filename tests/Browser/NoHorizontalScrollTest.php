@@ -4,6 +4,7 @@ use App\Models\ContentSource;
 use App\Models\DuplicateCandidate;
 use App\Models\ExternalReview;
 use App\Models\Media;
+use App\Models\MediaType;
 use App\Models\Report;
 use App\Models\Review;
 use App\Models\Series;
@@ -23,6 +24,9 @@ const NHS_WIDTHS = [[320, 640], [375, 667], [414, 896], [768, 1024], [1024, 768]
 const NHS_LONG_TITLE = 'Supercalifragilisticexpialidocious_Unbreakable_Title_0123456789ab';
 
 const NHS_LONG_SERIES = 'Unbroken_Series_Name_Without_Any_Spaces_At_All_12345';
+
+// A select is as wide as its longest option, so the library's format filter needs a long type name every run, not only when a random one is.
+const NHS_LONG_FORMAT = 'Collected edition omnibus with an unusually long format name';
 
 /** In the page: how far the document is wider than the window, and the unclipped element that reaches furthest right (or left). */
 const NHS_PROBE = '(() => {
@@ -175,6 +179,8 @@ function nhsSeed(): array
     foreach ($catalog->take(5) as $item) {
         libraryEntry($reader, $item, 'reading');
     }
+
+    libraryEntry($reader, Media::factory()->create(['media_type_id' => MediaType::factory()->create(['name' => NHS_LONG_FORMAT])->id]), 'reading');
 
     collectionOf($reader, [$story, $catalog->first()], ['name' => NHS_LONG_TITLE, 'slug' => 'long-collection']);
     collectionOf(User::factory()->admin()->create(), [$story], ['name' => 'Staff pick with the unbroken title', 'is_editorial' => true]);
