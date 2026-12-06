@@ -17,6 +17,7 @@ use App\Catalog\Providers\StandardEbooks\StandardEbooksProvider;
 use App\Harvest\Adapters\DigitalComicMuseumAdapter;
 use App\Harvest\Adapters\GutenbergAdapter;
 use App\Harvest\Adapters\StandardEbooksAdapter;
+use App\Harvest\HarvestWorkQueueSource;
 
 // The origin (scheme, host, port) of the S3 endpoint, when the reader or export disk is the bucket.
 $bucketParts = in_array('s3', [env('BOOKFLIX_READER_DISK', 'local'), env('BOOKFLIX_EXPORT_DISK', 'local')], true) ? parse_url((string) env('AWS_ENDPOINT')) : false;
@@ -126,6 +127,7 @@ return [
         ReportWorkQueueSource::class,
         IngestionWorkQueueSource::class,
         ReadingFilesWorkQueueSource::class,
+        HarvestWorkQueueSource::class,
     ],
 
     /*
@@ -1009,7 +1011,23 @@ return [
             'standardebooks' => StandardEbooksAdapter::class,
             'digitalcomicmuseum' => DigitalComicMuseumAdapter::class,
         ],
-        'license_policies' => [],
+        // Keyed by `sources.license_policy`. A statement is blocked by a `block` match, sent to an admin by a `review` match, by no `allow` match or
+        // by a jurisdiction not listed, and allowed only otherwise (LicenseGate). Non-commercial and no-derivatives licences need the owner's call,
+        // so they go to review.
+        'license_policies' => [
+            'us_public_domain' => [
+                'allow' => ['/Public domain in the USA/i', '/Public domain in the US\b/i', '/Public domain in the United States/i'],
+                'review' => [],
+                'block' => ['/copyrighted|all rights reserved/i'],
+                'jurisdictions' => ['US'],
+            ],
+            'cc_by_or_public_domain' => [
+                'allow' => ['/CC[ -]BY(?![ -]N)|Creative Commons Attribution|public domain/i'],
+                'review' => ['/\b(NC|ND)\b|NonCommercial|Non-Commercial|NoDerivatives|No Derivatives/i'],
+                'block' => ['/copyrighted|all rights reserved/i'],
+                'jurisdictions' => ['US'],
+            ],
+        ],
 
         // Brief F4: never integrated, scraped, proxied, embedded or linked. A source is refused when its address, or any file host it lists, is one
         // of these domains or a subdomain of one (matched on the whole host, lowercased, trailing dot dropped), and when its name or key contains
