@@ -4,6 +4,7 @@ namespace Tests\Support\Harvest;
 
 use App\Catalog\Data\ProviderRecord;
 use App\Harvest\Enums\FileStatus;
+use App\Harvest\Enums\LicenseVerdict;
 use App\Harvest\Enums\RecordState;
 use App\Harvest\HarvestDeduplicator;
 use App\Harvest\Models\HarvestFile;
@@ -107,5 +108,17 @@ final class HarvestTesting
         ]);
 
         return $record->fresh(['file', 'source', 'evidence']);
+    }
+
+    /**
+     * A record the licence gate sent to an admin: no file yet, and its evidence pending with an unclear statement.
+     */
+    public static function review(string $title = 'Unclear Tales'): RawRecord
+    {
+        $record = self::harvested($title, RecordState::NeedsReview);
+        $record->file?->delete();
+        $record->evidence?->update(['auto_assessment' => LicenseVerdict::Review, 'rights_statement' => 'Licensed to the public, see page']);
+
+        return $record->fresh(['file', 'evidence', 'source']);
     }
 }

@@ -57,6 +57,9 @@ test('a demoted admin cannot run admin actions', function (string $component, st
     'remove a story' => ['pages::admin.staff-picks.index', 'removeStory', fn () => [Media::factory()->create()->id]],
     'move a story' => ['pages::admin.staff-picks.index', 'moveStory', fn () => [0, 1]],
     'save a pick' => ['pages::admin.staff-picks.index', 'save', fn () => []],
+    'verify a harvested file' => ['pages::admin.content.index', 'verifyHarvested', fn () => [1]],
+    'allow a harvested download' => ['pages::admin.content.index', 'allowDownload', fn () => [1]],
+    'reject a harvested item' => ['pages::admin.content.index', 'rejectHarvested', fn () => [1]],
 ]);
 
 test('admin id properties cannot be set from the browser', function (string $component, string $property) {

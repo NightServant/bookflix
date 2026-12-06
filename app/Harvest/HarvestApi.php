@@ -5,7 +5,6 @@ namespace App\Harvest;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use RuntimeException;
 
 /**
  * The admin screen's door to the harvester. With no `api_url` (the default) it reads and acts in process, through `ReadyQuery` and
@@ -70,7 +69,7 @@ final class HarvestApi
         }
 
         if (! str_starts_with(strtolower($url), 'https://')) {
-            throw new RuntimeException('HARVEST_API_URL must be an https address.');
+            throw new HarvestUnreachable('HARVEST_API_URL must be an https address.');
         }
 
         return rtrim($url, '/');
@@ -81,7 +80,7 @@ final class HarvestApi
         $token = config('bookflix.harvest.service_token');
 
         if (! is_string($token) || $token === '') {
-            throw new RuntimeException('HARVEST_SERVICE_TOKEN is not set, so the harvest API cannot be called.');
+            throw new HarvestUnreachable('HARVEST_SERVICE_TOKEN is not set, so the harvest API cannot be called.');
         }
 
         return Http::withToken($token)->acceptJson()->asJson()->timeout(15)->withoutRedirecting();

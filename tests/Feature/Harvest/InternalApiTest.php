@@ -1,6 +1,5 @@
 <?php
 
-use App\Harvest\Enums\LicenseVerdict;
 use App\Harvest\Enums\RecordState;
 use App\Harvest\HarvestApi;
 use App\Harvest\HarvestRequestRefused;
@@ -8,7 +7,6 @@ use App\Harvest\Jobs\DownloadHarvestFile;
 use App\Harvest\Jobs\PromoteRecord;
 use App\Harvest\Models\HarvestFile;
 use App\Harvest\Models\LicenseEvidence;
-use App\Harvest\Models\RawRecord;
 use App\Harvest\ReadyItem;
 use App\Models\User;
 use Illuminate\Http\Client\RequestException;
@@ -32,16 +30,6 @@ beforeEach(function () {
 function harvestHeaders(string $token = HARVEST_TOKEN): array
 {
     return ['Authorization' => "Bearer {$token}"];
-}
-
-/** A record the licence gate sent to an admin, with its evidence pending. */
-function reviewRecord(string $title = 'Unclear Tales'): RawRecord
-{
-    $record = HarvestTesting::harvested($title, RecordState::NeedsReview);
-    $record->file?->delete();
-    $record->evidence?->update(['auto_assessment' => LicenseVerdict::Review, 'rights_statement' => 'Licensed to the public, see page']);
-
-    return $record->fresh(['file', 'evidence', 'source']);
 }
 
 test('the internal api refuses a missing, wrong, short or unconfigured token', function (?string $sent, ?string $configured, int $status) {
@@ -95,7 +83,7 @@ test('the internal routes have no session, no cookies and no csrf, and answer er
 
 test('the right token lists ready and review items with licence evidence and the scan state', function () {
     $ready = HarvestTesting::harvested('Frankenstein');
-    $review = reviewRecord();
+    $review = HarvestTesting::review();
     HarvestTesting::harvested('Already Gone', RecordState::Promoted);
     HarvestTesting::harvested('A Second Copy', RecordState::Duplicate);
 
@@ -123,7 +111,7 @@ test('the right token lists ready and review items with licence evidence and the
 });
 
 test('a reviewed item that an admin already decided is no longer listed for review', function () {
-    $review = reviewRecord();
+    $review = HarvestTesting::review();
     $review->evidence->update(['decision' => 'rejected', 'reviewer' => 1, 'decided_at' => now()]);
 
     $this->getJson(route('internal.harvest.ready'), harvestHeaders())->assertOk()->assertJsonCount(0, 'review');
@@ -169,7 +157,7 @@ test('promote and decide refuse a bad body', function (string $route, array $bod
 test('approving a review item records the reviewer and queues its download', function () {
     Bus::fake();
     $admin = User::factory()->admin()->create();
-    $review = reviewRecord();
+    $review = HarvestTesting::review();
 
     $this->postJson(route('internal.harvest.decide'), ['record' => $review->id, 'decision' => 'approved', 'admin_id' => $admin->id], harvestHeaders())->assertOk();
 
@@ -183,7 +171,7 @@ test('approving a review item records the reviewer and queues its download', fun
 test('rejecting a review item blocks it and queues nothing', function () {
     Bus::fake();
     $admin = User::factory()->admin()->create();
-    $review = reviewRecord();
+    $review = HarvestTesting::review();
 
     $this->postJson(route('internal.harvest.decide'), ['record' => $review->id, 'decision' => 'rejected', 'admin_id' => $admin->id], harvestHeaders())->assertOk();
 
@@ -197,8 +185,8 @@ test('a decision is refused for a record that is not waiting for one, or from so
     Bus::fake();
     $admin = User::factory()->admin()->create();
     $ready = HarvestTesting::harvested('Frankenstein');
-    $review = reviewRecord();
-    $decided = reviewRecord('Decided');
+    $review = HarvestTesting::review();
+    $decided = HarvestTesting::review('Decided');
     $decided->evidence->update(['decision' => 'rejected', 'reviewer' => $admin->id, 'decided_at' => now()]);
 
     $this->postJson(route('internal.harvest.decide'), ['record' => $ready->id, 'decision' => 'approved', 'admin_id' => $admin->id], harvestHeaders())->assertStatus(409);
