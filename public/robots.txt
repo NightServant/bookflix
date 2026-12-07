@@ -13,3 +13,4 @@ Disallow: /passkeys/
 Disallow: /livewire
 Disallow: /read/
 Disallow: /reader/
+Disallow: /internal/

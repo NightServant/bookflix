@@ -343,15 +343,18 @@ new class extends Component {
                         </li>
                     @endif
                     @foreach ($ratings['outside'] as $rating)
-                        <li wire:key="rating-{{ $rating['source'] }}" class="flex min-w-44 shrink-0 items-center justify-between gap-4 rounded-card bg-surface-card p-4 lg:min-w-0 lg:rounded-none lg:bg-transparent lg:px-0 lg:py-3">
-                            <div>
-                                <p class="text-meta font-medium text-ink">{{ $rating['name'] }}</p>
-                                @if ($rating['votes'])
-                                    <p class="text-legal text-ink-subtle">{{ trans_choice(':count rating|:count ratings', $rating['votes'], ['count' => number_format($rating['votes'])]) }}</p>
-                                @endif
-                            </div>
+                        @php
+                            // F9 (P8-R7): one line, "4.1 on Open Library (2,345 ratings)". A five-point scale goes without saying; any other keeps its "/ 100".
+                            $shown = $rating['max'] === 5 ? $rating['value'] : $rating['value'].' / '.$rating['max'];
+                            $line = __(':value on :source', ['value' => $shown, 'source' => $rating['name']]);
+                            $votes = $rating['votes'] ? trans_choice(':count rating|:count ratings', $rating['votes'], ['count' => number_format($rating['votes'])]) : null;
+                        @endphp
+                        <li wire:key="rating-{{ $rating['source'] }}" class="flex min-w-44 max-w-64 shrink-0 items-center justify-between gap-4 rounded-card bg-surface-card p-4 lg:min-w-0 lg:max-w-none lg:rounded-none lg:bg-transparent lg:px-0 lg:py-3">
+                            <p class="text-meta text-ink tabular-nums">
+                                <span aria-hidden="true">{{ $votes ? $line.' ('.$votes.')' : $line }}</span>
+                                <span class="sr-only">{{ $votes ? __('Rated :value out of :max on :source, from :votes.', ['value' => $rating['value'], 'max' => $rating['max'], 'source' => $rating['name'], 'votes' => $votes]) : __('Rated :value out of :max on :source.', ['value' => $rating['value'], 'max' => $rating['max'], 'source' => $rating['name']]) }}</span>
+                            </p>
                             <div class="flex items-center gap-1">
-                                <p class="text-body font-semibold tabular-nums text-ink">{{ $rating['value'] }} / {{ $rating['max'] }}</p>
                                 @if ($rating['url'] && str_starts_with($rating['url'], 'https://'))
                                     <a href="{{ $rating['url'] }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="focus-ring -me-3 inline-flex size-11 items-center justify-center rounded-control text-ink-subtle hover:text-ink lg:-me-3">
                                         <flux:icon name="arrow-top-right-on-square" variant="micro" class="size-4" />

@@ -236,6 +236,21 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        // The harvester (Phase 8): one worker, so the per-source rate limits and the swapped user agent (P8-R6) are never shared with another job. Its
+        // connection (config/queue.php) hands a job out again only after the timeout below has passed.
+        'harvest' => [
+            'connection' => 'harvest',
+            'queue' => ['harvest'],
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'time',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 600,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -251,6 +266,9 @@ return [
             'ai' => [
                 'maxProcesses' => 1,
             ],
+            'harvest' => [
+                'maxProcesses' => 1,
+            ],
         ],
 
         'local' => [
@@ -261,6 +279,9 @@ return [
                 'maxProcesses' => 3,
             ],
             'ai' => [
+                'maxProcesses' => 1,
+            ],
+            'harvest' => [
                 'maxProcesses' => 1,
             ],
         ],

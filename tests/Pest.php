@@ -61,6 +61,7 @@ use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Pest\Browser\Api\AwaitableWebpage;
 use Pest\Browser\Api\Webpage;
+use Tests\Concerns\UsesHarvestDatabase;
 use Tests\TestCase;
 
 /*
@@ -78,6 +79,9 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->beforeEach(fn () => Http::preventStrayRequests())
     ->in('Feature');
+
+// The harvest tests also get the harvest database (migrated once, a transaction per test) and a fake private harvest disk.
+pest()->use(UsesHarvestDatabase::class)->in('Feature/Harvest');
 
 // Browser tests run against the built assets (`npm run build`), as CI does, even while a dev server's `public/hot` file exists.
 pest()->extend(TestCase::class)

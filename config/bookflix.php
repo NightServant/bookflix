@@ -14,6 +14,10 @@ use App\Catalog\Providers\MangaUpdates\MangaUpdatesProvider;
 use App\Catalog\Providers\Metron\MetronProvider;
 use App\Catalog\Providers\OpenLibrary\OpenLibraryProvider;
 use App\Catalog\Providers\StandardEbooks\StandardEbooksProvider;
+use App\Harvest\Adapters\DigitalComicMuseumAdapter;
+use App\Harvest\Adapters\GutenbergAdapter;
+use App\Harvest\Adapters\StandardEbooksAdapter;
+use App\Harvest\HarvestWorkQueueSource;
 
 // The origin (scheme, host, port) of the S3 endpoint, when the reader or export disk is the bucket.
 $bucketParts = in_array('s3', [env('BOOKFLIX_READER_DISK', 'local'), env('BOOKFLIX_EXPORT_DISK', 'local')], true) ? parse_url((string) env('AWS_ENDPOINT')) : false;
@@ -123,6 +127,7 @@ return [
         ReportWorkQueueSource::class,
         IngestionWorkQueueSource::class,
         ReadingFilesWorkQueueSource::class,
+        HarvestWorkQueueSource::class,
     ],
 
     /*
@@ -968,6 +973,89 @@ return [
         ['name' => 'Thorium Reader', 'url' => 'https://thoriumreader.com', 'platforms' => 'Windows, macOS, Linux', 'good_for' => 'Accessible EPUB reading'],
         ['name' => 'Sumatra PDF', 'url' => 'https://sumatrapdfreader.org', 'platforms' => 'Windows', 'good_for' => 'Lightweight PDF, EPUB and CBZ reading'],
         ['name' => 'calibre', 'url' => 'https://calibre-ebook.com', 'platforms' => 'Windows, macOS, Linux', 'good_for' => 'Organizing and converting a library (ignore its download plugins)'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Harvest (Phase 8, brief F3 to F5)
+    |--------------------------------------------------------------------------
+    |
+    | The harvester fetches public-domain and openly licensed books from vetted
+    | sources into its own database (connection `harvest`) and private disk
+    | (`harvest-raw`), and hands ready items to an admin's Verify click. Every
+    | switch starts off: nothing runs until HARVEST_ENABLED=true AND the owner
+    | has approved a source with `php artisan harvest:approve` (no other path
+    | approves one). `auto_approve` never publishes an unscanned file (D2-12).
+    | `service_token` guards the internal API; it is set in the environment
+    | only, never in a file. `api_url` null means the admin screen reads the
+    | harvest database in process; set it when the harvester runs elsewhere.
+    | `breaker_threshold` failed runs in a row pause a source. The default caps
+    | apply to a source whose own `max_files` / `max_bytes` are unset.
+    |
+    */
+
+    'harvest' => [
+        'enabled' => (bool) env('HARVEST_ENABLED', false),
+        'contact_email' => env('HARVEST_CONTACT_EMAIL'),
+        'service_token' => env('HARVEST_SERVICE_TOKEN'),
+        'api_url' => env('HARVEST_API_URL'),
+        'auto_approve' => (bool) env('HARVEST_AUTO_APPROVE', false),
+        'breaker_threshold' => 5,
+        'queue' => 'harvest',
+        'disk' => 'harvest-raw',
+        'max_file_mb' => 100,
+        'default_caps' => ['files' => 50, 'bytes_mb' => 2048],
+        // TODO(owner): the storage price per GB a month, once the harvest bucket is chosen; the run report says "storage price not set" until then.
+        'storage_price_per_gb_month' => null,
+        // A source's `adapter` column names one of these. The comics adapter is a skeleton until vetting finds an official feed (P8-R9).
+        'adapters' => [
+            'gutenberg' => GutenbergAdapter::class,
+            'standardebooks' => StandardEbooksAdapter::class,
+            'digitalcomicmuseum' => DigitalComicMuseumAdapter::class,
+        ],
+        // Keyed by `sources.license_policy`. A statement is blocked by a `block` match, sent to an admin by a `review` match, by no `allow` match or
+        // by a jurisdiction not listed, and allowed only otherwise (LicenseGate). Non-commercial and no-derivatives licences need the owner's call,
+        // so they go to review.
+        'license_policies' => [
+            'us_public_domain' => [
+                'allow' => ['/Public domain in the USA/i', '/Public domain in the US\b/i', '/Public domain in the United States/i'],
+                'review' => [],
+                'block' => ['/copyrighted|all rights reserved/i'],
+                'jurisdictions' => ['US'],
+            ],
+            'cc_by_or_public_domain' => [
+                'allow' => ['/CC[ -]BY(?![ -]N)|Creative Commons Attribution|public domain/i'],
+                'review' => ['/\b(NC|ND)\b|NonCommercial|Non-Commercial|NoDerivatives|No Derivatives/i'],
+                'block' => ['/copyrighted|all rights reserved/i'],
+                'jurisdictions' => ['US'],
+            ],
+        ],
+
+        // Brief F4: never integrated, scraped, proxied, embedded or linked. A source is refused when its address, or any file host it lists, is one
+        // of these domains or a subdomain of one (matched on the whole host, lowercased, trailing dot dropped), and when its name or key contains
+        // one of `excluded_names` (tools and kinds of site with no domain of their own). P8-R8: the domains are best effort, since mirrors move.
+        // TODO(owner): confirm current domains, and add any new mirror of these sites when one appears.
+        'excluded_hosts' => [
+            'annas-archive.org', 'annas-archive.li', 'annas-archive.se',
+            'z-library.sk', 'z-lib.org', '1lib.sk', 'singlelogin.re',
+            'libgen.is', 'libgen.rs', 'libgen.st', 'libgen.li',
+            'sci-hub.se', 'sci-hub.st', 'sci-hub.ru',
+            'mobilism.org', 'myanonamouse.net', 'welib.org', 'flibusta.is',
+            'oceanofpdf.com', 'oceanofepub.com', 'vdoc.pub', 'pdfcoffee.com',
+            'getcomics.org', 'getcomics.info', 'readcomiconline.li', 'batcave.biz',
+            'audiobookbay.lu', 'nyaa.si',
+            'mangafire.to', 'manganato.com', 'mangakatana.com', 'mangapill.com', 'mangahere.cc', 'fanfox.net', 'toonily.com',
+            'novelfire.net', 'ranobes.net',
+            // Directories of the sites above.
+            'wotaku.wiki', 'theindex.moe', 'everythingmoe.com',
+            // Metadata only (masterplan Global Constraints): never a source of chapter images or files.
+            'mangadex.org',
+        ],
+        // TODO(owner): name the magazine PDF sites the brief means; until then any source whose name says "magazine pdf" is refused.
+        'excluded_names' => [
+            'libation', 'acsm-calibre-plugin', 'audible', 'lightnovel crawler', 'webtoepub', 'fmd2', 'comics downloader', 'hdoujindownloader',
+            'calibre download plugin', 'kindle jailbreak', 'suwayomi', 'magazine pdf',
+        ],
     ],
 
 ];

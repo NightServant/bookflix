@@ -1,5 +1,6 @@
 <?php
 
+use App\Harvest\HarvestScheduler;
 use App\Jobs\ExportLtrCandidates;
 use App\Jobs\RunMlJob;
 use App\Jobs\SyncProvider;
@@ -40,6 +41,9 @@ Schedule::job(new SyncProvider('hardcover'))->name('sync:hardcover')->everySixHo
 // The public-domain catalogues change slowly: Gutenberg reads its catalogue in bounded runs, Standard Ebooks its 15 newest releases.
 Schedule::job(new SyncProvider('gutenberg'))->name('sync:gutenberg')->daily()->when($sourceIsEnabled('gutenberg'));
 Schedule::job(new SyncProvider('standardebooks'))->name('sync:standardebooks')->daily()->when($sourceIsEnabled('standardebooks'));
+
+// The harvester (Phase 8): every minute it starts the approved, enabled, unpaused sources whose cadence is due, and nothing at all while HARVEST_ENABLED is false.
+Schedule::call(fn () => HarvestScheduler::dispatchDue())->name('harvest:dispatch')->description('harvest:dispatch')->everyMinute()->when(fn (): bool => (bool) config('bookflix.harvest.enabled'));
 
 // Nightly, for the most-read stories only, and only once the switch is on (each source's terms are the owner's to confirm).
 Schedule::command('bookflix:refresh-outside-reviews --limit=500')->dailyAt('02:40')->when(fn (): bool => (bool) config('bookflix.reviews.outside_enabled'));

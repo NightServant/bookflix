@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Discovery\Search\FallbackQueryParser;
 use App\Discovery\Search\QueryParser;
+use App\Harvest\Contracts\FileScanner;
+use App\Harvest\Scanning\NullScanner;
 use App\Http\Middleware\EnsureEmailIsVerifiedWhenSignedIn;
 use App\Http\Middleware\EnsureOnboarded;
 use App\Http\Middleware\EnsureReaderAccount;
@@ -52,6 +54,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(QueryParser::class, FallbackQueryParser::class);
+        // D2-12: no malware scanner is approved yet, so harvested files are labelled not scanned.
+        $this->app->bind(FileScanner::class, NullScanner::class);
 
         // Registered here, not in boot, so the guard is on Livewire's list before any of its own hooks.
         $this->guardReaderComponentsFromAdmins();

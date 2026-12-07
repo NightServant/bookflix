@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Catalog\Providers\Gutenberg\GutenbergRights;
 use App\Catalog\Providers\ProviderUnavailable;
 use App\Enums\AccessType;
 use App\Enums\ContentStatus;
@@ -9,17 +10,15 @@ use App\Models\ContentSource;
 use App\Reader\Archives\EpubInspector;
 use App\Reader\Archives\UnsafeArchive;
 use App\Reader\ContentFetchRefused;
+use App\Reader\SafeDownload;
 use finfo;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use SimpleXMLElement;
 use Throwable;
 
 /**
@@ -119,7 +118,7 @@ class FetchContentFile implements ShouldBeUnique, ShouldQueue
             $this->requirePublicDomain($id);
         }
 
-        $this->download($url, $temp);
+        SafeDownload::toFile($url, $temp, (int) config('bookflix.reader.fetch.max_mb') * 1048576, (string) config('bookflix.provider_user_agent'));
 
         $size = (int) filesize($temp);
         $max = (int) config('bookflix.reader.fetch.max_mb') * 1048576;
@@ -197,126 +196,20 @@ class FetchContentFile implements ShouldBeUnique, ShouldQueue
      */
     private function requirePublicDomain(string $id): void
     {
-        $response = $this->send(fn () => Http::withUserAgent((string) config('bookflix.provider_user_agent'))
+        $response = SafeDownload::send(fn () => Http::withUserAgent((string) config('bookflix.provider_user_agent'))
             ->timeout(30)
             ->retry(0)
-            ->get("https://www.gutenberg.org/cache/epub/{$id}/pg{$id}.rdf"));
+            ->get(GutenbergRights::url($id)));
 
         if ($response->status() === 404) {
             throw new ContentFetchRefused(__('Project Gutenberg has no record of this book.'));
         }
 
-        $rights = $this->rights($response->body());
+        $rights = GutenbergRights::parse($response->body());
 
         if (! collect($rights)->contains(fn (string $text) => str_contains($text, 'Public domain in the USA'))) {
             throw new ContentFetchRefused(__('Project Gutenberg marks this book as copyrighted.'));
         }
-    }
-
-    /**
-     * The `dcterms:rights` texts of an RDF record. The parser never loads external entities or the network.
-     *
-     * @return list<string>
-     */
-    private function rights(string $rdf): array
-    {
-        $previous = libxml_use_internal_errors(true);
-
-        try {
-            $xml = simplexml_load_string($rdf, SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($previous);
-        }
-
-        if ($xml === false) {
-            throw new ContentFetchRefused(__('Project Gutenberg\'s record of this book could not be read.'));
-        }
-
-        $xml->registerXPathNamespace('dcterms', 'http://purl.org/dc/terms/');
-        $found = $xml->xpath('//dcterms:rights') ?: [];
-
-        return array_values(array_map(fn ($node) => trim((string) $node), $found));
-    }
-
-    /**
-     * Streams the file to `$temp`, stopping at the size cap whether the host declares its length or not. Redirects are not followed, so the
-     * file can only come from the address that passed the host check.
-     *
-     * @throws ContentFetchRefused
-     * @throws ProviderUnavailable
-     */
-    private function download(string $url, string $temp): void
-    {
-        $max = (int) config('bookflix.reader.fetch.max_mb') * 1048576;
-        $tooLarge = new ContentFetchRefused(__('The file is too large.'));
-
-        $response = $this->send(fn () => Http::withUserAgent((string) config('bookflix.provider_user_agent'))
-            ->timeout(300)
-            ->retry(0)
-            ->withOptions([
-                'sink' => $temp,
-                'allow_redirects' => false,
-                'on_headers' => function ($response) use ($max, $tooLarge): void {
-                    if ((int) $response->getHeaderLine('Content-Length') > $max) {
-                        throw $tooLarge;
-                    }
-                },
-                'progress' => function ($total, $downloaded) use ($max, $tooLarge): void {
-                    if ($downloaded > $max) {
-                        throw $tooLarge;
-                    }
-                },
-            ])
-            ->get($url));
-
-        if ($response->status() === 404 || $response->redirect()) {
-            throw new ContentFetchRefused(__('The file is no longer at its address.'));
-        }
-
-        // The hook above stops a real download early; this covers a client that did not run it.
-        if ((int) $response->header('Content-Length') > $max) {
-            throw $tooLarge;
-        }
-    }
-
-    /**
-     * Run a request, turning an unreachable host and a server error into an outage the queue retries. A refusal thrown from inside the transfer
-     * (the size hooks) comes back wrapped by Guzzle and Laravel, so the previous-exception chain is searched for it and it is rethrown as itself:
-     * a file that is too large must fail at once with its own reason, not be retried as an outage.
-     *
-     * The trait `SendsProviderRequests` is not used here on purpose: it maps every 4xx to an outage and a 429 to a provider rate limit, while a
-     * file host's 403 or a redirect has to reach `download()` as a response so it fails the source instead of being retried.
-     *
-     * @param  callable(): Response  $request
-     *
-     * @throws ContentFetchRefused
-     * @throws UnsafeArchive
-     * @throws ProviderUnavailable
-     */
-    private function send(callable $request): Response
-    {
-        try {
-            $response = $request();
-        } catch (Throwable $exception) {
-            for ($found = $exception; $found !== null; $found = $found->getPrevious()) {
-                if ($found instanceof ContentFetchRefused || $found instanceof UnsafeArchive) {
-                    throw $found;
-                }
-            }
-
-            if ($exception instanceof ConnectionException) {
-                throw new ProviderUnavailable($exception->getMessage(), previous: $exception);
-            }
-
-            throw $exception;
-        }
-
-        if ($response->status() === 429 || $response->serverError()) {
-            throw new ProviderUnavailable("Provider answered HTTP {$response->status()}.");
-        }
-
-        return $response;
     }
 
     private function fail(ContentSource $source, string $reason): void

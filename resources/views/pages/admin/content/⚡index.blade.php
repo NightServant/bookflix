@@ -6,13 +6,19 @@ use App\Admin\Metrics\DailySeries;
 use App\Enums\AccessType;
 use App\Enums\ContentFormat;
 use App\Enums\ContentStatus;
+use App\Harvest\HarvestApi;
+use App\Harvest\HarvestRequestRefused;
+use App\Harvest\HarvestUnreachable;
+use App\Harvest\ReadyItem;
 use App\Livewire\AdminTablePage;
 use App\Models\ContentSource;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -22,6 +28,10 @@ use Livewire\Attributes\Url;
  * Reading files: the sources an admin may vouch for. Nothing is streamed to readers until a source is verified here, with the license text and the
  * rights holder on record. A reader's own upload (user_owned) is private: it is never listed or counted and its id answers 404 on every action.
  * The list (A4) is newest first, ten a page, by state and format, with a search over the story's title.
+ *
+ * Above it, while the harvester is on, what the harvester has waiting (Task 8.8): ready files that Verify adds to the catalogue as verified
+ * reading files, and items whose licence the gate left to an admin. Everything goes through HarvestApi, by record id passed to the action
+ * (never kept in a public property), and a harvest database that cannot be reached is said in a line, never a broken page.
  */
 new #[Title('Reading files')] class extends AdminTablePage {
     #[Url(as: 'show')]
@@ -180,6 +190,78 @@ new #[Title('Reading files')] class extends AdminTablePage {
     }
 
     /**
+     * What the harvester has waiting, or null when it cannot be reached (the rest of the page still works). Read only while the harvester is on.
+     *
+     * @return array{ready: list<ReadyItem>, review: list<ReadyItem>}|null
+     */
+    #[Computed]
+    public function harvest(): ?array
+    {
+        try {
+            return app(HarvestApi::class)->ready();
+        } catch (PDOException|HttpClientException|HarvestUnreachable $exception) {
+            Log::warning('The Reading files screen could not reach the harvester.', ['error' => $exception->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * Verify a ready harvested file: the promotion job copies it into the catalogue as a reading file verified by this admin.
+     */
+    public function verifyHarvested(int $recordId): void
+    {
+        Gate::authorize('access-admin');
+
+        $this->harvestStep(fn (HarvestApi $api) => $api->promote($recordId, (int) auth()->id()), __('The file is being added to the catalogue. It appears below as a verified reading file once it is copied.'));
+    }
+
+    /**
+     * Allow a reviewed item: its file is downloaded and checked like any other before it is listed as ready.
+     */
+    public function allowDownload(int $recordId): void
+    {
+        Gate::authorize('access-admin');
+
+        $this->harvestStep(fn (HarvestApi $api) => $api->decide($recordId, 'approved', (int) auth()->id()), __('The download is queued. The file is checked before it is listed as ready.'));
+    }
+
+    /**
+     * Reject a reviewed item: it is never downloaded.
+     */
+    public function rejectHarvested(int $recordId): void
+    {
+        Gate::authorize('access-admin');
+
+        $this->harvestStep(fn (HarvestApi $api) => $api->decide($recordId, 'rejected', (int) auth()->id()), __('Rejected. It will not be downloaded.'));
+    }
+
+    /**
+     * @param  Closure(HarvestApi): void  $step
+     */
+    private function harvestStep(Closure $step, string $done): void
+    {
+        // The section is shown only while the harvester is on; a crafted call while it is off changes nothing.
+        abort_unless(config()->boolean('bookflix.harvest.enabled'), 404);
+
+        try {
+            $step(app(HarvestApi::class));
+        } catch (HarvestRequestRefused $refusal) {
+            unset($this->harvest);
+            Flux::toast(variant: 'danger', text: $refusal->getMessage());
+
+            return;
+        } catch (PDOException|HttpClientException|HarvestUnreachable) {
+            Flux::toast(variant: 'danger', text: __('The harvest database could not be reached.'));
+
+            return;
+        }
+
+        unset($this->harvest);
+        Flux::toast(variant: 'success', text: $done);
+    }
+
+    /**
      * What this page may list and change: every source except a reader's own upload.
      *
      * @return Builder<ContentSource>
@@ -209,6 +291,89 @@ new #[Title('Reading files')] class extends AdminTablePage {
             <x-admin.chart-card :title="__('Verified each day')" type="bar" :description="__('Reading files an admin verified each day, the last 30 days.')" :labels="$this->chart['labels']" :datasets="$this->chart['datasets']" />
         </x-slot:chart>
     </x-admin.figures>
+
+    @if (config('bookflix.harvest.enabled'))
+        @php
+            $harvest = $this->harvest;
+            $waiting = $harvest === null ? [] : [...array_map(fn ($item) => [$item, 'ready'], $harvest['ready']), ...array_map(fn ($item) => [$item, 'review'], $harvest['review'])];
+        @endphp
+        <section data-section="harvest-ready" aria-labelledby="harvest-heading" class="mt-8">
+            <flux:heading level="2" size="lg" id="harvest-heading">{{ __('Harvested files') }}</flux:heading>
+            <flux:text class="mt-1 max-w-3xl">{{ __('Files the harvester fetched from approved sources. Verify adds a ready file to the catalogue as a verified reading file. An item under licence review is downloaded only if you allow it.') }}</flux:text>
+
+            @if ($harvest === null)
+                <x-admin-empty icon="exclamation-triangle" :title="__('The harvest database could not be reached.')" :description="__('The reading files below are not affected. Try again in a few minutes.')" />
+            @else
+                <x-admin-table :label="__('Harvested files')" class="mt-4">
+                    <flux:table>
+                        <flux:table.columns>
+                            <flux:table.column>{{ __('Story') }}</flux:table.column>
+                            <flux:table.column>{{ __('Source') }}</flux:table.column>
+                            <flux:table.column>{{ __('File') }}</flux:table.column>
+                            <flux:table.column>{{ __('Licence') }}</flux:table.column>
+                            <flux:table.column>{{ __('Jurisdiction') }}</flux:table.column>
+                            <flux:table.column><span class="sr-only">{{ __('Actions') }}</span></flux:table.column>
+                        </flux:table.columns>
+
+                        <flux:table.rows>
+                            @forelse ($waiting as [$item, $stage])
+                                @php($label = $item->title !== '' ? $item->title : __('Untitled'))
+                                <flux:table.row wire:key="harvest-{{ $item->recordId }}" data-test="harvest-{{ $item->recordId }}">
+                                    <flux:table.cell data-label="{{ __('Story') }}" class="md:max-w-72">
+                                        <span class="admin-truncate text-body text-ink" title="{{ $label }}">{{ $label }}</span>
+                                        @if ($item->creators !== [])
+                                            <span class="block text-meta text-ink-subtle">{{ implode(', ', $item->creators) }}</span>
+                                        @endif
+                                    </flux:table.cell>
+                                    <flux:table.cell data-label="{{ __('Source') }}">{{ $item->source }}</flux:table.cell>
+                                    <flux:table.cell data-label="{{ __('File') }}">
+                                        @if ($stage === 'ready')
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span>{{ ContentFormat::tryFrom((string) $item->format)?->label() ?? __('Unknown') }}</span>
+                                                @if ($item->bytes !== null)
+                                                    <span class="text-meta text-ink-subtle tabular-nums">{{ \Illuminate\Support\Number::fileSize($item->bytes, precision: 1) }}</span>
+                                                @endif
+                                                @if ($item->scanStatus === 'clean')
+                                                    <flux:badge size="sm" color="green">{{ __('Scanned clean') }}</flux:badge>
+                                                @else
+                                                    <flux:badge size="sm" color="zinc" title="{{ __('No malware scanner has looked at this file.') }}">{{ __('Not scanned') }}</flux:badge>
+                                                @endif
+                                            </div>
+                                        @else
+                                            <flux:badge size="sm" color="amber">{{ __('Licence to review') }}</flux:badge>
+                                        @endif
+                                    </flux:table.cell>
+                                    <flux:table.cell data-label="{{ __('Licence') }}" class="md:max-w-80">
+                                        <span class="line-clamp-3 text-meta text-ink-subtle wrap-anywhere">{{ $item->rightsStatement ?? $item->license ?? __('No statement') }}</span>
+                                        @if ($item->evidenceUrl !== null && str_starts_with(strtolower($item->evidenceUrl), 'https://'))
+                                            <a href="{{ $item->evidenceUrl }}" target="_blank" rel="noopener noreferrer" class="focus-ring rounded-control text-meta text-ink underline underline-offset-4">{{ __('Evidence') }}<span class="sr-only"> {{ __('for :title (opens in a new tab)', ['title' => $label]) }}</span></a>
+                                        @endif
+                                    </flux:table.cell>
+                                    <flux:table.cell data-label="{{ __('Jurisdiction') }}">{{ $item->jurisdiction ?? __('Unknown') }}</flux:table.cell>
+                                    <flux:table.cell data-label="{{ __('Actions') }}" class="admin-actions">
+                                        <div class="flex flex-wrap items-center gap-2 md:justify-end">
+                                            @if ($stage === 'ready')
+                                                <x-cta variant="secondary" icon="shield-check" wire:click="verifyHarvested({{ $item->recordId }})" wire:loading.attr="disabled" aria-label="{{ __('Verify :title', ['title' => $label]) }}" data-test="verify-harvest-{{ $item->recordId }}">{{ __('Verify') }}</x-cta>
+                                            @else
+                                                <x-cta variant="secondary" icon="arrow-down-tray" wire:click="allowDownload({{ $item->recordId }})" wire:loading.attr="disabled" aria-label="{{ __('Allow the download of :title', ['title' => $label]) }}" data-test="allow-harvest-{{ $item->recordId }}">{{ __('Allow download') }}</x-cta>
+                                                <x-cta variant="outline" icon="x-circle" wire:click="rejectHarvested({{ $item->recordId }})" wire:loading.attr="disabled" aria-label="{{ __('Reject :title', ['title' => $label]) }}" data-test="reject-harvest-{{ $item->recordId }}">{{ __('Reject') }}</x-cta>
+                                            @endif
+                                        </div>
+                                    </flux:table.cell>
+                                </flux:table.row>
+                            @empty
+                                <flux:table.row>
+                                    <flux:table.cell colspan="6">
+                                        <x-admin-empty icon="inbox" :title="__('Nothing harvested is waiting')" :description="__('Files from approved sources appear here once they pass the licence and file checks.')" />
+                                    </flux:table.cell>
+                                </flux:table.row>
+                            @endforelse
+                        </flux:table.rows>
+                    </flux:table>
+                </x-admin-table>
+            @endif
+        </section>
+    @endif
 
     <x-admin-toolbar search="search" :placeholder="__('Search story titles')" class="mt-6">
         <nav aria-label="{{ __('Show') }}" class="flex flex-wrap gap-2">

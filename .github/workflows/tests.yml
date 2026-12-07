@@ -56,6 +56,10 @@ jobs:
       - name: Setup Application
         run: composer setup
 
+      # The harvest tests run on their own database (phpunit.xml HARVEST_DB_DATABASE); the tests migrate it themselves.
+      - name: Create the harvest test database
+        run: PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c 'CREATE DATABASE bookflix_harvest_test'
+
       - name: Run CI Checks
         run: composer ci:check
 
