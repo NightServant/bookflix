@@ -77,6 +77,10 @@ P8-R1 to P8-R9 are in the plan, with their costs. Rulings made while building fo
 | Browser setup | The project pins Playwright 1.64.1, which wants Chromium build 1248. This container has only build 1243, with its own Playwright 1.63.0, which is Pest's minimum. The first attempt failed before any assertion with `PlaywrightOutdatedException`. For these runs only, the untracked `node_modules/.bin/playwright` link pointed at the container's 1.63.0 and was then put back. Nothing was installed. Every `playwright run-server` the runs started was stopped by PID. |
 | Security review (the plan's five points, done by hand under the no-subagent rule) | No finding beyond the fix wave's second item. Details in Exit notes. |
 | Whole-branch review | `git diff origin/main...HEAD` read whole (98 files, about 7,100 lines added). Three findings, all fixed in `1f9082f`. |
+| Update from `main` after PR #51 (owner's Mac, 2026-12-07) | GitHub refused the cloud session's push, so the branch came to the owner's Mac as a git bundle, head `dc126d3`. PR #51 had merged as `7b4b572`, and `origin/main` was merged in as `7c6126d` (a merge, no rebase). Git merged it with no conflicts. Two files had changed on both sides, not one: `config/bookflix.php` (Phase 8's `harvest` block; #51's `weekly_token_cap`, with both caps read from `.env`) and `.env.example` (#51's two `BOOKFLIX_AI_*_TOKEN_CAP` lines). Both files keep both sides' changes. |
+| Full gate (`composer test`) on `7c6126d`, owner's Mac (Postgres 17.11, with `.env`) | Pint passed (961 files); PHPStan passed with no errors. Unit and Feature: 4,445 passed, 5 failed. All 5 are `TrustedProxiesTest`, which fails only locally because `.env` sets an https `APP_URL` (see the Phase 7 ledger); the file passes with `APP_URL=http://localhost` (15 of 15). `AppRoleTest` and `LivewireFormsTest`, which failed only in the cloud container, pass here. 597 s. The `bookflix_harvest_test` database was created for this run. |
+| `npm run build` on `7c6126d` | Passes. |
+| Browser on `7c6126d`: `AdminShellTest` on `bookflix_test_browser` | 5 passed. |
 
 ### Exit notes
 
