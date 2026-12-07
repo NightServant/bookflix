@@ -1,5 +1,6 @@
 import 'foliate-js/view.js';
 import * as CFI from 'foliate-js/epubcfi.js';
+import { Overlayer } from 'foliate-js/overlayer.js';
 import { emit, fill, Unavailable, NetworkError, signedStream } from './util.js';
 
 /**
@@ -8,6 +9,9 @@ import { emit, fill, Unavailable, NetworkError, signedStream } from './util.js';
  * reader left is resumed (CFI, then fraction, then percent), foliate's `relocate` becomes `reader:relocate`, and the page's commands and
  * settings (`reader:next`, `reader:prev`, `reader:goto`, `reader:settings`) become calls on the view. Errors become `reader:error`: a file that
  * can't be opened is `corrupt`, a fetch answered 403 or 404 is `unavailable`. Contract: resources/js/reader/chrome.js.
+ * It also draws the reader's highlights (`reader:marks`), says what is selected (`reader:selection`) and which bookmark is on the page
+ * (`reader:page`), opens a highlight that is tapped (`reader:mark-open`), and searches the book (`reader:search` → `reader:search-results`,
+ * `reader:search-progress`, `reader:search-done`).
  */
 const COLORS = {
     dark: { background: ['--color-reader-dark', '#0a0a0a'], ink: ['--color-reader-dark-ink', '#ebebeb'], link: '#9ec5fe' },
@@ -22,6 +26,9 @@ const MARGINS = { narrow: ['4%', '3%'], normal: ['8%', '6%'], wide: ['14%', '10%
 const BASE_SIZE = 1.125;
 
 const FAMILIES = { serif: 'ui-serif, Georgia, serif', sans: 'ui-sans-serif, system-ui, sans-serif' };
+
+// The most search matches listed: a common word in a long book would otherwise list thousands.
+const SEARCH_LIMIT = 500;
 
 const cssColor = ([name, fallback]) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
@@ -43,6 +50,7 @@ function bookStyles(settings) {
         ${family ? `body, body *:not(code):not(pre):not(kbd):not(samp) { font-family: ${family} !important; }` : ''}
         pre { white-space: pre-wrap !important; }
         img, svg, video { max-width: 100%; }
+        ::selection { background: color-mix(in srgb, ${cssColor(['--color-reader-highlight', '#e3b341'])} 45%, transparent); }
     `;
 }
 
@@ -65,6 +73,12 @@ export default function startEpub(container, { settings }) {
     let flat = [];
     let initial = true;
     let opened = 0;
+    // The reader's marks ({ id, kind, cfi }), the highlight CFIs drawn, the visible page, and the search running.
+    let marks = [];
+    let drawn = [];
+    let page = null;
+    let searching = 0;
+    let pendingTap = null;
 
     const layout = () => {
         const renderer = view?.renderer;
@@ -135,6 +149,10 @@ export default function startEpub(container, { settings }) {
             place = fill(strings.pageOfFirst, { n: atEnd ? location.total : Math.min(location.total, location.current + 1), total: location.total });
         }
 
+        page = { cfi: detail.cfi, excerpt: String(detail.range?.toString() ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) };
+        unselect();
+        pageMarks();
+
         emit('reader:relocate', {
             percent,
             locator: { cfi: detail.cfi, fraction: Math.round(fraction * 100000) / 100000 },
@@ -148,7 +166,7 @@ export default function startEpub(container, { settings }) {
     };
 
     // Input inside the book's iframe never reaches the page: forward it, so the keys, the bars and the touch taps work the same everywhere.
-    const forward = ({ detail: { doc } }) => {
+    const forward = ({ detail: { doc, index } }) => {
         const frame = doc.defaultView?.frameElement;
         let down = null;
 
@@ -171,13 +189,155 @@ export default function startEpub(container, { settings }) {
         doc.addEventListener('pointerup', (event) => {
             const moved = down === null || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 10;
 
+            // Held back a moment: a tap on a highlight opens it (foliate's click comes after this) instead of turning the page, and a tap that ends a
+            // selection only selects.
             if (event.pointerType === 'touch' && !moved && !event.target.closest?.('a[href]') && frame) {
-                emit('reader:tap', { x: (event.clientX + frame.getBoundingClientRect().left) / window.innerWidth });
+                const x = (event.clientX + frame.getBoundingClientRect().left) / window.innerWidth;
+
+                clearTimeout(pendingTap);
+                pendingTap = setTimeout(() => doc.getSelection()?.isCollapsed !== false && emit('reader:tap', { x }), 0);
             }
 
             down = null;
         });
+
+        let selecting = null;
+
+        doc.addEventListener('selectionchange', () => {
+            clearTimeout(selecting);
+            selecting = setTimeout(() => selected(doc, index, frame), 250);
+        });
     };
+
+    // What the reader selected, and where on the screen, so the page can offer Highlight and Note beside it; null once nothing is.
+    const selected = (doc, index, frame) => {
+        const selection = doc.getSelection();
+        const text = selection?.toString().replace(/\s+/g, ' ').trim() ?? '';
+
+        if (!view || !selection || selection.isCollapsed || selection.rangeCount === 0 || text === '') {
+            emit('reader:selection', null);
+
+            return;
+        }
+
+        const range = selection.getRangeAt(0);
+        const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+        const first = rects[0] ?? range.getBoundingClientRect();
+        const last = rects.at(-1) ?? first;
+        const box = frame?.getBoundingClientRect() ?? { left: 0, top: 0 };
+
+        emit('reader:selection', {
+            cfi: view.getCFI(index, range),
+            text: text.slice(0, 2000),
+            top: box.top + first.top,
+            bottom: box.top + last.bottom,
+            left: box.left + Math.min(first.left, last.left),
+            right: box.left + Math.max(first.right, last.right),
+        });
+    };
+
+    const unselect = () => {
+        for (const { doc } of view?.renderer?.getContents?.() ?? []) {
+            doc?.getSelection()?.removeAllRanges();
+        }
+    };
+
+    // The section a CFI is in, or null for one this book can't place.
+    const sectionOf = (cfi) => {
+        try {
+            return view.resolveCFI(cfi)?.index ?? null;
+        } catch {
+            return null;
+        }
+    };
+
+    // A highlight whose place this file no longer has (the file was fetched again since) is left undrawn, not an error on every page.
+    const annotate = (value, remove = false) => view?.addAnnotation({ value }, remove)?.catch?.(() => {});
+
+    // Highlights are drawn in the sections on screen; foliate asks again (`create-overlay`) as each new section is laid out.
+    const drawMarks = () => {
+        if (!view) {
+            return;
+        }
+
+        for (const value of drawn) {
+            annotate(value, true);
+        }
+
+        drawn = marks.filter((mark) => mark.kind === 'highlight' && CFI.isCFI.test(mark.cfi)).map((mark) => mark.cfi);
+
+        for (const value of drawn) {
+            annotate(value);
+        }
+
+        pageMarks();
+    };
+
+    // The page as a bookmark would keep it (its first place and words), and the bookmark already on it, if any.
+    const pageMarks = () => {
+        if (!page?.cfi) {
+            return;
+        }
+
+        let bookmark = null;
+
+        try {
+            const start = CFI.collapse(page.cfi);
+            const end = CFI.collapse(page.cfi, true);
+
+            bookmark = marks.find((mark) => mark.kind === 'bookmark' && CFI.isCFI.test(mark.cfi) && CFI.compare(mark.cfi, start) >= 0 && CFI.compare(mark.cfi, end) <= 0)?.id ?? null;
+
+            emit('reader:page', { cfi: start, excerpt: page.excerpt, bookmark });
+        } catch {
+            emit('reader:page', { cfi: null, excerpt: '', bookmark: null });
+        }
+    };
+
+    async function search(query) {
+        const token = ++searching;
+        let count = 0;
+
+        view?.clearSearch();
+
+        if (!view || query === '') {
+            emit('reader:search-done', { capped: false });
+
+            return;
+        }
+
+        try {
+            for await (const result of view.search({ query })) {
+                if (token !== searching) {
+                    return;
+                }
+
+                if (result === 'done') {
+                    break;
+                }
+
+                if (typeof result.progress === 'number') {
+                    emit('reader:search-progress', { progress: result.progress });
+                }
+
+                if (Array.isArray(result.subitems)) {
+                    const items = result.subitems.slice(0, SEARCH_LIMIT - count).map(({ cfi, excerpt }) => ({ cfi, pre: String(excerpt?.pre ?? ''), match: String(excerpt?.match ?? ''), post: String(excerpt?.post ?? '') }));
+
+                    count += items.length;
+                    emit('reader:search-results', { label: String(result.label ?? '').trim(), items });
+
+                    if (count >= SEARCH_LIMIT) {
+                        emit('reader:search-done', { capped: true });
+
+                        return;
+                    }
+                }
+            }
+
+            token === searching && emit('reader:search-done', { capped: false });
+        } catch {
+            token === searching && emit('reader:search-done', { capped: false, failed: true });
+        }
+    }
 
     const stream = signedStream(container);
 
@@ -254,6 +414,12 @@ export default function startEpub(container, { settings }) {
             view.addEventListener('relocate', relocated);
             view.addEventListener('load', forward);
             view.addEventListener('external-link', external);
+            view.addEventListener('draw-annotation', ({ detail }) => detail.draw(Overlayer.highlight, { color: cssColor(['--color-reader-highlight', '#e3b341']) }));
+            view.addEventListener('create-overlay', ({ detail }) => drawn.filter((value) => sectionOf(value) === detail.index).forEach((value) => annotate(value)));
+            view.addEventListener('show-annotation', ({ detail }) => {
+                clearTimeout(pendingTap);
+                emit('reader:mark-open', { cfi: detail.value });
+            });
             layout();
 
             // Ready first: the chapters and the keys work from the moment the first page is up. `initial` marks the moves made by opening at the saved place.
@@ -281,13 +447,17 @@ export default function startEpub(container, { settings }) {
 
         view?.remove();
         view = null;
+        drawn = [];
+        page = null;
     }
 
     const handlers = {
         'reader:next': () => view?.next(),
         'reader:prev': () => view?.prev(),
         'reader:goto': ({ detail }) => {
-            if (detail?.href) {
+            if (typeof detail?.cfi === 'string' && CFI.isCFI.test(detail.cfi)) {
+                view?.goTo(detail.cfi);
+            } else if (detail?.href) {
                 view?.goTo(detail.href);
             } else if (typeof detail?.percent === 'number') {
                 view?.goToFraction(Math.min(1, Math.max(0, detail.percent / 100)));
@@ -298,6 +468,12 @@ export default function startEpub(container, { settings }) {
             layout();
         },
         'reader:retry': () => open(true),
+        'reader:marks': ({ detail }) => {
+            marks = Array.isArray(detail?.marks) ? detail.marks : [];
+            drawMarks();
+        },
+        'reader:unselect': () => unselect(),
+        'reader:search': ({ detail }) => search(String(detail?.query ?? '').trim()),
     };
 
     for (const [name, handler] of Object.entries(handlers)) {
@@ -310,6 +486,8 @@ export default function startEpub(container, { settings }) {
 
     return () => {
         opened++;
+        searching++;
+        clearTimeout(pendingTap);
         close();
         wide.removeEventListener('change', layout);
 

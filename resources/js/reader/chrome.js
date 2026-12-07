@@ -6,7 +6,10 @@ import startProgress, { guestPlace } from './progress';
  *   in:  `reader:ready` { format, toc, total, direction?, subtitle? }, `reader:relocate` { percent, locator, chapter, chapterHref?, label, atEnd },
  *        `reader:error` { kind: 'corrupt' | 'password' | 'unavailable' | 'network' }, `reader:activity` (input inside a book's iframe),
  *        `reader:tap` { x } (a touch tap inside it, as a fraction of the window's width).
- *   out: `reader:next`, `reader:prev`, `reader:goto` { href | percent | page }, `reader:settings` { ...settings }, `reader:retry`.
+ *   out: `reader:next`, `reader:prev`, `reader:goto` { href | percent | page | cfi }, `reader:settings` { ...settings }, `reader:retry`.
+ * A book (the EPUB engine) also has the reader's marks: in `reader:page` { cfi, excerpt, bookmark }, `reader:selection` { cfi, text, top, bottom,
+ * left, right } | null, `reader:mark-open` { cfi }, `reader:search-results` { label, items }, `reader:search-progress`, `reader:search-done`;
+ * out `reader:marks` { marks }, `reader:unselect`, `reader:search` { query }. Marks are saved through the page's Livewire methods.
  * It also owns what the page shows around the book: the panels (settings, contents, with focus trapped by `x-trap`), the auto-hiding bars, the
  * keyboard, full screen, the cards for the opening, couldn't-open and withdrawn states and the end of the book, and the reading settings, which
  * are kept on this device in localStorage (the direction of a comic per story). The progress save is started from here too (./progress.js).
@@ -75,6 +78,23 @@ export default function readerChrome(Alpine) {
         announcement: '',
         announceTimer: null,
         narrow: false,
+        // The reader's bookmarks and highlights in this book (a signed-in reader, the EPUB engine), and what goes with them.
+        canMark: Boolean(config.canMark),
+        marks: Array.isArray(config.marks) ? config.marks : [],
+        sheet: 'contents',
+        page: { cfi: null, excerpt: '', bookmark: null },
+        selection: null,
+        editing: null,
+        draft: '',
+        saving: false,
+        notice: '',
+        noticeTimer: null,
+        query: '',
+        searched: '',
+        results: [],
+        searching: false,
+        searchProgress: 0,
+        searchCapped: false,
 
         init() {
             this.settings = this.loadSettings();
@@ -93,6 +113,12 @@ export default function readerChrome(Alpine) {
             on(window, 'reader:tap', (event) => this.tap(event.detail?.x));
             on(window, 'reader:zoom', (event) => (this.zoomed = Boolean(event.detail?.zoomed)));
             on(window, 'reader:swipe', (event) => this.swipe(event.detail?.forward));
+            on(window, 'reader:page', (event) => (this.page = { cfi: null, excerpt: '', bookmark: null, ...(event.detail ?? {}) }));
+            on(window, 'reader:selection', (event) => (this.selection = this.canMark ? (event.detail ?? null) : null));
+            on(window, 'reader:mark-open', (event) => this.openMark(event.detail?.cfi));
+            on(window, 'reader:search-results', (event) => this.results.push(event.detail));
+            on(window, 'reader:search-progress', (event) => (this.searchProgress = Number(event.detail?.progress) || 0));
+            on(window, 'reader:search-done', (event) => this.searchDone(event.detail ?? {}));
             on(window, 'keydown', (event) => this.onKey(event));
             on(window, 'pointermove', (event) => event.pointerType === 'mouse' && this.wake());
             on(this.$root, 'focusin', () => this.wake());
@@ -122,6 +148,7 @@ export default function readerChrome(Alpine) {
         destroy() {
             clearTimeout(this.hideTimer);
             clearTimeout(this.announceTimer);
+            clearTimeout(this.noticeTimer);
             this.cleanups.forEach((cleanup) => cleanup());
             this.cleanups = [];
         },
@@ -219,6 +246,7 @@ export default function readerChrome(Alpine) {
 
             this.state = 'ready';
             this.wake();
+            this.engine === 'epub' && this.sendMarks();
         },
 
         onRelocate(detail) {
@@ -451,6 +479,9 @@ export default function readerChrome(Alpine) {
                 if (this.panel !== null) {
                     this.panel = null;
                     event.preventDefault();
+                } else if (this.selection !== null) {
+                    this.unselect();
+                    event.preventDefault();
                 }
 
                 return;
@@ -485,6 +516,250 @@ export default function readerChrome(Alpine) {
                     this.turn(false);
                 }
             }
+        },
+
+        // ---- bookmarks, highlights and notes (a signed-in reader in a book) ----
+
+        get bookmarks() {
+            return this.marks.filter((mark) => mark.kind === 'bookmark');
+        },
+
+        get highlights() {
+            return this.marks.filter((mark) => mark.kind === 'highlight');
+        },
+
+        // The engine keeps only what it needs to draw and place them.
+        sendMarks() {
+            this.command('marks', { marks: this.marks.map(({ id, kind, cfi }) => ({ id, kind, cfi })) });
+        },
+
+        get chapterLabel() {
+            return this.toc.find((entry) => entry.href === this.current)?.label ?? null;
+        },
+
+        async addMark(payload) {
+            if (this.saving) {
+                return null;
+            }
+
+            this.saving = true;
+
+            try {
+                const saved = await this.$wire.addAnnotation({ chapter: this.chapterLabel, percent: Math.min(100, Math.max(0, Number(this.percent) || 0)), ...payload });
+
+                if (!saved) {
+                    this.fail();
+
+                    return null;
+                }
+
+                this.marks = [...this.marks.filter((mark) => mark.id !== saved.id), saved].sort((a, b) => a.percent - b.percent || a.id - b.id);
+                this.sendMarks();
+
+                return saved;
+            } catch {
+                this.fail();
+
+                return null;
+            } finally {
+                this.saving = false;
+            }
+        },
+
+        async removeMark(mark) {
+            try {
+                if (!(await this.$wire.removeAnnotation(mark.id))) {
+                    return this.fail();
+                }
+            } catch {
+                return this.fail();
+            }
+
+            this.marks = this.marks.filter((entry) => entry.id !== mark.id);
+            this.sendMarks();
+            this.say(mark.kind === 'bookmark' ? this.strings.bookmarkRemoved : this.strings.highlightRemoved);
+        },
+
+        async toggleBookmark() {
+            const here = this.marks.find((mark) => mark.id === this.page.bookmark);
+
+            if (here) {
+                return this.removeMark(here);
+            }
+
+            if (this.page.cfi && (await this.addMark({ kind: 'bookmark', cfi: this.page.cfi, excerpt: this.page.excerpt }))) {
+                this.say(this.strings.bookmarkAdded);
+            }
+        },
+
+        unselect() {
+            this.selection = null;
+            this.command('unselect');
+        },
+
+        async highlight(withNote = false) {
+            const selection = this.selection;
+
+            if (!selection) {
+                return;
+            }
+
+            this.unselect();
+
+            const saved = await this.addMark({ kind: 'highlight', cfi: selection.cfi, excerpt: selection.text });
+
+            if (saved) {
+                withNote ? this.editMark(saved) : this.say(this.strings.highlighted);
+            }
+        },
+
+        // Where the Highlight and Note buttons float: above the selection, or below it when there is no room, inside the window.
+        get selectionStyle() {
+            const box = this.selection;
+
+            // An object, not a string: a string would wipe the `display: none` that x-show keeps on the same element.
+            if (!box) {
+                return {};
+            }
+
+            const width = 240;
+            const left = Math.min(window.innerWidth - width - 8, Math.max(8, (box.left + box.right) / 2 - width / 2));
+            const above = box.top - 60;
+            const top = above >= 72 ? above : Math.min(window.innerHeight - 64, box.bottom + 12);
+
+            return { left: `${Math.round(left)}px`, top: `${Math.round(top)}px`, width: `${width}px` };
+        },
+
+        openMark(cfi) {
+            const mark = this.highlights.find((entry) => entry.cfi === cfi);
+
+            mark && this.editMark(mark);
+        },
+
+        editMark(mark) {
+            this.editing = { ...mark };
+            this.draft = mark.note ?? '';
+            this.open('note', null);
+        },
+
+        async saveNote() {
+            if (!this.editing || this.saving) {
+                return;
+            }
+
+            this.saving = true;
+
+            try {
+                const saved = await this.$wire.saveNote(this.editing.id, this.draft);
+
+                if (!saved) {
+                    return this.fail();
+                }
+
+                this.marks = this.marks.map((mark) => (mark.id === saved.id ? saved : mark));
+                this.panel = null;
+                this.say(this.strings.noteSaved);
+            } catch {
+                this.fail();
+            } finally {
+                this.saving = false;
+            }
+        },
+
+        async removeEditing() {
+            const mark = this.marks.find((entry) => entry.id === this.editing?.id);
+
+            this.panel = null;
+            mark && (await this.removeMark(mark));
+        },
+
+        goToMark(mark) {
+            this.command('goto', { cfi: mark.cfi });
+            this.panel = null;
+        },
+
+        markPlace(mark) {
+            return [mark.chapter, `${wholeText(mark.percent)}%`].filter(Boolean).join(' · ');
+        },
+
+        say(text) {
+            this.announcement = '';
+            this.$nextTick(() => (this.announcement = text));
+        },
+
+        // A mark that could not be saved says so on the page, not only to a screen reader.
+        fail() {
+            this.notice = this.strings.markFailed;
+            this.say(this.strings.markFailed);
+            clearTimeout(this.noticeTimer);
+            this.noticeTimer = setTimeout(() => (this.notice = ''), 4000);
+        },
+
+        // ---- the sheet: contents, search, bookmarks, notes ----
+
+        get sheets() {
+            return this.engine !== 'epub' ? ['contents'] : this.canMark ? ['contents', 'search', 'bookmarks', 'notes'] : ['contents', 'search'];
+        },
+
+        openSheet(sheet, opener) {
+            this.sheet = sheet;
+            this.open('contents', opener);
+            sheet === 'search' && this.$nextTick(() => this.$root.querySelector('[data-reader=search-input]')?.focus());
+        },
+
+        // Arrow keys move along the tabs and select (APG tabs, automatic activation).
+        stepSheet(by) {
+            const list = this.sheets;
+
+            this.sheet = list[(list.indexOf(this.sheet) + by + list.length) % list.length];
+            this.$nextTick(() => this.$root.querySelector(`[data-reader-tab=${this.sheet}]`)?.focus());
+        },
+
+        search() {
+            this.searched = this.query.trim();
+            this.results = [];
+            this.searchProgress = 0;
+            this.searchCapped = false;
+            this.searching = this.searched !== '';
+            this.command('search', { query: this.searched });
+        },
+
+        searchDone({ capped }) {
+            this.searching = false;
+            this.searchCapped = Boolean(capped);
+
+            if (this.searched !== '') {
+                this.say(this.searchSummary);
+            }
+        },
+
+        get matchCount() {
+            return this.results.reduce((total, group) => total + (group.items?.length ?? 0), 0);
+        },
+
+        get searchSummary() {
+            if (this.searching) {
+                return this.strings.searching.replace(':percent', `${Math.round(this.searchProgress * 100)}`);
+            }
+
+            if (this.searched === '') {
+                return '';
+            }
+
+            if (this.matchCount === 0) {
+                return this.strings.noMatches.replace(':query', this.searched);
+            }
+
+            if (this.searchCapped) {
+                return this.strings.capped.replace(':count', `${this.matchCount}`);
+            }
+
+            return (this.matchCount === 1 ? this.strings.oneMatch : this.strings.matches).replace(':count', `${this.matchCount}`);
+        },
+
+        goToResult(item) {
+            this.command('goto', { cfi: item.cfi });
+            this.panel = null;
         },
 
         toggleFullscreen() {
