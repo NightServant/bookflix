@@ -30,7 +30,7 @@ test('it verifies the waiting gutenberg and standard ebooks files and queues the
 
     $this->artisan('reader:clear-public-domain', ['--admin-email' => 'owner@example.com'])
         ->expectsConfirmation('Verify 3 files as owner@example.com, public domain in the United States, and queue their downloads to the s3 disk (about 0 hours)?', 'yes')
-        ->expectsOutputToContain('Verified 2 files')
+        ->expectsOutputToContain("Verified 2 files and queued their downloads. Horizon's downloads queue")
         ->expectsOutputToContain('1 files have no licence text')
         ->assertSuccessful();
 

@@ -74,7 +74,7 @@ class ClearPublicDomainFiles extends Command
             $cleared++;
         });
 
-        $this->info("Verified {$cleared} files and queued their downloads. Horizon's ingestion queue fetches them.");
+        $this->info("Verified {$cleared} files and queued their downloads. Horizon's downloads queue fetches them one at a time.");
 
         if ($skipped > 0) {
             $this->warn("{$skipped} files have no licence text and were left for an admin to verify by hand.");
