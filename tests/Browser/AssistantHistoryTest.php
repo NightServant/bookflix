@@ -45,7 +45,7 @@ test('the desktop sidebar lists the chats by group, marks the open one and keeps
     $page->assertSee('Today')->assertSee('Previous 7 days')->assertSee('Older')
         ->assertSee('Cozy mysteries set in small towns')->assertDontSee('Shelved idea')
         ->assertSee('Try Crimson Court. It is built on throne politics.')
-        ->assertScript('document.querySelectorAll("aside a[href*=\"/assistant/\"]").length', 5)
+        ->assertScript('document.querySelectorAll("aside a[data-chat-link]").length', 5)
         ->assertScript('document.querySelector("aside a[aria-current=page]").textContent.trim()', 'Dark fantasy with political intrigue')
         ->assertScript('Math.round(document.querySelector("aside").getBoundingClientRect().width)', 288)
         ->assertScript('Math.round(document.querySelector("aside").getBoundingClientRect().left)', 0)

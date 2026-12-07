@@ -851,7 +851,7 @@ return [
     | model for the feature's tier are set. `models.fast` answers search intent
     | and explanations, `models.smart` the assistant and summaries. `json_mode`
     | is json_object, json_schema or none. `max_output_tokens` is per feature,
-    | `daily_token_cap` per user, and `log_payloads` writes prompts to the log
+    | `daily_token_cap` and `weekly_token_cap` per user, and `log_payloads` writes prompts to the log
     | (never the key).
     |
     */
@@ -874,7 +874,9 @@ return [
             'summary' => 300,
             'explanation' => 80,
         ],
-        'daily_token_cap' => 50000,
+        // Per reader: today from midnight UTC, this week from Monday midnight UTC (the assistant's Usage page shows both).
+        'daily_token_cap' => (int) env('BOOKFLIX_AI_DAILY_TOKEN_CAP', 50000),
+        'weekly_token_cap' => (int) env('BOOKFLIX_AI_WEEKLY_TOKEN_CAP', 250000),
         'log_payloads' => false,
     ],
 

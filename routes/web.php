@@ -34,6 +34,8 @@ Route::middleware(['auth', 'verified', 'reader'])->group(function () {
     Route::livewire('search', 'pages::search.index')->name('search');
     // Always routed for a reader; with AI off it says so and points to Search (P11-R20).
     Route::livewire('assistant', 'pages::assistant.index')->name('assistant');
+    // The same page, its main column showing the reader's daily and weekly AI limits instead of a chat.
+    Route::livewire('assistant/usage', 'pages::assistant.index')->name('assistant.usage');
     Route::livewire('assistant/{conversation}', 'pages::assistant.index')->name('assistant.show')->whereUlid('conversation');
     Route::livewire('discover', 'pages::discover.index')->name('discover');
     Route::livewire('explore', 'pages::explore.index')->name('explore.index');

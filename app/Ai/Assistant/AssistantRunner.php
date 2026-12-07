@@ -179,7 +179,9 @@ class AssistantRunner
         for ($turn = 0; ; $turn++) {
             // After the last tool turn (two for Quick, four for Thorough) the model gets one more call that may not use tools.
             $final = $turn === $mode->maxToolTurns();
-            $response = $this->ask($user, $conversation, $model, $system, $messages, $definitions, $final);
+            // Only stories a tool returned this message survive the scrub, so the first call must use a tool or a model answering from memory loses every title.
+            $toolChoice = $final ? 'none' : ($turn === 0 ? 'required' : null);
+            $response = $this->ask($user, $conversation, $model, $system, $messages, $definitions, $toolChoice, checkBudget: $turn === 0);
 
             if ($response->toolCalls === [] || $final) {
                 break;
@@ -232,10 +234,11 @@ class AssistantRunner
      * @param  'fast'|'smart'|'vision'  $model
      * @param  list<array<string, mixed>>  $messages
      * @param  list<array<string, mixed>>  $definitions
+     * @param  'none'|'required'|null  $toolChoice
      *
      * @throws LlmUnavailable
      */
-    private function ask(User $user, AssistantConversation $conversation, string $model, string $system, array $messages, array $definitions, bool $final): LlmResponse
+    private function ask(User $user, AssistantConversation $conversation, string $model, string $system, array $messages, array $definitions, ?string $toolChoice, bool $checkBudget): LlmResponse
     {
         return $this->llm->complete(new LlmRequest(
             feature: 'assistant',
@@ -244,9 +247,10 @@ class AssistantRunner
             messages: $messages,
             tools: $definitions,
             user: $user,
-            toolChoice: $final ? 'none' : null,
+            toolChoice: $toolChoice,
             logContent: $user->personalizationEnabled(),
             endUser: $conversation->hashedUser(),
+            checkBudget: $checkBudget,
         ));
     }
 

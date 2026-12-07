@@ -7,6 +7,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 
 /**
  * A thin client for an OpenAI-compatible Chat Completions API. Every failure is `LlmUnavailable`; callers fall back to the non-AI path.
@@ -36,7 +37,9 @@ class LlmClient
             throw new LlmUnavailable('AI is not configured.');
         }
 
-        $this->budget->check($request->user, $request->feature);
+        if ($request->checkBudget) {
+            $this->budget->check($request->user, $request->feature);
+        }
 
         $body = $this->body($request, $model);
 
@@ -46,16 +49,23 @@ class LlmClient
                 : ['feature' => $request->feature, 'messages' => count($body['messages']), 'chars' => strlen((string) json_encode($body))]);
         }
 
-        $response = $this->send($baseUrl, $key, $body);
-        $json = $response->json();
+        try {
+            $response = $this->send($baseUrl, $key, $body);
+            $json = $response->json();
 
-        if (config('bookflix.ai.log_payloads')) {
-            Log::debug('AI response', $request->logContent
-                ? ['feature' => $request->feature, 'body' => $json]
-                : ['feature' => $request->feature, 'chars' => strlen((string) json_encode($json))]);
+            if (config('bookflix.ai.log_payloads')) {
+                Log::debug('AI response', $request->logContent
+                    ? ['feature' => $request->feature, 'body' => $json]
+                    : ['feature' => $request->feature, 'chars' => strlen((string) json_encode($json))]);
+            }
+
+            $response = $this->parse($json);
+        } catch (LlmUnavailable $e) {
+            // Callers fall back quietly, so the reason (a status or a timeout, never the text) is logged here.
+            Log::warning('AI call failed', ['feature' => $request->feature, 'model' => $model, 'reason' => $e->getMessage()]);
+
+            throw $e;
         }
-
-        $response = $this->parse($json);
 
         $this->budget->record($request->user, $request->feature, $model, $response->inputTokens, $response->outputTokens, $response->cachedInputTokens);
 
@@ -147,7 +157,12 @@ class LlmClient
             $retryable = $response === null || $status === 429 || $status >= 500;
 
             if (! $retryable || $attempt >= 2) {
-                throw new LlmUnavailable($status === null ? 'The AI service did not answer.' : "The AI service answered HTTP {$status}.");
+                // The provider's own error line says which limit or fault it was (a 429 can be a daily cap or a busy model); never the key.
+                // A router like OpenRouter puts the upstream model's own reason in error.metadata.raw.
+                $lines = array_filter([$response?->json('error.message'), $response?->json('error.metadata.raw')], is_string(...));
+                $detail = $lines === [] ? '' : ' '.Str::limit(Str::squish(implode(' ', $lines)), 300);
+
+                throw new LlmUnavailable($status === null ? 'The AI service did not answer.' : "The AI service answered HTTP {$status}.{$detail}");
             }
 
             if ($status === 429) {
