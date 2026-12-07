@@ -187,6 +187,8 @@ return [
         ],
         'fetch' => [
             'max_mb' => 100,
+            // Seconds between two requests to one provider host, across every worker (Project Gutenberg's robot policy waits 2 s between files).
+            'pace_seconds' => (float) env('BOOKFLIX_FETCH_PACE_SECONDS', 2),
         ],
     ],
 
@@ -607,7 +609,9 @@ return [
             'rate_per_minute' => 10,
             'max_pages_per_run' => 20,
             'page_size' => 500,
-            'allowed_hosts' => ['www.gutenberg.org', 'gutenberg.org'],
+            'allowed_hosts' => ['www.gutenberg.org', 'gutenberg.org', 'gutenberg.pglaf.org'],
+            // Gutenberg's robot policy keeps automated downloads off www.gutenberg.org: book files and rights records come from its official mirror.
+            'mirror' => 'https://gutenberg.pglaf.org',
         ],
 
         'standardebooks' => [
