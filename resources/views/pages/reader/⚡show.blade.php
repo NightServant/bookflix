@@ -4,6 +4,7 @@ use App\Enums\ContentFormat;
 use App\Enums\ReadingMode;
 use App\Models\ContentSource;
 use App\Models\Media;
+use App\Models\ReaderAnnotation;
 use App\Models\ReadingProgress;
 use App\Reader\Cbz\CbzExtractor;
 use App\Reader\Cbz\CbzPageUrl;
@@ -15,6 +16,8 @@ use App\Reader\NextChapterTarget;
 use App\Reader\SourceChooser;
 use App\Reader\Archives\UnsafeArchive;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -32,6 +35,9 @@ use Livewire\Component;
 new #[Layout('layouts::reader')] class extends Component {
     /** The most comic pages one `pageUrls` call signs. */
     private const MAX_PAGES_PER_CALL = 50;
+
+    /** The most bookmarks and highlights one reader keeps in one file. */
+    private const MAX_ANNOTATIONS = 2000;
 
     #[Locked]
     public int $mediaId;
@@ -105,6 +111,131 @@ new #[Layout('layouts::reader')] class extends Component {
         }
 
         return $urls;
+    }
+
+    /**
+     * Keeps a bookmark or a highlight (`kind`, `cfi`, `excerpt`, `chapter`, `percent`, and for a highlight an optional `note`) for the signed-in
+     * reader in this book, and returns it as the page holds it; null when the input is refused. A bookmark already at that place is returned as is.
+     * The words kept are cut to 1,000 characters; the place (the CFI) still covers the whole selection.
+     *
+     * @param  array<string, mixed>  $annotation
+     * @return array<string, mixed>|null
+     */
+    #[Renderless]
+    public function addAnnotation(array $annotation): ?array
+    {
+        $source = $this->annotatable();
+
+        $data = Validator::make($annotation, [
+            'kind' => ['required', 'string', 'in:'.implode(',', ReaderAnnotation::KINDS)],
+            'cfi' => ['required', 'string', 'max:2000', 'regex:/^epubcfi\(.+\)$/s'],
+            'excerpt' => ['nullable', 'string'],
+            'chapter' => ['nullable', 'string'],
+            'percent' => ['required', 'numeric', 'between:0,100'],
+            'note' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        if ($data->fails()) {
+            return null;
+        }
+
+        $valid = $data->validated();
+        $mine = ReaderAnnotation::query()->where('user_id', auth()->id())->where('content_source_id', $source->id);
+
+        if ($valid['kind'] === 'bookmark' && ($existing = (clone $mine)->where('kind', 'bookmark')->where('cfi', $valid['cfi'])->first()) !== null) {
+            return $existing->toReader();
+        }
+
+        if ($mine->count() >= self::MAX_ANNOTATIONS) {
+            return null;
+        }
+
+        $note = trim((string) ($valid['note'] ?? ''));
+
+        return ReaderAnnotation::query()->create([
+            'user_id' => auth()->id(),
+            'media_id' => $source->media_id,
+            'content_source_id' => $source->id,
+            'kind' => $valid['kind'],
+            'cfi' => $valid['cfi'],
+            'excerpt' => Str::limit(Str::squish((string) ($valid['excerpt'] ?? '')), 1000, '…') ?: null,
+            'chapter' => Str::limit(trim((string) ($valid['chapter'] ?? '')), 250, '…') ?: null,
+            'percent' => round((float) $valid['percent'], 2),
+            'note' => $valid['kind'] === 'highlight' && $note !== '' ? $note : null,
+        ])->toReader();
+    }
+
+    /**
+     * Sets (or with an empty note clears) the note on one of the reader's highlights in this book; null when it is not theirs or the note is too long.
+     *
+     * @return array<string, mixed>|null
+     */
+    #[Renderless]
+    public function saveNote(int $id, string $note): ?array
+    {
+        $annotation = $this->ownAnnotation($id);
+        $note = trim($note);
+
+        if ($annotation === null || $annotation->kind !== 'highlight' || mb_strlen($note) > 2000) {
+            return null;
+        }
+
+        $annotation->update(['note' => $note === '' ? null : $note]);
+
+        return $annotation->toReader();
+    }
+
+    /**
+     * Removes one of the reader's bookmarks or highlights in this book.
+     */
+    #[Renderless]
+    public function removeAnnotation(int $id): bool
+    {
+        return (bool) $this->ownAnnotation($id)?->delete();
+    }
+
+    /**
+     * The book, when the signed-in reader may still open it and it is one foliate reads (only a CFI places a mark): a guest keeps no marks.
+     */
+    private function annotatable(): ContentSource
+    {
+        abort_if(auth()->guest(), 403);
+
+        $source = $this->readable();
+
+        abort_unless($this->engine === 'epub', 404);
+
+        return $source;
+    }
+
+    private function ownAnnotation(int $id): ?ReaderAnnotation
+    {
+        $source = $this->annotatable();
+
+        return ReaderAnnotation::query()->where('user_id', auth()->id())->where('content_source_id', $source->id)->find($id);
+    }
+
+    /**
+     * The signed-in reader's bookmarks and highlights in this book, in reading order. A guest, a PDF and a comic have none.
+     *
+     * @return list<array<string, mixed>>
+     */
+    #[Computed]
+    public function annotations(): array
+    {
+        if (auth()->guest() || $this->engine !== 'epub') {
+            return [];
+        }
+
+        return ReaderAnnotation::query()
+            ->where('user_id', auth()->id())
+            ->where('content_source_id', $this->sourceId)
+            ->orderBy('percent')
+            ->orderBy('id')
+            ->limit(self::MAX_ANNOTATIONS)
+            ->get()
+            ->map(fn (ReaderAnnotation $annotation): array => $annotation->toReader())
+            ->all();
     }
 
     /**
@@ -232,6 +363,8 @@ new #[Layout('layouts::reader')] class extends Component {
     $backUrl = route('stories.show', $media->slug);
     $paged = in_array($engine, ['epub', 'pages'], true);
     $guest = auth()->guest();
+    // Bookmarks, highlights and notes: a signed-in reader in a book (only a CFI places a mark).
+    $canMark = ! $guest && $engine === 'epub';
     $pageCount = in_array($engine, ['pages', 'webtoon'], true) ? $this->pageCount : null;
     $page = (int) ($resume['locator']['page'] ?? 1);
 
@@ -284,6 +417,8 @@ new #[Layout('layouts::reader')] class extends Component {
         'meta' => (string) $meta,
         'direction' => $direction,
         'mediaId' => $this->mediaId,
+        'canMark' => $canMark,
+        'marks' => $canMark ? $this->annotations : [],
         'strings' => [
             'read' => __(':percent% read', ['percent' => ':percent']),
             'note' => __(':percent% of the book read', ['percent' => ':percent']),
@@ -296,6 +431,20 @@ new #[Layout('layouts::reader')] class extends Component {
             'prevPage' => __('Previous page'),
             'nextCaption' => __('Next'),
             'prevCaption' => __('Previous'),
+            'bookmarkAdded' => __('Bookmark added'),
+            'bookmarkRemoved' => __('Bookmark removed'),
+            'highlighted' => __('Highlighted'),
+            'highlightRemoved' => __('Highlight removed'),
+            'noteSaved' => __('Note saved'),
+            'markFailed' => __('That could not be saved. Check your connection and try again.'),
+            'removeBookmark' => __('Remove the bookmark at :place', ['place' => ':place']),
+            'editNote' => __('Note on the highlight at :place', ['place' => ':place']),
+            'bookmarkedPage' => __('Bookmarked page'),
+            'searching' => __('Searching… :percent%', ['percent' => ':percent']),
+            'noMatches' => __('No matches for “:query”.', ['query' => ':query']),
+            'oneMatch' => __('1 match'),
+            'matches' => __(':count matches', ['count' => ':count']),
+            'capped' => __('The first :count matches. Add a word to narrow it down.', ['count' => ':count']),
         ],
     ];
 @endphp
@@ -304,7 +453,7 @@ new #[Layout('layouts::reader')] class extends Component {
     {{-- Said to screen readers once a move has settled (WCAG 4.1.3); the visible numbers are on the bars. --}}
     <div data-reader="announce" class="sr-only" role="status" aria-live="polite" x-text="announcement"></div>
 
-    <x-reader.toolbar :format="$engine" :title="$media->title" :subtitle="$subtitle" :back-url="$backUrl" :direction="$direction" :page-count="$pageCount" :page="$page" />
+    <x-reader.toolbar :format="$engine" :can-mark="$canMark" :title="$media->title" :subtitle="$subtitle" :back-url="$backUrl" :direction="$direction" :page-count="$pageCount" :page="$page" />
 
     <main id="main" tabindex="-1" aria-label="{{ $media->title }}" @class(['absolute inset-x-0 outline-none', 'inset-y-0' => $engine === 'webtoon', 'top-16 bottom-22' => $engine !== 'webtoon'])>
         {{-- Each value is escaped by hand: the locator is the reader's own text, and an attribute bag only backslashes quotes. --}}
@@ -364,7 +513,78 @@ new #[Layout('layouts::reader')] class extends Component {
         @endforeach
     @endif
 
-    <x-reader.chapter-list :percent="$percent" :format="$engine" />
+    <x-reader.chapter-list :percent="$percent" :format="$engine" :can-mark="$canMark" />
+
+    @if ($canMark)
+        {{-- Over words selected in the book: keep them as a highlight, or with a note. --}}
+        <div
+            data-reader="selection-menu"
+            role="group"
+            aria-label="{{ __('Selected words') }}"
+            x-show="selection && state === 'ready' && panel === null"
+            x-cloak
+            style="display: none"
+            :style="selectionStyle"
+            class="fixed z-45 flex gap-1 rounded-card border border-hairline bg-surface-deep p-1 shadow-overlay"
+        >
+            <button type="button" data-reader="highlight" @click="highlight()" :disabled="saving" class="focus-ring inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control px-3 text-meta font-medium text-ink hover:bg-surface-input disabled:opacity-40">
+                <span aria-hidden="true" class="size-3 rounded-full bg-reader-highlight"></span>{{ __('Highlight') }}
+            </button>
+            <button type="button" data-reader="add-note" @click="highlight(true)" :disabled="saving" class="focus-ring inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control px-3 text-meta font-medium text-ink hover:bg-surface-input disabled:opacity-40">
+                <flux:icon name="pencil-square" variant="outline" class="size-5" />{{ __('Add note') }}
+            </button>
+        </div>
+
+        {{-- A highlight's note: a bottom sheet on a phone, a dialog in the middle on a desktop. Focus starts in the note. --}}
+        <div
+            id="reader-note"
+            data-reader="note"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reader-note-title"
+            x-show="panel === 'note'"
+            x-trap="panel === 'note'"
+            x-cloak
+            style="display: none"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-canvas/60 lg:items-center"
+            @click.self="panel = null"
+        >
+            <form @submit.prevent="saveNote()" class="max-h-[85dvh] w-full overflow-y-auto rounded-t-card border border-b-0 border-hairline bg-surface-card p-6 shadow-overlay lg:w-120 lg:rounded-card lg:border-b">
+                <div aria-hidden="true" class="mx-auto -mt-3 mb-3 h-1 w-10 rounded-full bg-ink-muted/60 lg:hidden"></div>
+
+                <div class="flex items-center justify-between gap-4">
+                    <h2 id="reader-note-title" class="text-section text-ink">{{ __('Note') }}</h2>
+                    <button type="button" @click="panel = null" aria-label="{{ __('Close note') }}" class="focus-ring -me-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-control text-ink hover:bg-surface-input">
+                        <flux:icon name="x-mark" variant="outline" class="size-6" />
+                    </button>
+                </div>
+
+                <blockquote class="mt-3 line-clamp-4 text-body text-ink-subtle"><span class="box-decoration-clone rounded-sm bg-reader-highlight/25 px-0.5 text-ink" x-text="editing?.excerpt"></span></blockquote>
+
+                <label for="reader-note-text" class="mt-5 mb-2 block text-meta text-ink-subtle">{{ __('Your note') }}</label>
+                <textarea
+                    id="reader-note-text"
+                    data-reader="note-text"
+                    x-model="draft"
+                    maxlength="2000"
+                    rows="5"
+                    autofocus
+                    aria-describedby="reader-note-count"
+                    class="focus-ring block w-full resize-y rounded-control border border-border-input bg-surface-input p-3 text-body text-ink"
+                ></textarea>
+                <p id="reader-note-count" class="mt-1 text-end text-legal text-ink-subtle"><span x-text="draft.length">0</span> / 2,000</p>
+
+                <div class="mt-4 flex flex-wrap items-center gap-3">
+                    <x-cta variant="light" type="submit" icon="check" data-reader="save-note" x-bind:disabled="saving">{{ __('Save note') }}</x-cta>
+                    <x-cta variant="outline" type="button" @click="panel = null">{{ __('Cancel') }}</x-cta>
+                    <button type="button" data-reader="remove-highlight" @click="removeEditing()" class="focus-ring ms-auto inline-flex min-h-11 items-center rounded-control px-2 text-meta font-medium text-ink-subtle hover:bg-surface-input hover:text-ink">{{ __('Remove highlight') }}</button>
+                </div>
+            </form>
+        </div>
+
+        {{-- A mark that could not be saved says so where the reader is looking; the live region says it too. --}}
+        <p data-reader="notice" x-show="notice !== ''" x-text="notice" x-cloak style="display: none" class="fixed top-20 left-1/2 z-60 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-card border border-hairline bg-surface-card px-4 py-3 text-meta text-ink shadow-overlay"></p>
+    @endif
 
     @if ($engine === 'epub')
         <x-reader.settings-panel variant="book" />

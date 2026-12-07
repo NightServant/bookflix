@@ -297,7 +297,7 @@ return [
         'operator_name' => env('BOOKFLIX_LEGAL_OPERATOR') ?: null,
         'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL') ?: 'bookflixadmin@gmail.com',
         'hosting_provider' => env('BOOKFLIX_LEGAL_HOSTING') ?: null,
-        'updated_at' => '2026-12-04',
+        'updated_at' => '2026-12-07',
 
         'collected' => [
             [
@@ -335,10 +335,10 @@ return [
             [
                 'key' => 'reading',
                 'title' => 'Reading activity',
-                'what' => 'Where you are in each book, your reading sessions (when, for how long, how far), and with Personalization on, the stories you open and save.',
-                'why' => 'To take you back to your page, show your reading history and, with Personalization on, suggest what to read next.',
-                'kept' => 'Reading progress and history stay until the account is deleted. Activity is deleted after :interaction_days days. Turning Personalization off stops new activity from being recorded.',
-                'tables' => ['reading_progress', 'reading_history', 'user_interactions'],
+                'what' => 'Where you are in each book, your bookmarks and highlights with their notes, your reading sessions (when, for how long, how far), and with Personalization on, the stories you open and save.',
+                'why' => 'To take you back to your page and to your bookmarks and notes, show your reading history and, with Personalization on, suggest what to read next.',
+                'kept' => 'Reading progress and history stay until the account is deleted, and bookmarks and notes until you remove them or the account is deleted. Activity is deleted after :interaction_days days. Turning Personalization off stops new activity from being recorded.',
+                'tables' => ['reading_progress', 'reading_history', 'reader_annotations', 'user_interactions'],
             ],
             [
                 'key' => 'searches',

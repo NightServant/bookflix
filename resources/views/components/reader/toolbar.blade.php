@@ -1,4 +1,4 @@
-@props(['format', 'title', 'subtitle' => null, 'backUrl', 'direction' => 'ltr', 'pageCount' => null, 'page' => 1])
+@props(['format', 'canMark' => false, 'title', 'subtitle' => null, 'backUrl', 'direction' => 'ltr', 'pageCount' => null, 'page' => 1])
 
 @php
     // `format` is the engine: epub, pdf, pages (a comic paged) or webtoon (one vertical strip).
@@ -75,6 +75,36 @@
             @endif
         @endif
 
+        @if ($format === 'epub')
+            {{-- Search in the book: the sheet's Search tab. On a phone it is a tab of the Contents sheet only, so the bar keeps room for the title. --}}
+            <button
+                type="button"
+                data-reader="search-button"
+                aria-label="{{ __('Search in this book') }}"
+                aria-haspopup="dialog"
+                aria-controls="reader-contents"
+                @click="openSheet('search', $el)"
+                class="{{ $iconButton }} max-sm:hidden"
+            ><flux:icon name="magnifying-glass" variant="outline" class="size-6" /></button>
+        @endif
+
+        @if ($canMark)
+            {{-- Keeps the page on screen, or takes its bookmark away: pressed while the page has one. --}}
+            <button
+                type="button"
+                data-reader="bookmark-button"
+                aria-label="{{ __('Bookmark this page') }}"
+                aria-pressed="false"
+                :aria-pressed="page.bookmark !== null"
+                :disabled="!page.cfi || saving"
+                @click="toggleBookmark()"
+                class="{{ $iconButton }} disabled:opacity-40"
+            >
+                <flux:icon x-show="page.bookmark === null" name="bookmark" variant="outline" class="size-6" />
+                <flux:icon x-show="page.bookmark !== null" style="display: none" name="bookmark" variant="solid" class="size-6 text-reader-highlight" />
+            </button>
+        @endif
+
         {{-- Contents: the book's chapters. On a phone every format has the button (the signed-off phone frames), on a desktop an EPUB does, and a PDF when it has an outline. --}}
         <button
             type="button"
@@ -85,7 +115,7 @@
             aria-controls="reader-contents"
             aria-expanded="false"
             :aria-expanded="panel === 'contents'"
-            @click="panel === 'contents' ? (panel = null) : open('contents', $el)"
+            @click="panel === 'contents' ? (panel = null) : openSheet('contents', $el)"
             x-show="hasContents"
             @if ($format === 'pdf') style="display: none" @endif
             @class([$iconButton, 'lg:hidden' => ! in_array($format, ['epub', 'pdf'], true)])
