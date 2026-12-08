@@ -9,6 +9,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 #[Signature('bookflix:make-admin {email : The email address of the new admin} {--name=Bookflix Admin : The name shown for the account}')]
 #[Description('Create a new admin account with a generated password, printed once')]
@@ -48,7 +49,8 @@ class MakeAdmin extends Command
         });
 
         $this->info("Admin created for {$email}.");
-        $this->line("Password: {$password}");
+        // Escaped: the console reads `\<` and `</>` as markup, and a password containing them would print with characters missing.
+        $this->line('Password: '.OutputFormatter::escape($password));
         $this->warn('Store this password now: it is shown only once. Change it after the first sign-in.');
 
         return self::SUCCESS;
