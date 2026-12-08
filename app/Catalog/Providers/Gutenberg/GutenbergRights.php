@@ -11,9 +11,12 @@ use SimpleXMLElement;
  */
 final class GutenbergRights
 {
+    /**
+     * The record on Gutenberg's official mirror: its robot policy keeps automated requests off www.gutenberg.org.
+     */
     public static function url(string $id): string
     {
-        return "https://www.gutenberg.org/cache/epub/{$id}/pg{$id}.rdf";
+        return config()->string('bookflix.providers.gutenberg.epub_mirror')."/{$id}/pg{$id}.rdf";
     }
 
     /**

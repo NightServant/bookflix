@@ -18,8 +18,10 @@ use Illuminate\Support\Facades\Storage;
  * refusal leaves the source failed with a short reason and nothing on the disk.
  */
 
-const EPUB_URL = 'https://www.gutenberg.org/cache/epub/84/pg84-images-3.epub';
-const RDF_URL = 'https://www.gutenberg.org/cache/epub/84/pg84.rdf';
+// A source keeps Gutenberg's own address; the file and the rights record are fetched from the same book folder on its official EPUB mirror.
+const STORED_URL = 'https://www.gutenberg.org/cache/epub/84/pg84-images-3.epub';
+const EPUB_URL = 'https://mirror.cs.odu.edu/gutenberg-epub/84/pg84-images-3.epub';
+const RDF_URL = 'https://mirror.cs.odu.edu/gutenberg-epub/84/pg84.rdf';
 
 beforeEach(function () {
     Storage::fake(ContentSource::disk());
@@ -49,7 +51,7 @@ function rdf(string $rights): string
 
 function pdSource(array $attributes = []): ContentSource
 {
-    return ContentSource::factory()->verified()->create(['external_key' => 'gutenberg:84', 'url' => EPUB_URL, ...$attributes]);
+    return ContentSource::factory()->verified()->create(['external_key' => 'gutenberg:84', 'url' => STORED_URL, ...$attributes]);
 }
 
 function fetchTempFiles(): array
@@ -91,6 +93,16 @@ test('a copyrighted gutenberg book is failed before any download', function () {
 test('a host outside the provider is refused without any request', function () {
     Http::fake();
     $source = pdSource(['url' => 'https://evil.example.com/book.epub']);
+
+    (new FetchContentFile($source->id))->handle();
+
+    expect($source->refresh()->status)->toBe(ContentStatus::Failed)->and($source->failure_reason)->toContain('address');
+    Http::assertNothingSent();
+});
+
+test('a gutenberg address outside its epub folders is refused without any request', function () {
+    Http::fake();
+    $source = pdSource(['url' => 'https://www.gutenberg.org/files/84/84-0.txt']);
 
     (new FetchContentFile($source->id))->handle();
 
@@ -188,7 +200,7 @@ test('a ready source whose file is present is left alone', function () {
 
 test('an unverified source is left alone', function () {
     Http::fake();
-    $source = ContentSource::factory()->create(['external_key' => 'gutenberg:84', 'url' => EPUB_URL]);
+    $source = ContentSource::factory()->create(['external_key' => 'gutenberg:84', 'url' => STORED_URL]);
 
     (new FetchContentFile($source->id))->handle();
 
@@ -197,7 +209,7 @@ test('an unverified source is left alone', function () {
 });
 
 test('temporary files are removed whatever the outcome', function () {
-    Http::fake([RDF_URL => Http::response(rdf('Public domain in the USA.')), 'https://www.gutenberg.org/cache/epub/85/pg85.rdf' => Http::response(rdf('Public domain in the USA.')), EPUB_URL => Http::response(epubBytes()), 'https://www.gutenberg.org/cache/epub/85/*' => Http::response('<html></html>')]);
+    Http::fake([RDF_URL => Http::response(rdf('Public domain in the USA.')), 'https://mirror.cs.odu.edu/gutenberg-epub/85/pg85.rdf' => Http::response(rdf('Public domain in the USA.')), EPUB_URL => Http::response(epubBytes()), 'https://mirror.cs.odu.edu/gutenberg-epub/85/*' => Http::response('<html></html>')]);
     $before = fetchTempFiles();
 
     (new FetchContentFile(pdSource()->id))->handle();
@@ -209,11 +221,11 @@ test('temporary files are removed whatever the outcome', function () {
 test('verifying a public domain source queues the fetch, and saving a failed one again retries it', function () {
     Queue::fake();
     $admin = User::factory()->admin()->create();
-    $source = ContentSource::factory()->create(['external_key' => 'gutenberg:84', 'url' => EPUB_URL]);
+    $source = ContentSource::factory()->create(['external_key' => 'gutenberg:84', 'url' => STORED_URL]);
 
     app(VerifyContentSource::class)->handle($source, $admin, 'Public domain in the USA', null);
     Queue::assertPushed(FetchContentFile::class, 1);
-    Queue::assertPushedOn('ingestion', FetchContentFile::class);
+    Queue::assertPushedOn('downloads', FetchContentFile::class);
 
     $source->forceFill(['status' => ContentStatus::Failed, 'failure_reason' => 'The file is not an EPUB.'])->save();
     Cache::lock('laravel_unique_job:'.FetchContentFile::class.':'.$source->id)->forceRelease(); // what a finished job would have released
@@ -225,8 +237,18 @@ test('verifying a ready source or one without an address queues nothing', functi
     Queue::fake();
     $admin = User::factory()->admin()->create();
 
-    app(VerifyContentSource::class)->handle(ContentSource::factory()->ready()->create(['url' => EPUB_URL]), $admin, 'Public domain', null);
+    app(VerifyContentSource::class)->handle(ContentSource::factory()->ready()->create(['url' => STORED_URL]), $admin, 'Public domain', null);
     app(VerifyContentSource::class)->handle(ContentSource::factory()->create(), $admin, 'Public domain', null);
 
     Queue::assertNothingPushed();
+});
+
+test('a gutenberg book is read from the official mirror and never from www.gutenberg.org', function () {
+    Http::fake([RDF_URL => Http::response(rdf('Public domain in the USA.')), EPUB_URL => Http::response(epubBytes())]);
+
+    (new FetchContentFile(pdSource()->id))->handle();
+
+    Http::assertSent(fn (Request $request) => $request->url() === RDF_URL);
+    Http::assertSent(fn (Request $request) => $request->url() === EPUB_URL);
+    Http::assertNotSent(fn (Request $request) => parse_url($request->url(), PHP_URL_HOST) === 'www.gutenberg.org');
 });
