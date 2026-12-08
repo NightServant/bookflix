@@ -18,10 +18,10 @@ use Illuminate\Support\Facades\Storage;
  * refusal leaves the source failed with a short reason and nothing on the disk.
  */
 
-// A source keeps Gutenberg's own address; the file and the rights record are fetched from its official mirror.
+// A source keeps Gutenberg's own address; the file and the rights record are fetched from the same book folder on its official EPUB mirror.
 const STORED_URL = 'https://www.gutenberg.org/cache/epub/84/pg84-images-3.epub';
-const EPUB_URL = 'https://gutenberg.pglaf.org/cache/epub/84/pg84-images-3.epub';
-const RDF_URL = 'https://gutenberg.pglaf.org/cache/epub/84/pg84.rdf';
+const EPUB_URL = 'https://mirror.cs.odu.edu/gutenberg-epub/84/pg84-images-3.epub';
+const RDF_URL = 'https://mirror.cs.odu.edu/gutenberg-epub/84/pg84.rdf';
 
 beforeEach(function () {
     Storage::fake(ContentSource::disk());
@@ -93,6 +93,16 @@ test('a copyrighted gutenberg book is failed before any download', function () {
 test('a host outside the provider is refused without any request', function () {
     Http::fake();
     $source = pdSource(['url' => 'https://evil.example.com/book.epub']);
+
+    (new FetchContentFile($source->id))->handle();
+
+    expect($source->refresh()->status)->toBe(ContentStatus::Failed)->and($source->failure_reason)->toContain('address');
+    Http::assertNothingSent();
+});
+
+test('a gutenberg address outside its epub folders is refused without any request', function () {
+    Http::fake();
+    $source = pdSource(['url' => 'https://www.gutenberg.org/files/84/84-0.txt']);
 
     (new FetchContentFile($source->id))->handle();
 
@@ -199,7 +209,7 @@ test('an unverified source is left alone', function () {
 });
 
 test('temporary files are removed whatever the outcome', function () {
-    Http::fake([RDF_URL => Http::response(rdf('Public domain in the USA.')), 'https://gutenberg.pglaf.org/cache/epub/85/pg85.rdf' => Http::response(rdf('Public domain in the USA.')), EPUB_URL => Http::response(epubBytes()), 'https://gutenberg.pglaf.org/cache/epub/85/*' => Http::response('<html></html>')]);
+    Http::fake([RDF_URL => Http::response(rdf('Public domain in the USA.')), 'https://mirror.cs.odu.edu/gutenberg-epub/85/pg85.rdf' => Http::response(rdf('Public domain in the USA.')), EPUB_URL => Http::response(epubBytes()), 'https://mirror.cs.odu.edu/gutenberg-epub/85/*' => Http::response('<html></html>')]);
     $before = fetchTempFiles();
 
     (new FetchContentFile(pdSource()->id))->handle();

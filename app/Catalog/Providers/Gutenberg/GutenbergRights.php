@@ -16,7 +16,7 @@ final class GutenbergRights
      */
     public static function url(string $id): string
     {
-        return config()->string('bookflix.providers.gutenberg.mirror')."/cache/epub/{$id}/pg{$id}.rdf";
+        return config()->string('bookflix.providers.gutenberg.epub_mirror')."/{$id}/pg{$id}.rdf";
     }
 
     /**

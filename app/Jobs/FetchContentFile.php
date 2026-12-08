@@ -188,9 +188,13 @@ class FetchContentFile implements ShouldBeUnique, ShouldQueue
             throw new ContentFetchRefused(__('The file is not at an address this provider owns.'));
         }
 
-        // The same path on Gutenberg's official mirror: its robot policy keeps automated downloads off www.gutenberg.org.
+        // The same book folder on Gutenberg's official EPUB mirror: its robot policy keeps automated downloads off www.gutenberg.org.
         if ($provider === 'gutenberg') {
-            return config()->string('bookflix.providers.gutenberg.mirror').($parts['path'] ?? '').(isset($parts['query']) ? '?'.$parts['query'] : '');
+            if (preg_match('#^/cache/epub/(\d+)/([^/]+)$#', (string) ($parts['path'] ?? ''), $match) !== 1) {
+                throw new ContentFetchRefused(__('The file is not at an address this provider owns.'));
+            }
+
+            return config()->string('bookflix.providers.gutenberg.epub_mirror')."/{$match[1]}/{$match[2]}";
         }
 
         return $url;

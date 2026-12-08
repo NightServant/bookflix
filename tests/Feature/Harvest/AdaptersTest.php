@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 // Rights records come from Gutenberg's official mirror (its robot policy keeps automated requests off www.gutenberg.org).
-const HARVEST_RDF_URL = 'https://gutenberg.pglaf.org/cache/epub/84/pg84.rdf';
+const HARVEST_RDF_URL = 'https://mirror.cs.odu.edu/gutenberg-epub/84/pg84.rdf';
 
 beforeEach(function () {
     Storage::fake('local');
