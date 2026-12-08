@@ -126,8 +126,8 @@ test('the search, the role and the status narrow the accounts together, with the
     User::factory()->count(12)->sequence(fn ($sequence) => ['name' => 'Ada '.$sequence->index])->create();
     User::factory()->deactivated()->create(['name' => 'Ada Gone']);
     User::factory()->admin()->create(['name' => 'Ada Admin']);
-    User::factory()->create(['name' => 'Bea']);
-    $this->actingAs(User::factory()->admin()->create(['name' => 'Root']));
+    User::factory()->create(['name' => 'Bea', 'email' => 'bea@example.test']);
+    $this->actingAs(User::factory()->admin()->create(['name' => 'Root', 'email' => 'root@example.test']));
 
     $users = fn (array $query) => Livewire::withQueryParams($query)->test('pages::admin.users.index')->instance()->users;
 
