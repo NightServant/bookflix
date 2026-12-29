@@ -23,6 +23,7 @@ use Illuminate\Database\Query\JoinClause;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -93,6 +94,15 @@ new class extends Component {
             ->orderByDesc('updated_at')->orderByDesc('id')
             ->limit(50)
             ->get();
+    }
+
+    /**
+     * Something else on the page put the story in the library (following it on a platform): read the entry again.
+     */
+    #[On('library-changed')]
+    public function refreshEntry(): void
+    {
+        unset($this->entry);
     }
 
     public function add(): void

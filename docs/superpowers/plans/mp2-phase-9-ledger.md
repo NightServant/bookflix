@@ -28,6 +28,7 @@ Plan: `mp2-phase-9-platforms-licensing.md`. Branch `mp2-phase-9-platforms-licens
 P9-R1 to P9-R11 are in the plan, with their costs. Rulings made while building follow, numbered on.
 
 - **P9-R12: migrations are named with the date they were written** (`2026_12_29_...`), not the plan's `2026_11_27_...`. Migrations dated up to 2026-12-06 have already run on `main`; a new one that sorts before them runs out of order on a fresh database. Cost if wrong: none, the names carry no meaning.
+- **P9-R13: a merge of duplicate stories moves `platform_links` and `user_follows` with the story.** The plan does not mention merges; without this a reader's follow and progress would stay on a deleted row. One row per platform (and reader) survives, and a follow keeps the further of the two episodes. Cost if wrong: low.
 
 ## Platform research (P9 Task 9.1, step 3e)
 
@@ -53,5 +54,9 @@ Nothing here was read from a platform's page: the owner supplies each fact, and 
 
 | Task | Commit | Result |
 |---|---|---|
+| 9.1 Schema and registry | `75a8a37` | DONE: tables `platform_links` and `user_follows`, Laravel's `notifications`, columns `profiles.country` and `profiles.email_new_episodes` (default false). Models `PlatformLink` (`episodeUrl()`) and `UserFollow` (`link()`, `nextEpisode()`) with factories. `config('bookflix.platforms')` lists the 13 platforms, every one `confirmed => false`, hosts under a `TODO(owner)`. `PlatformRegistry` adds `keyFor(url)` to the plan's methods. Research table above, every row pending. |
 
 ### Task notes
+
+
+- **9.1** `matches()` also refuses an address with a user part (`https://webtoons.com@evil.example/`). The host lists are what is generally known, not read from any page; two are wider than the platform itself (`viz.com` for Shonen Jump, `marvel.com` for Marvel Unlimited), which matters only once the owner confirms them. The privacy inventory gained a "Followed series" group, because `DataInventoryTest` names any table that points at an account.

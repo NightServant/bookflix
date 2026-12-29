@@ -7,6 +7,7 @@ use App\Enums\ContentFormat;
 use App\Models\ContentSource;
 use App\Models\Media;
 use App\Models\User;
+use App\Platforms\PlatformRegistry;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -20,7 +21,7 @@ class SourceChooser
     /** The formats the reader can open, best first. */
     private const FORMATS = [ContentFormat::Epub, ContentFormat::Mobi, ContentFormat::Fb2, ContentFormat::Pdf, ContentFormat::Cbz];
 
-    public function __construct(private readonly ContentAccessGate $gate) {}
+    public function __construct(private readonly ContentAccessGate $gate, private readonly PlatformRegistry $platforms) {}
 
     public function for(?User $user, Media $media, ?int $requested = null): ?ContentSource
     {
@@ -73,28 +74,22 @@ class SourceChooser
     }
 
     /**
-     * The verified links to read the story elsewhere. Bookflix never streams these, so the gate has nothing to say: an admin verified each one, and only a web address is ever linked.
-     *
-     * @return Collection<int, ContentSource>
-     */
-    public function links(Media $media): Collection
-    {
-        return $this->linksFrom(ContentSource::query()->where('media_id', $media->id)->where('access_type', AccessType::ExternalLink->value)->get());
-    }
-
-    /**
-     * The same links picked from sources already loaded for the story.
+     * The verified links to read the story elsewhere, from sources already loaded for it. Bookflix never streams these, so the gate has nothing to
+     * say: an admin verified each one, and only a web address is ever linked. `$shown` are the platform keys the page already shows a
+     * `platform_links` row for: the older row for one of those is left out (P9-R3), and any other stays.
      *
      * @param  Collection<int, ContentSource>  $sources
+     * @param  list<string>  $shown
      * @return Collection<int, ContentSource>
      */
-    public function linksFrom(Collection $sources): Collection
+    public function linksFrom(Collection $sources, array $shown = []): Collection
     {
         return $sources
             ->filter(fn (ContentSource $source): bool => $source->access_type === AccessType::ExternalLink
                 && $source->url !== null
                 && $source->isVerified()
-                && in_array(parse_url((string) $source->url, PHP_URL_SCHEME), ['http', 'https'], true))
+                && in_array(parse_url((string) $source->url, PHP_URL_SCHEME), ['http', 'https'], true)
+                && ! in_array($this->platforms->keyFor((string) $source->url), $shown, true))
             ->sortBy('id')
             ->values();
     }

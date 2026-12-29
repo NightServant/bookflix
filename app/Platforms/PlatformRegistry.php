@@ -2,6 +2,9 @@
 
 namespace App\Platforms;
 
+use App\Models\PlatformLink;
+use Illuminate\Database\Eloquent\Collection;
+
 /**
  * The official platforms Bookflix knows (`config('bookflix.platforms')`). Every page, job and notice that names a platform or links to one asks here
  * first: a platform is shown to readers only while it is `confirmed`, whatever rows the database holds. Config is read on each call.
@@ -68,6 +71,22 @@ class PlatformRegistry
         }
 
         return false;
+    }
+
+    /**
+     * The story's links a page may show: on a confirmed platform and on one of its hosts, in the registry's order.
+     *
+     * @param  Collection<int, PlatformLink>  $links
+     * @return Collection<int, PlatformLink>
+     */
+    public function visible(Collection $links): Collection
+    {
+        $order = array_flip(array_keys($this->confirmed()));
+
+        return $links
+            ->filter(fn (PlatformLink $link): bool => isset($order[$link->platform]) && $this->matches($link->platform, $link->series_url))
+            ->sortBy(fn (PlatformLink $link): int => $order[$link->platform])
+            ->values();
     }
 
     /**
