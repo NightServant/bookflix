@@ -1,0 +1,57 @@
+# Masterplan 2, Phase 9 ledger: official platforms and creator licensing
+
+Plan: `mp2-phase-9-platforms-licensing.md`. Branch `mp2-phase-9-platforms-licensing`, from `main` at `3776f2c` (Phase 8, PR #52), so nothing is stacked. Append-only. Built without subagents (owner rule), so the plan's subagent instructions do not apply.
+
+## Session setup (cloud container, 2026-12-29)
+
+- **PHP.** The container shipped PHP 8.3.6 and the lock needs 8.4 (Symfony 8), so PHP 8.4.28 came from the ondrej/php PPA with the extensions CI uses (no `redis`: the tests run on array and sync drivers).
+- **Postgres.** 17 with `postgresql-17-pgvector` from PGDG, CI's version. Besides the databases CI uses, the suite has numbered copies so that parts of it can run at the same time, each worker on its own pair (never two runs on one database).
+- **Browser tests.** Playwright 1.64.1 asks for Chromium build 1248 and the container has 1243 preinstalled; a symlink directory outside the repository points one at the other. Nothing was downloaded.
+- **`.env`.** A verbatim copy of `.env.example`, gitignored, with `APP_KEY` left empty. Commands get a throwaway `APP_KEY` from the process environment.
+- **Baseline suite on `main`:** 4,450 passed, 0 failed (Unit and Feature). `tests/Browser/AdminShellTest.php`: 5 passed.
+
+## Baseline re-check (2026-12-29, on `3776f2c`)
+
+| Step | Found |
+|---|---|
+| 1 `external_link` readers | `AccessType`, `ContentAccessGate` (31, 57: never streamed), `SourceChooser` (82, 94) and the admin Reading files page (431). `where-to-read.blade.php` renders what `SourceChooser::linksFrom()` returns. Still the only readers. |
+| 2 Gate, upload, chooser | `ContentAccessGate::allows(?User, ContentSource)` already takes a guest (Phase 7), who gets verified public-domain files only through `allowsGuest()`. `UploadContentSource::detect()` is still private. `SourceChooser` has `for`, `fromLoaded`, `readable`, `links`, `linksFrom`. |
+| 3 Routes | `publish`, `admin.applications` and `admin.licenses` are free. `settings.edit`, `legal.privacy` and `legal.terms` exist. |
+| 4 Crisis region | `App\Ai\Safety\CrisisResources::regionFor(?Request $request = null): string` at line 17, from the browser language only, `default` when it has no entry. |
+| 5 Settings page | `resources/views/pages/settings/⚡index.blade.php` embeds one Livewire component per section (`⚡profile`, `⚡preferences`, `⚡privacy`, `⚡security`) inside `x-settings.section`. |
+| 6 Work queue | `WorkQueueItem(string $area, string $severity, string $label, int $count, ?CarbonInterface $oldestAt, string $status, string $ctaLabel, string $ctaUrl)`. Pages use `App\Livewire\AdminTablePage` (which uses the `AdminTable` trait); `x-admin.tabs` is driven by `config('bookflix.admin_navigation')`. |
+| 7 Missing schema | No `notifications` table; no `country` or `email_new_episodes` on `profiles`. |
+| 8 Continue Reading tile | `resources/views/pages/home/⚡index.blade.php:306-310`. |
+
+## Rulings
+
+P9-R1 to P9-R11 are in the plan, with their costs. Rulings made while building follow, numbered on.
+
+- **P9-R12: migrations are named with the date they were written** (`2026_12_29_...`), not the plan's `2026_11_27_...`. Migrations dated up to 2026-12-06 have already run on `main`; a new one that sorts before them runs out of order on a fresh database. Cost if wrong: none, the names carry no meaning.
+
+## Platform research (P9 Task 9.1, step 3e)
+
+Nothing here was read from a platform's page: the owner supplies each fact, and a platform stays hidden until its row is filled and the owner says so. Setting `confirmed` to true is a separate commit after that.
+
+| key | official site (owner supplies) | URL structure of a series page | stable episode URL? (template or none) | terms checked by (initials) / date | official feed or API | decision (confirmed) |
+|---|---|---|---|---|---|---|
+| `webtoon` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `tapas` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `tappytoon` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `lezhin` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `manta` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `manga-plus` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `shonen-jump` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `k-manga` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `comikey` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `globalcomix` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `marvel-unlimited` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `dc-universe-infinite` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+| `kindle-comixology` | pending owner | pending owner | pending owner | pending owner | pending owner | false |
+
+## Tasks
+
+| Task | Commit | Result |
+|---|---|---|
+
+### Task notes
