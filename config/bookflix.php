@@ -85,6 +85,40 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Official Platforms
+    |--------------------------------------------------------------------------
+    |
+    | Where a story is published officially (App\Platforms\PlatformRegistry). A
+    | platform is shown to readers only when `confirmed` is true; until then no
+    | page, notice or email names it, whatever `platform_links` holds. Turning one
+    | on needs its row in the Phase 9 ledger filled in by the owner first.
+    |
+    | `url_patterns` are the platform's own hosts (a subdomain counts): a link on
+    | any other host is never rendered. `feed_url_template` is an official feed
+    | with `{series}` for the series, and stays null until one is confirmed; new
+    | episodes are never read from a platform's pages.
+    |
+    */
+
+    // TODO(owner): host list unverified until the research step in the ledger (docs/superpowers/plans/mp2-phase-9-ledger.md).
+    'platforms' => [
+        'webtoon' => ['name' => 'Webtoon', 'confirmed' => false, 'url_patterns' => ['webtoons.com'], 'feed_url_template' => null],
+        'tapas' => ['name' => 'Tapas', 'confirmed' => false, 'url_patterns' => ['tapas.io'], 'feed_url_template' => null],
+        'tappytoon' => ['name' => 'Tappytoon', 'confirmed' => false, 'url_patterns' => ['tappytoon.com'], 'feed_url_template' => null],
+        'lezhin' => ['name' => 'Lezhin', 'confirmed' => false, 'url_patterns' => ['lezhin.com', 'lezhinus.com'], 'feed_url_template' => null],
+        'manta' => ['name' => 'Manta', 'confirmed' => false, 'url_patterns' => ['manta.net'], 'feed_url_template' => null],
+        'manga-plus' => ['name' => 'MANGA Plus', 'confirmed' => false, 'url_patterns' => ['mangaplus.shueisha.co.jp'], 'feed_url_template' => null],
+        'shonen-jump' => ['name' => 'Shonen Jump', 'confirmed' => false, 'url_patterns' => ['viz.com'], 'feed_url_template' => null],
+        'k-manga' => ['name' => 'K Manga', 'confirmed' => false, 'url_patterns' => ['kmanga.kodansha.com'], 'feed_url_template' => null],
+        'comikey' => ['name' => 'Comikey', 'confirmed' => false, 'url_patterns' => ['comikey.com'], 'feed_url_template' => null],
+        'globalcomix' => ['name' => 'GlobalComix', 'confirmed' => false, 'url_patterns' => ['globalcomix.com'], 'feed_url_template' => null],
+        'marvel-unlimited' => ['name' => 'Marvel Unlimited', 'confirmed' => false, 'url_patterns' => ['marvel.com'], 'feed_url_template' => null],
+        'dc-universe-infinite' => ['name' => 'DC Universe Infinite', 'confirmed' => false, 'url_patterns' => ['dcuniverseinfinite.com'], 'feed_url_template' => null],
+        'kindle-comixology' => ['name' => 'Kindle / comiXology', 'confirmed' => false, 'url_patterns' => ['comixology.com', 'read.amazon.com'], 'feed_url_template' => null],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Admin Navigation
     |--------------------------------------------------------------------------
     |
@@ -339,6 +373,14 @@ return [
                 'why' => 'To take you back to your page, show your reading history and, with Personalization on, suggest what to read next.',
                 'kept' => 'Reading progress and history stay until the account is deleted. Activity is deleted after :interaction_days days. Turning Personalization off stops new activity from being recorded.',
                 'tables' => ['reading_progress', 'reading_history', 'user_interactions'],
+            ],
+            [
+                'key' => 'follows',
+                'title' => 'Followed series',
+                'what' => 'The series you follow on an official platform, the last episode you told us you finished, the episode you last opened from here, and whether to notify you.',
+                'why' => 'To take you to the next episode and tell you when a new one is out.',
+                'kept' => 'Until you unfollow the series or the account is deleted.',
+                'tables' => ['user_follows'],
             ],
             [
                 'key' => 'searches',

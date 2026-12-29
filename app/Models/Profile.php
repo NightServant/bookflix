@@ -24,6 +24,8 @@ use Illuminate\Support\Carbon;
  * @property bool $show_mature The reader asked to see mature and adult titles; counts only with `adult_confirmed_at` (see App\Access\MatureAccess).
  * @property Carbon|null $adult_confirmed_at When the reader confirmed they are 18 or older.
  * @property Carbon|null $onboarded_at
+ * @property string|null $country ISO 3166-1 alpha-2, chosen in Settings (D2-21); null counts as unknown, which only worldwide licences cover.
+ * @property bool $email_new_episodes Opt-in: an email when a followed series has a new episode.
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -38,6 +40,8 @@ use Illuminate\Support\Carbon;
     'show_mature',
     'adult_confirmed_at',
     'onboarded_at',
+    'country',
+    'email_new_episodes',
 ])]
 class Profile extends Model
 {
@@ -71,6 +75,7 @@ class Profile extends Model
             'show_mature' => 'boolean',
             'adult_confirmed_at' => 'datetime',
             'onboarded_at' => 'datetime',
+            'email_new_episodes' => 'boolean',
         ];
     }
 
