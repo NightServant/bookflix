@@ -351,6 +351,9 @@ new #[Title('Library')] class extends Component {
     </header>
 
     <div class="px-gutter">
+        {{-- "Did you finish Episode n?" for the series the reader opened on a platform and has not answered for (P9-R5). --}}
+        <livewire:platform-follow :media="null" />
+
         @if ($tools)
             <nav aria-label="{{ __('Status') }}" class="mt-8">
                 <ul class="flex flex-wrap gap-2">

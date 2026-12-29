@@ -7,26 +7,34 @@ use App\Models\Media;
 use App\Models\PlatformLink;
 use App\Models\User;
 use App\Models\UserFollow;
+use App\Platforms\FollowProgress;
 use App\Platforms\PlatformRegistry;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
  * Following a story on the official platforms it is published on: follow or unfollow it, and "Continue on Webtoon, Episode 43", which opens that
- * episode in a new tab (the series page, with a note, when the platform has no usable episode address). Only confirmed platforms are shown or acted
- * on (PlatformRegistry), and every action works on the signed-in reader's own follow and nothing else. The story page is public, so each action
- * checks its caller; a guest or an admin gets nothing.
+ * episode in a new tab (the series page, with a note, when the platform has no usable episode address). Afterwards it asks once "Did you finish
+ * Episode 43?" (P9-R5): on a later load, or when the tab is looked at again, never in the answer to the click. With no story (the Library page)
+ * it is only that question, for every series the reader has one open for.
+ *
+ * Only confirmed platforms are shown or acted on (PlatformRegistry), and every action works on the signed-in reader's own follow and nothing else.
+ * The story page is public, so each action checks its caller; a guest or an admin gets nothing.
  */
 new class extends Component {
-    #[Locked]
-    public int $mediaId;
+    /** The most questions asked at once on the Library page; answering one brings the next. */
+    private const PROMPTS = 5;
 
-    public function mount(Media $media): void
+    #[Locked]
+    public ?int $mediaId = null;
+
+    public function mount(?Media $media = null): void
     {
-        $this->mediaId = $media->id;
+        $this->mediaId = $media?->id;
     }
 
     /**
@@ -37,7 +45,7 @@ new class extends Component {
     #[Computed]
     public function links(): Collection
     {
-        return Gate::allows('use-reader-side')
+        return $this->mediaId !== null && Gate::allows('use-reader-side')
             ? app(PlatformRegistry::class)->visible(PlatformLink::query()->where('media_id', $this->mediaId)->get())
             : new Collection;
     }
@@ -51,6 +59,31 @@ new class extends Component {
     public function follows(): Collection
     {
         return auth()->user()?->follows()->where('media_id', $this->mediaId)->get()->keyBy('platform') ?? new Collection;
+    }
+
+    /**
+     * The reader's follows with an episode opened and not answered for, the latest first: of this story, or of any story they may see.
+     *
+     * @return Collection<int, UserFollow>
+     */
+    #[Computed]
+    public function pendingFollows(): Collection
+    {
+        $confirmed = array_keys(app(PlatformRegistry::class)->confirmed());
+
+        if ($confirmed === [] || ! Gate::allows('use-reader-side')) {
+            return new Collection;
+        }
+
+        return auth()->user()->follows()
+            ->whereNotNull('opened_at')->whereNotNull('opened_episode')
+            ->whereIn('platform', $confirmed)
+            ->when($this->mediaId !== null, fn ($follows) => $follows->where('media_id', $this->mediaId))
+            ->whereHas('media', fn ($media) => $media->unmerged()->visibleTo(auth()->user()))
+            ->with('media')
+            ->latest('opened_at')->latest('id')
+            ->limit(self::PROMPTS)
+            ->get();
     }
 
     /**
@@ -110,13 +143,55 @@ new class extends Component {
     }
 
     /**
-     * The "Continue on" link was used. The browser opens it in a new tab by itself.
+     * The "Continue on" link was used; the browser opens it in a new tab by itself. Nothing is drawn again: this very tab must not ask yet.
      */
     public function opened(string $platform): void
     {
-        $this->reader()->follows()->where('media_id', $this->mediaId)->where('platform', $platform)->firstOrFail();
+        $follow = $this->reader()->follows()->where('media_id', $this->mediaId)->where('platform', $platform)->firstOrFail();
+
+        app(FollowProgress::class)->opened($follow);
 
         $this->skipRender();
+    }
+
+    /**
+     * The answer to "Did you finish Episode n?".
+     */
+    public function answer(int $followId, bool $finished): void
+    {
+        app(FollowProgress::class)->answer($this->ownFollow($followId), $finished);
+
+        $this->progressed();
+    }
+
+    /**
+     * Where the reader is, typed by hand. The message goes under the field of that series.
+     */
+    public function setEpisode(int $followId, int $episode): void
+    {
+        $follow = $this->ownFollow($followId);
+
+        try {
+            app(FollowProgress::class)->setEpisode($follow, $episode);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages(["episodes.{$followId}" => $e->validator->errors()->first()]);
+        }
+
+        $this->progressed();
+    }
+
+    /**
+     * One of the reader's own follows; another reader's is a 404.
+     */
+    private function ownFollow(int $followId): UserFollow
+    {
+        return $this->reader()->follows()->findOrFail($followId);
+    }
+
+    private function progressed(): void
+    {
+        unset($this->follows, $this->pendingFollows);
+        $this->dispatch('library-changed');
     }
 
     /**
@@ -145,7 +220,26 @@ new class extends Component {
 
 @inject('platforms', 'App\Platforms\PlatformRegistry')
 
-<div data-platform-follow class="mt-4 flex flex-col gap-4 empty:hidden">
+{{-- `left` is set by the "Continue on" link, so a tab that opened nothing asks the server nothing when it is looked at again. --}}
+<div data-platform-follow x-data="{ left: false }" x-on:visibilitychange.document="if (! document.hidden && left) { left = false; $wire.$refresh() }">
+    <div aria-live="polite">
+        @foreach ($this->pendingFollows as $follow)
+            <div wire:key="prompt-{{ $follow->id }}-{{ $follow->opened_episode }}" data-test="prompt-{{ $follow->id }}" @class(['rounded-control bg-surface-input p-4', 'mt-4' => $mediaId !== null, 'mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3' => $mediaId === null])>
+                <div class="min-w-0">
+                    <p class="text-body text-ink">{{ __('Did you finish Episode :episode?', ['episode' => $follow->opened_episode]) }}</p>
+                    @if ($mediaId === null)
+                        <p class="text-meta text-ink-subtle wrap-break-word">{{ __(':title on :platform', ['title' => $follow->media->title, 'platform' => $platforms->name($follow->platform)]) }}</p>
+                    @endif
+                </div>
+
+                <div @class(['flex flex-wrap gap-3', 'mt-3' => $mediaId !== null])>
+                    <x-cta variant="light" icon="check" wire:click="answer({{ $follow->id }}, true)">{{ __('Yes') }}</x-cta>
+                    <x-cta variant="outline" wire:click="answer({{ $follow->id }}, false)">{{ __('Not yet') }}</x-cta>
+                </div>
+            </div>
+        @endforeach
+    </div>
+
     @foreach ($this->links as $link)
         @php
             $name = $platforms->name($link->platform);
@@ -153,11 +247,14 @@ new class extends Component {
         @endphp
 
         @if ($follow === null)
-            <x-cta variant="secondary" icon="plus" wire:key="follow-{{ $link->id }}" wire:click="follow('{{ $link->platform }}')" class="w-full">{{ __('Follow on :platform', ['platform' => $name]) }}</x-cta>
+            <x-cta variant="secondary" icon="plus" wire:key="follow-{{ $link->id }}" wire:click="follow('{{ $link->platform }}')" class="mt-4 w-full">{{ __('Follow on :platform', ['platform' => $name]) }}</x-cta>
         @else
-            @php $to = $this->destination($link, $follow->nextEpisode()); @endphp
+            @php
+                $to = $this->destination($link, $follow->nextEpisode());
+                $field = 'episode-'.$link->platform;
+            @endphp
 
-            <div wire:key="following-{{ $link->id }}" data-test="following-{{ $link->platform }}">
+            <div wire:key="following-{{ $link->id }}" data-test="following-{{ $link->platform }}" class="mt-4">
                 <x-cta
                     variant="light"
                     icon:trailing="arrow-top-right-on-square"
@@ -165,6 +262,7 @@ new class extends Component {
                     target="_blank"
                     rel="noopener noreferrer"
                     wire:click="opened('{{ $link->platform }}')"
+                    x-on:click="left = true"
                     :loading="false"
                     class="w-full whitespace-normal!"
                     data-test="continue-{{ $link->platform }}"
@@ -174,7 +272,36 @@ new class extends Component {
                     <p class="mt-2 text-meta text-ink-subtle text-pretty">{{ __('This platform has no direct episode link, so this opens the series page.') }}</p>
                 @endunless
 
-                <div class="mt-3 flex flex-wrap gap-3">
+                {{-- Keyed by the place it shows, so an answer above brings a fresh field. The number is checked again by FollowProgress. --}}
+                <form
+                    wire:key="set-{{ $follow->id }}-{{ $follow->last_episode_read ?? 'none' }}"
+                    x-data="{ episode: @js((string) ($follow->last_episode_read ?? '')) }"
+                    x-on:submit.prevent="$wire.setEpisode({{ $follow->id }}, Number(episode))"
+                    class="mt-4"
+                >
+                    <label for="{{ $field }}" class="text-meta text-ink">{{ __('Last episode you finished') }}</label>
+                    <div class="mt-2 flex gap-3">
+                        <input
+                            id="{{ $field }}"
+                            type="number"
+                            inputmode="numeric"
+                            min="0"
+                            max="{{ \App\Platforms\FollowProgress::MAX_EPISODE }}"
+                            step="1"
+                            required
+                            x-model="episode"
+                            @error("episodes.{$follow->id}") aria-invalid="true" aria-describedby="{{ $field }}-error" @enderror
+                            data-test="{{ $field }}"
+                            class="focus-ring h-11 w-28 rounded-control border border-border-input bg-surface-input px-3 text-body tabular-nums text-ink"
+                        >
+                        <x-cta type="submit" variant="secondary" icon="check" wire:target="setEpisode">{{ __('Save') }}<span class="sr-only"> {{ __('your place on :platform', ['platform' => $name]) }}</span></x-cta>
+                    </div>
+                    @error("episodes.{$follow->id}")
+                        <p id="{{ $field }}-error" role="alert" class="mt-2 text-meta text-red-400">{{ $message }}</p>
+                    @enderror
+                </form>
+
+                <div class="mt-4 flex flex-wrap gap-3">
                     <x-cta variant="outline" :icon="$follow->notify ? 'bell' : 'bell-slash'" wire:click="toggleNotify('{{ $link->platform }}')">
                         {{ $follow->notify ? __('Alerts on') : __('Alerts off') }}<span class="sr-only">. {{ __('Change the notice about new episodes on :platform', ['platform' => $name]) }}</span>
                     </x-cta>
