@@ -306,7 +306,8 @@ new #[Title('Home')] class extends Component {
                         @elseif ($shelf->key === 'continue-reading')
                             <x-shelf :title="$shelf->title" :description="$shelf->description" :href="$this->seeAll($shelf)" id="shelf-continue-reading" previews="quick-view-continue-reading" bleed>
                                 @foreach ($shelf->items as $item)
-                                    @php $where = filled($item->progress_chapter) ? __('Chapter :chapter', ['chapter' => $item->progress_chapter]) : ($item->progress_page ? __('Page :page', ['page' => $item->progress_page]) : null); @endphp
+                                    @php $at = filled($item->progress_chapter) ? __('Chapter :chapter', ['chapter' => $item->progress_chapter]) : ($item->progress_page ? __('Page :page', ['page' => $item->progress_page]) : null); @endphp
+                                    @php $where = implode(' · ', array_filter([$at, $item->reading_place])) ?: null; @endphp
                                     <li wire:key="continue-reading-{{ $item->id }}">
                                         <x-story-preview :media="$item">
                                             <x-cover-tile :media="$item" :progress="$item->progress_percent" :reason="$where" />

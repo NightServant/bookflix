@@ -404,10 +404,11 @@ test('the library runs a bounded number of queries in every view', function (str
 
     expect($queries)->toBeLessThanOrEqual($budget)->and($html)->toContain('wire:key');
 })->with([
-    // The reader's scores of the page are one query of their own (like the progress), asked in each of the two renders this test makes.
-    'grid' => ['grid', 16],
-    'list' => ['list', 20],
-    'shelves' => ['shelves', 16],
+    // The reader's scores of the page are one query of their own (like the progress), asked in each of the two renders this test makes. So are the
+    // files they can open, for the "where it is read" labels, except on the shelves (the first render is always the grid).
+    'grid' => ['grid', 18],
+    'list' => ['list', 22],
+    'shelves' => ['shelves', 17],
 ]);
 
 test('the page opens with a title and a guide, a status row, a format and sort control and the layout switch', function () {

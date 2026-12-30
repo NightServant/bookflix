@@ -3,6 +3,7 @@
 use App\Classification\ClassShelf;
 use App\Classification\ClassShelves;
 use App\Enums\ReadingStatus;
+use App\Library\ReadingPlace;
 use App\Models\LibraryEntry;
 use App\Models\Media;
 use App\Models\MediaType;
@@ -253,6 +254,17 @@ new #[Title('Library')] class extends Component {
     }
 
     /**
+     * Where each story of the page is read, as `[media id => label]` (see ReadingPlace; the shelves view shows none).
+     *
+     * @return array<int, string>
+     */
+    #[Computed]
+    public function places(): array
+    {
+        return $this->view === 'shelves' ? [] : ReadingPlace::labels(auth()->user(), $this->entries->getCollection()->toBase()->pluck('media'));
+    }
+
+    /**
      * How many stories stand at each status under the format and favorite filters, every status present (a status with none counts 0).
      *
      * @return Collection<string, int>
@@ -455,6 +467,10 @@ new #[Title('Library')] class extends Component {
                                             <span class="sr-only">{{ __('Favorite') }}</span>
                                         @endif
                                         <span aria-hidden="true">·</span>
+                                        @if (($place = $this->places[$entry->media_id] ?? null) !== null)
+                                            <span>{{ $place }}</span>
+                                            <span aria-hidden="true">·</span>
+                                        @endif
                                         <span>{{ __('Added') }} <time datetime="{{ $entry->created_at->toIso8601String() }}" title="{{ $entry->created_at->toFormattedDateString() }}">{{ $entry->created_at->diffForHumans() }}</time></span>
                                     </p>
                                 </x-result-row>
@@ -478,6 +494,9 @@ new #[Title('Library')] class extends Component {
                                         <span class="sr-only">{{ __('Favorite') }}</span>
                                     @endif
                                 </p>
+                                @if (($place = $this->places[$entry->media_id] ?? null) !== null)
+                                    <p class="mt-0.5 text-legal text-ink-subtle">{{ $place }}</p>
+                                @endif
                             </li>
                         @endforeach
                     </ul>

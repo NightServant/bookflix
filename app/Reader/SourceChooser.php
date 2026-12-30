@@ -74,6 +74,33 @@ class SourceChooser
     }
 
     /**
+     * The sources this reader may open for each story of a list, `[media id => sources]`, in one query. A story with none is left out.
+     *
+     * @param  \Illuminate\Support\Collection<int, Media>  $media
+     * @return \Illuminate\Support\Collection<int, Collection<int, ContentSource>>
+     */
+    public function readableAmong(User $user, \Illuminate\Support\Collection $media): \Illuminate\Support\Collection
+    {
+        $stories = $media->keyBy('id');
+
+        // A shared list holds other readers' uploads too; the gate would refuse them, so they are not even read.
+        return ContentSource::query()
+            ->whereIn('media_id', $stories->keys())
+            ->whereIn('format', array_map(fn (ContentFormat $format): string => $format->value, self::FORMATS))
+            ->where(fn ($sources) => $sources->whereNull('owner_user_id')->orWhere('owner_user_id', $user->id))
+            // The gate asks each story whether it has a mature genre; it is read here for all of them at once.
+            ->withExists(['media as has_mature_genre' => fn ($media) => $media->whereHas('genres', fn ($genres) => $genres->where('genres.is_mature', true))])
+            ->get()
+            ->each(function (ContentSource $source) use ($stories): void {
+                $story = $stories->get($source->media_id);
+                $story?->rememberMatureGenre((bool) $source->getAttribute('has_mature_genre'));
+                $source->setRelation('media', $story);
+            })
+            ->filter(fn (ContentSource $source): bool => $this->gate->allows($user, $source))
+            ->groupBy('media_id');
+    }
+
+    /**
      * The verified links to read the story elsewhere, from sources already loaded for it. Bookflix never streams these, so the gate has nothing to
      * say: an admin verified each one, and only a web address is ever linked. `$shown` are the platform keys the page already shows a
      * `platform_links` row for: the older row for one of those is left out (P9-R3), and any other stays.
