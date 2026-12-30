@@ -10,6 +10,7 @@ use App\Models\ContentSource;
 use App\Reader\Archives\EpubInspector;
 use App\Reader\Archives\UnsafeArchive;
 use App\Reader\ContentFetchRefused;
+use App\Reader\FetchPace;
 use App\Reader\SafeDownload;
 use finfo;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -24,8 +25,9 @@ use Throwable;
 /**
  * Downloads the file of a verified public-domain source from its provider and keeps it on the private reader disk. Everything about the file
  * is checked before it is kept: the host (only the provider's own), the size, the type by content (not by name), the archive guard and the EPUB
- * layout. Gutenberg's own record of the book is read first, because a few Gutenberg books are still under copyright (P9-R7). A refusal marks the
- * source `failed` with a short reason and stores nothing; a provider outage is retried, and re-saving the source on the admin page starts over.
+ * layout. Gutenberg's own record of the book is read first, because a few Gutenberg books are still under copyright (P9-R7). Gutenberg files and
+ * records come from its official mirror, and every request to a host waits its turn (FetchPace). A refusal marks the source `failed` with a
+ * short reason and stores nothing; a provider outage is retried, and re-saving the source on the admin page starts over.
  */
 class FetchContentFile implements ShouldBeUnique, ShouldQueue
 {
@@ -35,7 +37,7 @@ class FetchContentFile implements ShouldBeUnique, ShouldQueue
 
     public function __construct(public int $contentSourceId)
     {
-        $this->onQueue('ingestion');
+        $this->onQueue('downloads');
     }
 
     /**
@@ -118,6 +120,7 @@ class FetchContentFile implements ShouldBeUnique, ShouldQueue
             $this->requirePublicDomain($id);
         }
 
+        FetchPace::wait((string) parse_url($url, PHP_URL_HOST));
         SafeDownload::toFile($url, $temp, (int) config('bookflix.reader.fetch.max_mb') * 1048576, (string) config('bookflix.provider_user_agent'));
 
         $size = (int) filesize($temp);
@@ -185,6 +188,15 @@ class FetchContentFile implements ShouldBeUnique, ShouldQueue
             throw new ContentFetchRefused(__('The file is not at an address this provider owns.'));
         }
 
+        // The same book folder on Gutenberg's official EPUB mirror: its robot policy keeps automated downloads off www.gutenberg.org.
+        if ($provider === 'gutenberg') {
+            if (preg_match('#^/cache/epub/(\d+)/([^/]+)$#', (string) ($parts['path'] ?? ''), $match) !== 1) {
+                throw new ContentFetchRefused(__('The file is not at an address this provider owns.'));
+            }
+
+            return config()->string('bookflix.providers.gutenberg.epub_mirror')."/{$match[1]}/{$match[2]}";
+        }
+
         return $url;
     }
 
@@ -196,6 +208,8 @@ class FetchContentFile implements ShouldBeUnique, ShouldQueue
      */
     private function requirePublicDomain(string $id): void
     {
+        FetchPace::wait((string) parse_url(GutenbergRights::url($id), PHP_URL_HOST));
+
         $response = SafeDownload::send(fn () => Http::withUserAgent((string) config('bookflix.provider_user_agent'))
             ->timeout(30)
             ->retry(0)
