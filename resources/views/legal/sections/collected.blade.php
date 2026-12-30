@@ -8,6 +8,7 @@
         'reset_minutes' => config('auth.passwords.users.expire'),
         'session_minutes' => config('session.lifetime'),
         'recommendation_days' => config('bookflix.recommendations.retention_days'),
+        'notice_days' => config('bookflix.privacy.notice_days'),
         'notice_day' => config('bookflix.privacy.deactivated_retention_days') - config('bookflix.privacy.deletion_notice_days'),
         'interaction_days' => config('bookflix.privacy.interaction_days'),
         'search_days' => config('bookflix.privacy.search_days'),

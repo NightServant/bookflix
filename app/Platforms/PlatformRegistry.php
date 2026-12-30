@@ -90,6 +90,20 @@ class PlatformRegistry
     }
 
     /**
+     * Where "Continue on" goes: the episode, or the series page when there is no episode address or it leads off the platform's own hosts.
+     *
+     * @return array{url: string, direct: bool}
+     */
+    public function destination(PlatformLink $link, int $episode): array
+    {
+        $url = $link->episodeUrl($episode);
+
+        return $url !== null && $this->matches($link->platform, $url)
+            ? ['url' => $url, 'direct' => true]
+            : ['url' => $link->series_url, 'direct' => false];
+    }
+
+    /**
      * The first platform whose hosts an address is on, confirmed or not; null when it is on none.
      */
     public function keyFor(string $url): ?string

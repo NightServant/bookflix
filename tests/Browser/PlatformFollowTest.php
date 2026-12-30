@@ -4,6 +4,7 @@ use App\Models\Media;
 use App\Models\PlatformLink;
 use App\Models\User;
 use App\Models\UserFollow;
+use App\Notifications\NewEpisodeAvailable;
 
 /*
  * The return prompt in a real tab: not in the click that opens the platform, but when the tab is looked at again, and answered with one tap.
@@ -71,4 +72,21 @@ test('on a phone the story page and the Library hold the prompt without scrollin
         ->assertNoJavaScriptErrors();
 
     expect($this->follow->fresh()->last_episode_read)->toBe(50);
+});
+
+test('a new episode is a row in the Library whose link opens it, and coming back asks about it', function () {
+    $this->reader->notifyNow(new NewEpisodeAvailable($this->follow->link(), 45));
+
+    $page = visit(route('library.index'), ['viewport' => ['width' => 375, 'height' => 667]])->wait(1)
+        ->assertSee('Episode 45 of Harbour Lights is out.')
+        ->assertScript($this->fits, true)
+        ->assertNoAccessibilityIssues()
+        ->screenshot(filename: 'zz-notice-375');
+
+    $page->click('[data-test=new-episodes] a')->wait(1)
+        ->assertDontSee('is out.')
+        ->assertDontSee('Did you finish');
+    $page->script($this->comeBack);
+
+    $page->wait(1)->assertSee('Did you finish Episode 43?')->assertNoJavaScriptErrors();
 });

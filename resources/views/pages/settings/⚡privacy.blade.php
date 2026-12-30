@@ -24,6 +24,8 @@ new class extends SettingsSection {
 
     public bool $aiExplanationsEnabled = false;
 
+    public bool $emailNewEpisodes = false;
+
     public bool $showMature = false;
 
     public bool $confirmAdult = false;
@@ -43,6 +45,7 @@ new class extends SettingsSection {
 
         $this->personalizationEnabled = $profile->personalization_enabled;
         $this->aiExplanationsEnabled = $profile->ai_explanations_enabled;
+        $this->emailNewEpisodes = $profile->email_new_episodes;
         $this->showMature = MatureAccess::allows(Auth::user());
         $this->confirmAdult = $this->showMature;
     }
@@ -55,6 +58,14 @@ new class extends SettingsSection {
     public function updatedAiExplanationsEnabled(bool $value): void
     {
         $this->saveToggle('aiExplanationsEnabled', ! $value, fn () => $this->updateAi());
+    }
+
+    public function updatedEmailNewEpisodes(bool $value): void
+    {
+        $this->saveToggle('emailNewEpisodes', ! $value, function () use ($value): void {
+            $user = Auth::user();
+            $user->setRelation('profile', $user->profile()->updateOrCreate([], ['email_new_episodes' => $value]));
+        });
     }
 
     /**
@@ -239,6 +250,18 @@ new class extends SettingsSection {
             </div>
         </x-settings.group>
     @endif
+
+    <x-settings.group :title="__('New Episodes')" :description="__('For the series you follow on an official platform.')">
+        <div class="w-full" data-test="email-episodes-setting">
+            <flux:switch
+                wire:model.live="emailNewEpisodes"
+                :label="__('Email me about new episodes')"
+                :description="__('Off by default. In-app notices stay on for the series you follow.')"
+            />
+
+            <x-settings.toggle-status :result="$toggleResult['emailNewEpisodes'] ?? null" class="mt-2" />
+        </div>
+    </x-settings.group>
 
     <x-settings.group :title="__('Mature and Adult Titles')" :description="__('Adult-rated titles and the mature, erotic and controversial genres stay hidden everywhere in Bookflix until you turn this on.')">
         <div class="w-full space-y-4" data-test="mature-setting">

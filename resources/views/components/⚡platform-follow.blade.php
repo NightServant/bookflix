@@ -87,20 +87,6 @@ new class extends Component {
     }
 
     /**
-     * Where "Continue on" goes: the episode, or the series page when there is no episode address or it leads off the platform's own hosts.
-     *
-     * @return array{url: string, direct: bool}
-     */
-    public function destination(PlatformLink $link, int $episode): array
-    {
-        $url = $link->episodeUrl($episode);
-
-        return $url !== null && app(PlatformRegistry::class)->matches($link->platform, $url)
-            ? ['url' => $url, 'direct' => true]
-            : ['url' => $link->series_url, 'direct' => false];
-    }
-
-    /**
      * Follow the story there. It goes in the reader's library as Reading when it is not in it yet (P9-R2). A platform that is unknown, not
      * confirmed, or not one this story is on changes nothing.
      */
@@ -220,8 +206,8 @@ new class extends Component {
 
 @inject('platforms', 'App\Platforms\PlatformRegistry')
 
-{{-- `left` is set by the "Continue on" link, so a tab that opened nothing asks the server nothing when it is looked at again. --}}
-<div data-platform-follow x-data="{ left: false }" x-on:visibilitychange.document="if (! document.hidden && left) { left = false; $wire.$refresh() }">
+{{-- `left` is set by a "Continue on" link, here or in the Library's new-episode rows (`episode-opened`), so a tab that opened nothing asks the server nothing when it is looked at again. --}}
+<div data-platform-follow x-data="{ left: false }" x-on:episode-opened.window="left = true" x-on:visibilitychange.document="if (! document.hidden && left) { left = false; $wire.$refresh() }">
     <div aria-live="polite">
         @foreach ($this->pendingFollows as $follow)
             <div wire:key="prompt-{{ $follow->id }}-{{ $follow->opened_episode }}" data-test="prompt-{{ $follow->id }}" @class(['rounded-control bg-surface-input p-4', 'mt-4' => $mediaId !== null, 'mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3' => $mediaId === null])>
@@ -250,7 +236,7 @@ new class extends Component {
             <x-cta variant="secondary" icon="plus" wire:key="follow-{{ $link->id }}" wire:click="follow('{{ $link->platform }}')" class="mt-4 w-full">{{ __('Follow on :platform', ['platform' => $name]) }}</x-cta>
         @else
             @php
-                $to = $this->destination($link, $follow->nextEpisode());
+                $to = $platforms->destination($link, $follow->nextEpisode());
                 $field = 'episode-'.$link->platform;
             @endphp
 

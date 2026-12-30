@@ -288,6 +288,12 @@ return [
         'deletion_notice_days' => 1,
 
         /*
+        | Days a new-episode notice is kept, read or not. `bookflix:check-new-episodes` deletes the older ones.
+        */
+
+        'notice_days' => 90,
+
+        /*
         | Ask chats (P3-R25): a chat not used for `chat_archive_days` is archived, and an archived chat, archived by the reader or by this rule,
         | is deleted `chat_delete_days` after it was archived unless the reader restores it. `bookflix:prune-chats` runs both daily.
         */
@@ -331,7 +337,7 @@ return [
         'operator_name' => env('BOOKFLIX_LEGAL_OPERATOR') ?: null,
         'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL') ?: 'bookflixadmin@gmail.com',
         'hosting_provider' => env('BOOKFLIX_LEGAL_HOSTING') ?: null,
-        'updated_at' => '2026-12-04',
+        'updated_at' => '2026-12-30',
 
         'collected' => [
             [
@@ -353,7 +359,7 @@ return [
             [
                 'key' => 'profile',
                 'title' => 'Profile and preferences',
-                'what' => 'Your avatar, headline, bio, reading languages and length, the genres and themes you pick, your privacy and AI switches, and whether you confirmed you are an adult to see mature titles.',
+                'what' => 'Your avatar, headline, bio, reading languages and length, the genres and themes you pick, your privacy, email and AI switches, and whether you confirmed you are an adult to see mature titles.',
                 'why' => 'To show your profile and to shape the catalog and suggestions to what you asked for.',
                 'kept' => 'Until you change it or the account is deleted.',
                 'tables' => ['profiles', 'user_preferences'],
@@ -377,10 +383,10 @@ return [
             [
                 'key' => 'follows',
                 'title' => 'Followed series',
-                'what' => 'The series you follow on an official platform, the last episode you told us you finished, the episode you last opened from here, and whether to notify you.',
+                'what' => 'The series you follow on an official platform, the last episode you told us you finished, the episode you last opened from here, whether to notify you, and the notices we sent.',
                 'why' => 'To take you to the next episode and tell you when a new one is out.',
-                'kept' => 'Until you unfollow the series or the account is deleted.',
-                'tables' => ['user_follows'],
+                'kept' => 'Until you unfollow the series or the account is deleted. Notices are deleted after :notice_days days.',
+                'tables' => ['user_follows', 'notifications'],
             ],
             [
                 'key' => 'searches',

@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Catalog\Providers\ProviderBudget;
 use App\Catalog\Providers\ProviderUnavailable;
 use App\Catalog\Providers\RateLimitedByProvider;
 use App\Models\ExternalRating;
@@ -10,12 +11,10 @@ use App\Models\ExternalSource;
 use App\Models\Media;
 use App\Reviews\OffersReviews;
 use App\Reviews\OutsideReviewData;
-use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 /**
@@ -39,6 +38,7 @@ class RefreshOutsideReviews implements ShouldBeUniqueUntilProcessing, ShouldQueu
 
     public function handle(): void
     {
+        $budget = app(ProviderBudget::class);
         $media = Media::find($this->mediaId);
 
         if ($media === null || $media->merged_into_id !== null) {
@@ -56,7 +56,7 @@ class RefreshOutsideReviews implements ShouldBeUniqueUntilProcessing, ShouldQueu
 
             $provider = $this->provider($key);
 
-            if ($provider === null || $this->throttled($key)) {
+            if ($provider === null || ! $budget->take($key)) {
                 continue;
             }
 
@@ -89,29 +89,6 @@ class RefreshOutsideReviews implements ShouldBeUniqueUntilProcessing, ShouldQueu
         $provider = is_string($class) ? app($class) : null;
 
         return $provider instanceof OffersReviews ? $provider : null;
-    }
-
-    /**
-     * Takes one token from the provider's own limiter, the bucket its page jobs draw from, and says whether none was left.
-     */
-    private function throttled(string $key): bool
-    {
-        $name = "provider:{$key}";
-        $limit = RateLimiter::limiter($name)?->__invoke($this);
-
-        if (! $limit instanceof Limit) {
-            return false;
-        }
-
-        $bucket = md5($name.$limit->key);
-
-        if (RateLimiter::tooManyAttempts($bucket, $limit->maxAttempts)) {
-            return true;
-        }
-
-        RateLimiter::hit($bucket, $limit->decaySeconds);
-
-        return false;
     }
 
     private function store(Media $media, string $source, OutsideReviewData $data): void
