@@ -21,12 +21,13 @@ beforeEach(function () {
 dataset('admin shell pages', [
     'admin.index' => ['admin.index', fn () => [], 'Overview', [], null],
     'admin.providers' => ['admin.providers', fn () => [], 'Operations', ['Sync', 'Models'], 'Sync'],
-    'admin.media.index' => ['admin.media.index', fn () => [], 'Catalog', ['Media', 'Reading files', 'Staff picks'], 'Media'],
-    'admin.media.edit' => ['admin.media.edit', fn () => ['media' => Media::factory()->create()], 'Catalog', ['Media', 'Reading files', 'Staff picks'], 'Media'],
+    'admin.media.index' => ['admin.media.index', fn () => [], 'Catalog', ['Media', 'Reading files', 'Staff picks', 'Licences'], 'Media'],
+    'admin.media.edit' => ['admin.media.edit', fn () => ['media' => Media::factory()->create()], 'Catalog', ['Media', 'Reading files', 'Staff picks', 'Licences'], 'Media'],
     'admin.duplicates' => ['admin.duplicates', fn () => [], 'Review', ['Duplicates', 'Classification'], 'Duplicates'],
     'admin.classifications' => ['admin.classifications', fn () => [], 'Review', ['Duplicates', 'Classification'], 'Classification'],
-    'admin.staff-picks' => ['admin.staff-picks', fn () => [], 'Catalog', ['Media', 'Reading files', 'Staff picks'], 'Staff picks'],
-    'admin.content' => ['admin.content', fn () => [], 'Catalog', ['Media', 'Reading files', 'Staff picks'], 'Reading files'],
+    'admin.staff-picks' => ['admin.staff-picks', fn () => [], 'Catalog', ['Media', 'Reading files', 'Staff picks', 'Licences'], 'Staff picks'],
+    'admin.content' => ['admin.content', fn () => [], 'Catalog', ['Media', 'Reading files', 'Staff picks', 'Licences'], 'Reading files'],
+    'admin.licenses' => ['admin.licenses', fn () => [], 'Catalog', ['Media', 'Reading files', 'Staff picks', 'Licences'], 'Licences'],
     'admin.models' => ['admin.models', fn () => [], 'Operations', ['Sync', 'Models'], 'Models'],
     'admin.models.compare' => ['admin.models.compare', fn () => [], 'Operations', ['Sync', 'Models'], 'Models'],
     'admin.users' => ['admin.users', fn () => [], 'People', ['Users', 'Reports'], 'Users'],
@@ -47,7 +48,7 @@ test('the sidebar has five destinations and every page in a group shows its link
 test('every tab links to the page\'s own URL, so old bookmarks keep working (D2-9)', function () {
     $html = $this->actingAs(User::factory()->admin()->create())->get(route('admin.content'))->assertOk()->getContent();
 
-    expect(array_column(adminTabs($html), 'href'))->toBe([route('admin.media.index'), route('admin.content'), route('admin.staff-picks')]);
+    expect(array_column(adminTabs($html), 'href'))->toBe([route('admin.media.index'), route('admin.content'), route('admin.staff-picks'), route('admin.licenses')]);
 
     foreach (['/admin/providers', '/admin/media', '/admin/duplicates', '/admin/classifications', '/admin/staff-picks', '/admin/content', '/admin/models', '/admin/users', '/admin/reports'] as $path) {
         $this->get($path)->assertOk();

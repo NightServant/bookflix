@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\LicenseRights;
+use App\Licensing\Countries;
 use Carbon\CarbonInterface;
 use Database\Factories\ContentLicenseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * What a licensor agreed to: which stories Bookflix may show, where and until when. It counts from its first day to the end of its last, once an
@@ -102,6 +104,68 @@ class ContentLicense extends Model
     public function coversCountry(?string $code): bool
     {
         return $this->worldwide || ($code !== null && in_array($code, $this->territories, true));
+    }
+
+    /**
+     * The signed address of the agreement, for the admin who asks and for as long as a file's own address lasts; null when there is none.
+     */
+    public function agreementUrl(User $admin): ?string
+    {
+        return $this->agreement_path === null ? null : URL::temporarySignedRoute(
+            'admin.licenses.agreement',
+            now()->addMinutes((int) config('bookflix.reader.url_ttl_minutes')),
+            ['license' => $this->id, 'user' => $admin->id],
+            absolute: false,
+        );
+    }
+
+    /**
+     * Where it applies, by name: "Worldwide", or its countries.
+     */
+    public function territoryNames(): string
+    {
+        return $this->worldwide ? __('Worldwide') : implode(', ', array_map(fn (string $code): string => Countries::all()[$code] ?? $code, $this->territories));
+    }
+
+    /**
+     * How an admin sees it: `ended`, `later` (not started), `expiring` (ends within the warning window) or `active`.
+     */
+    public function state(): string
+    {
+        return match (true) {
+            $this->ends_on->lt(today()) => 'ended',
+            $this->starts_on->gt(today()) => 'later',
+            $this->ends_on->lte(self::warnUntil()) => 'expiring',
+            default => 'active',
+        };
+    }
+
+    /**
+     * The last end date an admin is warned about today.
+     */
+    public static function warnUntil(): CarbonInterface
+    {
+        return today()->addDays((int) config('bookflix.licensing.warn_days'));
+    }
+
+    /**
+     * The licences whose last day has passed.
+     *
+     * @param  Builder<ContentLicense>  $query
+     */
+    public function scopeEnded(Builder $query): void
+    {
+        $query->whereDate('ends_on', '<', today());
+    }
+
+    /**
+     * The licences that end within the warning window, today included.
+     *
+     * @param  Builder<ContentLicense>  $query
+     */
+    public function scopeExpiring(Builder $query): void
+    {
+        $query->whereDate('ends_on', '>=', today())->whereDate('ends_on', '<=', self::warnUntil());
     }
 
     /**

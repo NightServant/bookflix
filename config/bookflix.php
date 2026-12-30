@@ -18,6 +18,7 @@ use App\Harvest\Adapters\DigitalComicMuseumAdapter;
 use App\Harvest\Adapters\GutenbergAdapter;
 use App\Harvest\Adapters\StandardEbooksAdapter;
 use App\Harvest\HarvestWorkQueueSource;
+use App\Licensing\LicenseWorkQueueSource;
 
 // The origin (scheme, host, port) of the S3 endpoint, when the reader or export disk is the bucket.
 $bucketParts = in_array('s3', [env('BOOKFLIX_READER_DISK', 'local'), env('BOOKFLIX_EXPORT_DISK', 'local')], true) ? parse_url((string) env('AWS_ENDPOINT')) : false;
@@ -136,10 +137,11 @@ return [
 
     'admin_navigation' => [
         ['label' => 'Overview', 'icon' => 'squares-2x2', 'route' => 'admin.index', 'active' => ['admin.index'], 'tabs' => []],
-        ['label' => 'Catalog', 'icon' => 'book-open', 'route' => 'admin.media.index', 'active' => ['admin.media.*', 'admin.content', 'admin.content.*', 'admin.staff-picks'], 'tabs' => [
+        ['label' => 'Catalog', 'icon' => 'book-open', 'route' => 'admin.media.index', 'active' => ['admin.media.*', 'admin.content', 'admin.content.*', 'admin.staff-picks', 'admin.licenses', 'admin.licenses.*'], 'tabs' => [
             ['label' => 'Media', 'route' => 'admin.media.index', 'active' => ['admin.media.*']],
             ['label' => 'Reading files', 'route' => 'admin.content', 'active' => ['admin.content', 'admin.content.*']],
             ['label' => 'Staff picks', 'route' => 'admin.staff-picks', 'active' => ['admin.staff-picks']],
+            ['label' => 'Licences', 'route' => 'admin.licenses', 'active' => ['admin.licenses', 'admin.licenses.*']],
         ]],
         ['label' => 'Review', 'icon' => 'rectangle-group', 'route' => 'admin.duplicates', 'active' => ['admin.duplicates', 'admin.classifications'], 'count' => ['duplicates', 'classifications'], 'tabs' => [
             ['label' => 'Duplicates', 'route' => 'admin.duplicates', 'active' => ['admin.duplicates'], 'count' => ['duplicates']],
@@ -162,6 +164,7 @@ return [
         IngestionWorkQueueSource::class,
         ReadingFilesWorkQueueSource::class,
         HarvestWorkQueueSource::class,
+        LicenseWorkQueueSource::class,
     ],
 
     /*

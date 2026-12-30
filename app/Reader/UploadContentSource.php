@@ -16,6 +16,7 @@ use App\Reader\Archives\UnsafeArchive;
 use App\Reader\Cbz\CbrConverter;
 use App\Reader\Cbz\CbzExtractor;
 use App\Reader\Uploads\UploadQuota;
+use Closure;
 use finfo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -74,11 +75,31 @@ class UploadContentSource
 
         $this->countAttempt($user);
 
+        return $this->keep($media, $file, "content/{$user->id}", [
+            'access_type' => AccessType::UserOwned,
+            'owner_user_id' => $user->id,
+            'license' => 'user-provided',
+            'verified_at' => now(),
+            'verified_by' => null,
+        ], fn (int $size) => $this->ensureRoom($user, $size));
+    }
+
+    /**
+     * Check a file as a book and store it for a story, whoever it came from: a reader's own (above) or an admin's licensed one
+     * (App\Licensing\UploadLicensedFile), which has made its own checks first. `$attributes` say whose it is and who may read it.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @param  (Closure(int): void)|null  $fits  told the size once the file is known to be a book within its cap; throws to refuse it
+     *
+     * @throws ValidationException
+     */
+    public function keep(Media $media, UploadedFile $file, string $directory, array $attributes, ?Closure $fits = null): ContentSource
+    {
         // The file's path on this machine. A Livewire temporary upload on a bucket has none: it is copied to a temporary file first, and every check below runs on that copy.
         [$path, $copy] = $this->localPath($file);
 
         try {
-            return $this->store($user, $media, $file, $path);
+            return $this->store($media, $file, $path, $directory, $attributes, $fits);
         } finally {
             if ($copy) {
                 @unlink($path);
@@ -87,9 +108,12 @@ class UploadContentSource
     }
 
     /**
+     * @param  array<string, mixed>  $attributes
+     * @param  (Closure(int): void)|null  $fits
+     *
      * @throws ValidationException
      */
-    private function store(User $user, Media $media, UploadedFile $file, string $path): ContentSource
+    private function store(Media $media, UploadedFile $file, string $path, string $directory, array $attributes, ?Closure $fits): ContentSource
     {
         $size = (int) filesize($path);
 
@@ -97,7 +121,7 @@ class UploadContentSource
             throw $this->refuse(__('This file is empty.'));
         }
 
-        $format = $this->detect($path);
+        $format = $this->inspect($path);
 
         $capMb = (float) config('bookflix.reader.upload.'.($format === ContentFormat::Cbr ? 'cbz' : $format->value).'_mb');
 
@@ -105,14 +129,12 @@ class UploadContentSource
             throw $this->refuse(__('This file is larger than :size MB.', ['size' => $capMb]));
         }
 
-        $quotaMb = (float) config('bookflix.reader.upload.quota_mb');
-
-        if ($this->quota->used($user) + $size > $this->quota->limit()) {
-            throw $this->refuse(__('This file would take you over your :size of storage.', ['size' => $quotaMb >= 1024 ? rtrim(rtrim(number_format($quotaMb / 1024, 1), '0'), '.').' GB' : $quotaMb.' MB']));
+        if ($fits !== null) {
+            $fits($size);
         }
 
         $disk = Storage::disk(ContentSource::disk());
-        $stored = "content/{$user->id}/".Str::ulid().'.'.$format->value;
+        $stored = $directory.'/'.Str::ulid().'.'.$format->value;
 
         $stream = fopen($path, 'rb');
 
@@ -128,14 +150,10 @@ class UploadContentSource
 
         try {
             $source = DB::transaction(fn (): ContentSource => ContentSource::create([
+                ...$attributes,
                 'media_id' => $media->id,
-                'access_type' => AccessType::UserOwned,
-                'owner_user_id' => $user->id,
                 'format' => $format,
                 'storage_path' => $stored,
-                'license' => 'user-provided',
-                'verified_at' => now(),
-                'verified_by' => null,
                 'byte_size' => $size,
                 'checksum' => (string) hash_file('sha256', $path),
                 'mime_type' => $format->mimeType(),
@@ -153,6 +171,18 @@ class UploadContentSource
         }
 
         return $source;
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    private function ensureRoom(User $user, int $size): void
+    {
+        $quotaMb = (float) config('bookflix.reader.upload.quota_mb');
+
+        if ($this->quota->used($user) + $size > $this->quota->limit()) {
+            throw $this->refuse(__('This file would take you over your :size of storage.', ['size' => $quotaMb >= 1024 ? rtrim(rtrim(number_format($quotaMb / 1024, 1), '0'), '.').' GB' : $quotaMb.' MB']));
+        }
     }
 
     /**
@@ -205,7 +235,7 @@ class UploadContentSource
      *
      * @throws ValidationException
      */
-    private function detect(string $path): ContentFormat
+    public function inspect(string $path): ContentFormat
     {
         $handle = fopen($path, 'rb');
         $head = $handle === false ? '' : (string) fread($handle, 8);

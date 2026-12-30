@@ -26,6 +26,8 @@ Schedule::command('bookflix:score-popularity')->daily();
 Schedule::command('bookflix:sync-signals')->daily();
 // Recommendations, and the logs that only age: searches, AI token counts and activity (P3-R26).
 Schedule::command('model:prune')->daily();
+// Takes down what a licence no longer covers and warns the admins ahead of an end date. The reader gate already refuses on the day itself.
+Schedule::command('bookflix:expire-licenses')->dailyAt('01:10');
 // New episodes of followed series: nothing is asked while no platform is confirmed. It waits for the providers' own limits, so it runs on its own.
 Schedule::command('bookflix:check-new-episodes')->everySixHours()->withoutOverlapping()->runInBackground();
 // At :20, clear of the minutes the ML pipelines take; the shelf order reads only what this writes.

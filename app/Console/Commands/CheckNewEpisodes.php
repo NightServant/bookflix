@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Notifications\NewEpisodeAvailable;
 use App\Platforms\CopyExternalLinks;
 use App\Platforms\NewEpisodes;
 use Illuminate\Console\Attributes\Description;
@@ -15,8 +14,8 @@ use Illuminate\Notifications\DatabaseNotification;
 class CheckNewEpisodes extends Command
 {
     /**
-     * A "Where to read" link an admin verified since the last run becomes a platform link first, so its story can be followed (P9-R16). Notices older
-     * than `bookflix.privacy.notice_days` are deleted.
+     * A "Where to read" link an admin verified since the last run becomes a platform link first, so its story can be followed (P9-R16). Notices of any
+     * kind older than `bookflix.privacy.notice_days` are deleted.
      */
     public function handle(CopyExternalLinks $links, NewEpisodes $episodes): int
     {
@@ -24,7 +23,6 @@ class CheckNewEpisodes extends Command
         $sent = $episodes->check();
 
         DatabaseNotification::query()
-            ->where('type', NewEpisodeAvailable::class)
             ->where('created_at', '<', now()->subDays((int) config('bookflix.privacy.notice_days')))
             ->delete();
 
