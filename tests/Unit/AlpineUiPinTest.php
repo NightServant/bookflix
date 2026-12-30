@@ -16,9 +16,9 @@ test('@alpinejs/ui stays on the version whose private internals the app reads', 
 test("Livewire's bundled Alpine stays on the version whose internals @alpinejs/ui and the app rely on", function () {
     $lock = json_decode((string) file_get_contents(__DIR__.'/../../composer.lock'), true, flags: JSON_THROW_ON_ERROR);
     $livewire = collect($lock['packages'])->firstWhere('name', 'livewire/livewire');
-    $message = 'livewire/livewire changed from v4.4.8 (it bundles Alpine core 3.17.5, the version @alpinejs/ui is pinned to). Re-verify the private internals '
+    $message = 'livewire/livewire changed from v4.4.14 (it bundles Alpine core 3.17.6; @alpinejs/ui is pinned to 3.17.5). Re-verify the private internals '
         .'listed in the @alpinejs/ui test above against the new bundle, run vendor/bin/pest tests/Browser, then update the versions in this test.';
 
-    $this->assertSame('v4.4.8', $livewire['version'] ?? null, $message);
-    $this->assertStringContainsString('version: "3.17.5"', (string) file_get_contents(__DIR__.'/../../vendor/livewire/livewire/dist/livewire.js'), $message);
+    $this->assertSame('v4.4.14', $livewire['version'] ?? null, $message);
+    $this->assertStringContainsString('version: "3.17.6"', (string) file_get_contents(__DIR__.'/../../vendor/livewire/livewire/dist/livewire.js'), $message);
 });
