@@ -227,6 +227,8 @@ return [
         ],
         'fetch' => [
             'max_mb' => 100,
+            // Seconds between two requests to one provider host, across every worker (Project Gutenberg's robot policy waits 2 s between files).
+            'pace_seconds' => (float) env('BOOKFLIX_FETCH_PACE_SECONDS', 2),
         ],
     ],
 
@@ -381,10 +383,10 @@ return [
             [
                 'key' => 'reading',
                 'title' => 'Reading activity',
-                'what' => 'Where you are in each book, your reading sessions (when, for how long, how far), and with Personalization on, the stories you open and save.',
-                'why' => 'To take you back to your page, show your reading history and, with Personalization on, suggest what to read next.',
-                'kept' => 'Reading progress and history stay until the account is deleted. Activity is deleted after :interaction_days days. Turning Personalization off stops new activity from being recorded.',
-                'tables' => ['reading_progress', 'reading_history', 'user_interactions'],
+                'what' => 'Where you are in each book, your bookmarks and highlights with their notes, your reading sessions (when, for how long, how far), and with Personalization on, the stories you open and save.',
+                'why' => 'To take you back to your page and to your bookmarks and notes, show your reading history and, with Personalization on, suggest what to read next.',
+                'kept' => 'Reading progress and history stay until the account is deleted, and bookmarks and notes until you remove them or the account is deleted. Activity is deleted after :interaction_days days. Turning Personalization off stops new activity from being recorded.',
+                'tables' => ['reading_progress', 'reading_history', 'reader_annotations', 'user_interactions'],
             ],
             [
                 'key' => 'follows',
@@ -702,7 +704,11 @@ return [
             'rate_per_minute' => 10,
             'max_pages_per_run' => 20,
             'page_size' => 500,
-            'allowed_hosts' => ['www.gutenberg.org', 'gutenberg.org'],
+            'allowed_hosts' => ['www.gutenberg.org', 'gutenberg.org', 'gutenberg.pglaf.org'],
+            // Gutenberg's robot policy keeps automated downloads off www.gutenberg.org: book files and rights records come from the `cache/epub` tree
+            // (one `<id>/` folder per book) on a mirror in its official list (www.gutenberg.org/MIRRORS.ALL). Old Dominion University's
+            // `gutenberg-epub` mirror holds that tree; gutenberg.pglaf.org, also listed, sent files at about 7 KB/s on 2026-12-08.
+            'epub_mirror' => 'https://mirror.cs.odu.edu/gutenberg-epub',
         ],
 
         'standardebooks' => [

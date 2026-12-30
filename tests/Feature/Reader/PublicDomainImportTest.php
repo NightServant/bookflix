@@ -254,6 +254,18 @@ test('the catalogue is downloaded once per run and again when it is old', functi
     Http::assertSentCount(2);
 });
 
+test('a walk resumed the next day keeps its copy of the catalogue and goes on where it stopped', function () {
+    fakeGutenberg();
+    config(['bookflix.providers.gutenberg.page_size' => 2]);
+    $provider = app(GutenbergProvider::class);
+
+    $first = $provider->page(null, null);
+    touch(Storage::disk('local')->path('catalog-feeds/gutenberg/pg_catalog.csv.gz'), now()->subHours(21)->getTimestamp());
+
+    expect(collect($provider->page(null, $first->nextPageToken)->records)->pluck('externalId')->all())->toBe(['2009']);
+    Http::assertSentCount(1);
+});
+
 test('a malformed catalogue row is logged and skipped without aborting the page', function () {
     Log::spy();
     $rows = gutenbergRows();

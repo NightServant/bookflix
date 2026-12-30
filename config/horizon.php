@@ -236,6 +236,21 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        // Public-domain file downloads: one worker, so a bulk verification of thousands of files never holds up the catalogue's ingestion jobs,
+        // and requests to a provider stay spaced (FetchPace) without workers queueing behind its lock.
+        'downloads' => [
+            'connection' => 'redis',
+            'queue' => ['downloads'],
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'time',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 120,
+            'nice' => 0,
+        ],
         // The harvester (Phase 8): one worker, so the per-source rate limits and the swapped user agent (P8-R6) are never shared with another job. Its
         // connection (config/queue.php) hands a job out again only after the timeout below has passed.
         'harvest' => [
@@ -266,6 +281,9 @@ return [
             'ai' => [
                 'maxProcesses' => 1,
             ],
+            'downloads' => [
+                'maxProcesses' => 1,
+            ],
             'harvest' => [
                 'maxProcesses' => 1,
             ],
@@ -279,6 +297,9 @@ return [
                 'maxProcesses' => 3,
             ],
             'ai' => [
+                'maxProcesses' => 1,
+            ],
+            'downloads' => [
                 'maxProcesses' => 1,
             ],
             'harvest' => [
