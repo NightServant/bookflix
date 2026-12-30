@@ -221,7 +221,7 @@ Standard controls at standard sizes, the same vocabulary on every screen. Every 
 - **Danger:** outlined, red-400 label and border at 60%, hover tints 10%. A destructive action, never the red fill.
 - **Icon:** outline icons at `size-5`, 10px from the label; icon-only is a 44px square and requires an `aria-label`.
 - **Press:** every `<x-cta>` gives to 98% while it is pressed (`press`).
-- **Loading:** a Flux spinner shows once the request starts; still under reduced motion.
+- **Loading:** a Flux spinner shows once the request starts; still under reduced motion. A plain control (a filter tab, a pager arrow, a column heading) dims to 60% at once, and after 300ms (`--skeleton-delay`) its label gives way to a spinner in the same box. Neither takes a second click or key press while it waits, and neither loses the focus.
 
 ### Chips (`<x-chip>`)
 - **Style:** 36px pill, `text-meta`, `surface-input` fill, a touch target stretched to 44px by an `after` element.

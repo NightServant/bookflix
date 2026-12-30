@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Genre;
+use App\Models\LibraryEntry;
 use App\Models\Media;
 use App\Models\User;
 use Database\Seeders\DeweySeeder;
@@ -176,3 +177,47 @@ test('the heart fills and pops when a story becomes a favorite, and not under re
         ->assertScript('document.querySelector("svg.pop")', null)
         ->assertNoJavaScriptErrors();
 })->with(['motion' => [false], 'reduced motion' => [true]]);
+
+/** Holds back every request from now on, and counts them. */
+const SLOW_REQUESTS = 'window.requests = 0; const send = window.fetch; window.fetch = (...request) => { window.requests++; return new Promise((resolve) => setTimeout(resolve, 1500)).then(() => send(...request)); }; true';
+
+test('a plain button in flight is dimmed, takes no second click, keeps the focus and turns into a spinner without moving', function () {
+    LibraryEntry::factory()->for($this->reader)->for($this->stories[0], 'media')->create();
+    $this->actingAs($this->reader);
+    $button = 'window.busy';
+
+    $page = visit(route('library.index', absolute: false), $this->desktop)->wait(1);
+    // A name for the keys, and not an id: the morph would take an element with another id for another element.
+    $page->script('(window.busy = [...document.querySelectorAll("button")].find((button) => button.getAttribute("wire:click") === "$toggle(\'favorites\')")).dataset.busy = "yes"');
+    $page->script(SLOW_REQUESTS);
+    $size = $page->script("JSON.stringify({$button}.getBoundingClientRect())");
+
+    $page->keys('[data-busy]', 'Enter')->wait(0.1)
+        ->assertScript("{$button}.hasAttribute('data-loading')", true)
+        ->assertScript("getComputedStyle({$button}).pointerEvents", 'none')
+        // A quick answer never shows the spinner: it waits as long as a skeleton does.
+        ->assertScript("getComputedStyle({$button}, '::before').opacity", '0')
+        ->keys('[data-busy]', 'Enter')->keys('[data-busy]', 'Enter')->wait(0.5)
+        ->assertScript('window.requests', 1)
+        ->assertScript("getComputedStyle({$button}, '::before').opacity", '1')
+        ->assertScript("getComputedStyle({$button}).opacity", '0.6')
+        ->assertScript("JSON.stringify({$button}.getBoundingClientRect())", $size)
+        ->assertScript(browserUntil("! {$button}.hasAttribute('data-loading')"), true)
+        ->assertScript('document.activeElement === window.busy', true)
+        ->assertScript("{$button}.getAttribute('aria-pressed')", 'true')
+        ->wait(0.3)->assertScript("getComputedStyle({$button}).opacity", '1')
+        ->assertNoJavaScriptErrors();
+});
+
+test('a call to action in flight takes no second press from the keyboard', function () {
+    $this->actingAs($this->reader);
+    $heart = 'button[aria-label="Favorite"]';
+
+    $page = visit(route('stories.show', $this->stories[0]->slug, absolute: false), $this->desktop)->wait(1);
+    $page->script(SLOW_REQUESTS);
+    $page->keys($heart, 'Enter')->wait(0.2)->keys($heart, 'Enter')->wait(0.2)
+        ->assertScript('window.requests', 1)
+        ->assertScript("getComputedStyle(document.querySelector('{$heart}')).pointerEvents", 'none')
+        ->assertScript(browserUntil("document.querySelector('{$heart}').getAttribute('aria-pressed') === 'true'"), true)
+        ->assertScript("document.activeElement.matches('{$heart}')", true);
+});

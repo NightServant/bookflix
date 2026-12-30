@@ -438,6 +438,65 @@ html[data-hero-transition]::view-transition-new(hero-cover) {
     }
 }
 
+/*
+ * Busy: a plain control whose Livewire action is running (Livewire marks it with `data-loading`). It dims at once and takes no pointer; after
+ * `--skeleton-delay` its label gives way to a spinner in the same box, so nothing moves and a quick answer never flashes one. Flux's buttons bring
+ * their own spinner, a column heading only dims, and a menu item's menu has closed by then. The keyboard's half is resources/js/busy.js.
+ */
+:is(button, a, th, ui-menu-checkbox)[data-loading]:not([data-flux-button]) {
+    pointer-events: none;
+    opacity: 0.6;
+    transition: opacity var(--motion-fast) var(--ease-out-bookflix);
+}
+
+:where(button, a)[data-loading]:not([data-flux-button], [data-flux-menu-item]) {
+    animation: busy-text 0s var(--skeleton-delay) forwards;
+
+    > * {
+        animation: busy-hide 0s var(--skeleton-delay) forwards;
+    }
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 1rem;
+        height: 1rem;
+        margin: auto;
+        border: 2px solid var(--color-ink-muted);
+        border-top-color: transparent;
+        border-radius: 9999px;
+        opacity: 0;
+        animation:
+            busy-show 0s var(--skeleton-delay) forwards,
+            reader-spin 900ms linear infinite;
+    }
+}
+
+@layer base {
+    :where(button, a)[data-loading] {
+        position: relative;
+    }
+}
+
+@keyframes busy-text {
+    to {
+        color: transparent;
+    }
+}
+
+@keyframes busy-hide {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes busy-show {
+    to {
+        opacity: 1;
+    }
+}
+
 /* A Flux button with wire:click, or one that submits, carries a spinner that spins from the first paint, hidden until the request starts. It stays still under reduced motion. */
 @media (prefers-reduced-motion: reduce) {
     [data-flux-loading-indicator] svg {

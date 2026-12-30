@@ -16,6 +16,7 @@ import assistantAttach from './assistant-attach';
 import settings from './settings';
 import bulkUpload from './upload';
 import registerRequestErrors from './request-errors';
+import registerBusyGuard from './busy';
 
 // Plugins must be registered before Livewire.start() boots Alpine.
 Alpine.plugin(ui);
@@ -34,5 +35,6 @@ Alpine.plugin(bulkUpload);
 
 // A failed Livewire request ends in one readable toast, not the raw error modal (request-errors.js).
 registerRequestErrors(Livewire);
+registerBusyGuard();
 
 Livewire.start();
