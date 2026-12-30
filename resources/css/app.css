@@ -313,6 +313,29 @@ html[data-hero-transition]::view-transition-new(hero-cover) {
 }
 
 /*
+ * From one page to the next (`wire:transition.navigate` on a layout's content): the old content fades out where it stood on the screen, which
+ * `--page-offset` holds when it was scrolled (resources/js/motion.js), and the new one fades in. The group would slide between the two places, so it
+ * does not move, and the pointer reaches the new page at once. Livewire starts none of this under reduced motion.
+ */
+::view-transition {
+    pointer-events: none;
+}
+
+::view-transition-group(livewire-navigate) {
+    animation: none;
+}
+
+::view-transition-old(livewire-navigate),
+::view-transition-new(livewire-navigate) {
+    animation-duration: var(--motion-base);
+    animation-timing-function: var(--ease-in-out-bookflix);
+}
+
+::view-transition-old(livewire-navigate) {
+    translate: 0 var(--page-offset, 0);
+}
+
+/*
  * <x-range-filter>: nouislider's stock theme (imported above, in the components layer, so these unlayered rules win) restyled
  * with the kit's tokens: a 4px track, and handles that are 44px targets holding a 20px round thumb. No shadows.
  */
@@ -452,9 +475,33 @@ html[data-hero-transition]::view-transition-new(hero-cover) {
     color: var(--color-ink-subtle);
 }
 
-/* Flux modals and flyouts (<x-filter-sheet>): a scrim in the canvas colour instead of Flux's 10% black, and no transition under reduced motion. */
+/*
+ * Flux modals and flyouts (<x-filter-sheet>): a scrim in the canvas colour instead of Flux's 10% black, and no transition under reduced motion.
+ * Flux fades a dialog in, scaling it up or sliding it from its edge; the times and the curve are ours, it leaves faster than it came, and only what
+ * Flux moves is in the list (its own says `all`).
+ */
 [data-flux-modal] > dialog::backdrop {
     background-color: color-mix(in srgb, var(--color-canvas) 80%, transparent);
+}
+
+[data-flux-modal] > dialog,
+[data-flux-modal] > dialog[open],
+[data-flux-modal] > dialog::backdrop,
+[data-flux-modal] > dialog[open]::backdrop,
+[data-flux-modal-content],
+dialog[open] [data-flux-modal-content] {
+    transition-property: opacity, transform, overlay, display;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out-bookflix);
+}
+
+[data-flux-modal] > dialog[open],
+dialog[open] [data-flux-modal-content] {
+    transition-duration: var(--motion-slow);
+}
+
+[data-flux-modal] > dialog[open]::backdrop {
+    transition-duration: var(--motion-base);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -65,7 +65,7 @@
             </a>
         </flux:header>
 
-        <main id="main" tabindex="-1" data-flux-main class="min-w-0 px-4 pb-12 outline-none [grid-area:main] sm:px-6 lg:px-10">
+        <main id="main" tabindex="-1" wire:transition.navigate data-flux-main class="min-w-0 px-4 pb-12 outline-none [grid-area:main] sm:px-6 lg:px-10">
             {{-- The pages of the current place, as link tabs (each keeps its URL); a place with one page has none. --}}
             @if ($tabs !== [])
                 <x-admin.tabs :items="$tabs" class="mt-6" />

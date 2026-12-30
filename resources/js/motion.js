@@ -135,7 +135,18 @@ function crossfade(el, { expression }, { effect, evaluateLater, cleanup }) {
     cleanup(() => controls?.stop());
 }
 
+/** How far the content of the page being left stands above the next one's, for its fade (the page transition in app.css). */
+function pageOffset() {
+    const top = () => document.querySelector('[wire\\:transition\\.navigate]')?.getBoundingClientRect().top ?? 0;
+    let from = 0;
+
+    document.addEventListener('livewire:navigating', () => (from = top()));
+    // Livewire scrolls the new page just after this event, and still before the next frame.
+    document.addEventListener('livewire:navigated', () => requestAnimationFrame(() => document.documentElement.style.setProperty('--page-offset', `${from - top()}px`)));
+}
+
 export default function motionDirectives(Alpine) {
+    pageOffset();
     Alpine.directive('motion-reveal', reveal);
     Alpine.directive('motion-parallax', parallax);
     Alpine.directive('motion-expand', expand);

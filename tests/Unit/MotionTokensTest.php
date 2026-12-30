@@ -199,3 +199,20 @@ test('two things reveal themselves on scroll, a short way and once', function ()
         ->and($reveal[0] ?? '')->toContain('translateY(8px)')
         ->toMatch('/inView\(el, \(\) => \{\s*(?:\/\/[^\n]*\s*)*stopObserving\(\);/');
 });
+
+test('dialogs open on the tokens, and the palette fades and scales like them', function () {
+    $css = stylesheet('resources/css/app.css');
+    $palette = viewSources()['components/command-palette.blade.php'];
+
+    expect($css)->toMatch('/\[data-flux-modal\] > dialog\[open\],\s*dialog\[open\] \[data-flux-modal-content\] \{[^}]*transition-duration: var\(--motion-slow\);/')
+        ->toMatch('/\[data-flux-modal\] > dialog\[open\]::backdrop \{[^}]*transition-duration: var\(--motion-base\);/')
+        ->and($palette)->toMatch('/x-dialog:overlay[^>]*x-transition:enter="[^"]*duration-\(--motion-base\)/s')
+        ->toMatch('/x-dialog:panel[^>]*x-transition:enter="[^"]*duration-\(--motion-slow\)/s')
+        ->not->toContain('x-motion-expand');
+});
+
+test('every shell but the reader\'s marks its content for the cross-fade between pages', function () {
+    $marked = array_keys(array_filter(viewSources(), fn (string $source): bool => str_contains($source, 'wire:transition.navigate')));
+
+    expect($marked)->toEqualCanonicalizing(['layouts/app.blade.php', 'layouts/admin.blade.php', 'layouts/landing.blade.php', 'layouts/auth/simple.blade.php']);
+});

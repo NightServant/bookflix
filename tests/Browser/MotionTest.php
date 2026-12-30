@@ -329,3 +329,101 @@ test('an answer in the FAQ fades in where it stands', function () {
 
     expect($height)->toBeGreaterThan(40);
 });
+
+/** Whether the page can be scrolled: neither the document nor the body is locked. */
+const UNLOCKED = '[document.documentElement, document.body].every((el) => getComputedStyle(el).overflowY !== "hidden")';
+
+test('the search palette fades and scales in, holds the focus, and gives it and the page back', function (bool $still) {
+    $page = motionPage('home', $still ? $this->still : $this->desktop);
+    $panel = 'document.querySelector("[data-palette-panel]")';
+
+    $page->script('document.querySelector("button[aria-haspopup=dialog][aria-keyshortcuts]").focus()');
+    $page->script(<<<'JS'
+        window.seen = []; (function look() {
+            const [panel, overlay] = [document.querySelector("[data-palette-panel]"), document.querySelector("[x-dialog\\:overlay]")];
+            [panel, overlay].forEach((el, i) => el.checkVisibility() && window.seen.push([i, getComputedStyle(el).transitionDuration, getComputedStyle(el).opacity]));
+            requestAnimationFrame(look);
+        })(); true
+        JS);
+    $page->keys(':root', 'Control+k')
+        ->assertScript(browserUntil("getComputedStyle({$panel}).opacity === '1' && {$panel}.contains(document.activeElement)"), true)
+        ->wait(0.4)
+        ->assertScript('window.seen.some(([i, duration, opacity]) => i === 0 && duration.startsWith("0.3s") && Number(opacity) < 1)', ! $still)
+        ->assertScript('window.seen.some(([i, duration, opacity]) => i === 1 && duration.startsWith("0.25s") && Number(opacity) < 1)', ! $still)
+        ->assertScript(UNLOCKED, false)
+        ->assertScript('document.activeElement.closest("[role=dialog]") !== null', true);
+
+    // The first Escape can close the list of results, the next one the dialog.
+    $page->keys(':focus', 'Escape')->wait(0.2)->script("{$panel}.checkVisibility() && document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
+    $page->assertScript(browserUntil("! {$panel}.checkVisibility()"), true)
+        ->assertScript(browserUntil(UNLOCKED), true)
+        ->assertScript('document.activeElement.getAttribute("aria-haspopup")', 'dialog')
+        ->assertNoJavaScriptErrors();
+})->with(['motion' => [false], 'reduced motion' => [true]]);
+
+test('a drawer slides in from its edge, holds the focus, and gives it and the page back', function (bool $still) {
+    $this->actingAs($this->reader);
+    $sheet = 'document.querySelector("dialog[open][data-flux-flyout]")';
+
+    $page = visit(route('search', ['q' => 'Panel'], absolute: false), $this->phone + ($still ? ['reducedMotion' => 'reduce'] : []))->wait(1);
+    $page->script('[...document.querySelectorAll("button")].find((button) => /^Filters/.test(button.innerText.trim()) && button.checkVisibility()).dataset.opener = "yes"');
+    $page->script('document.querySelector("[data-opener]").focus()');
+    $page->script(<<<'JS'
+        window.path = []; (function look() {
+            const sheet = document.querySelector("dialog[open][data-flux-flyout]");
+            sheet && window.path.push(new DOMMatrix(getComputedStyle(sheet).transform).m41);
+            requestAnimationFrame(look);
+        })(); true
+        JS);
+
+    $page->keys('[data-opener]', 'Enter')
+        ->assertScript(browserUntil("{$sheet} && {$sheet}.contains(document.activeElement)"), true)
+        ->assertScript("getComputedStyle({$sheet}).transitionDuration.split(',').every((time) => time.trim() === '".($still ? '0s' : '0.3s')."')", true)
+        ->wait(0.5)
+        ->assertScript('window.path.some((x) => x > 5)', ! $still)
+        ->assertScript('window.path.at(-1)', 0)
+        ->assertScript(UNLOCKED, false);
+
+    $page->keys(':focus', 'Escape')
+        ->assertScript(browserUntil('document.querySelector("dialog[open]") === null'), true)
+        ->assertScript(browserUntil(UNLOCKED), true)
+        ->assertScript('document.activeElement.hasAttribute("data-opener")', true)
+        ->assertNoJavaScriptErrors();
+})->with(['motion' => [false], 'reduced motion' => [true]]);
+
+test('one page fades into the next where each stands, the page can be used meanwhile, and reduced motion swaps at once', function (bool $still) {
+    $page = motionPage('home', $still ? $this->still : $this->desktop);
+    $page->script('window.scrollTo(0, 400)');
+    $top = 'Math.round(document.querySelector("[wire\\\\:transition\\\\.navigate]").getBoundingClientRect().top)';
+    $from = $page->wait(0.3)->script($top);
+    $page->script(<<<'JS'
+        // Read just after each frame is painted, so it is what the reader saw.
+        window.fades = []; (function look() {
+            document.getAnimations().forEach((animation) => {
+                const part = animation.effect?.pseudoElement;
+                part?.startsWith("::view-transition") && window.fades.push([part, animation.effect.getTiming().duration]);
+            });
+            // Only while the two pages are fading: before that the old page is a frozen picture.
+            if (document.getAnimations().some((animation) => animation.effect?.pseudoElement === "::view-transition-old(livewire-navigate)")) {
+                (window.old ??= new Set()).add(getComputedStyle(document.documentElement, "::view-transition-old(livewire-navigate)").translate);
+                window.through ??= getComputedStyle(document.documentElement, "::view-transition").pointerEvents;
+            }
+            requestAnimationFrame(() => setTimeout(look));
+        })(); true
+        JS);
+    $page->script('document.querySelector("header a[href$=\'/discover\']").click()');
+    $page->wait(1.5)->assertPathIs('/discover')
+        ->assertScript('window.fades.some(([part]) => part === "::view-transition-new(livewire-navigate)")', ! $still)
+        ->assertScript('window.fades.every(([, duration]) => duration <= 350)', true)
+        ->assertScript('document.querySelectorAll("[wire\\\\:transition\\\\.navigate]").length', 1);
+
+    if (! $still) {
+        // The page being left was scrolled, and stays there as it fades; nothing slides.
+        expect($from)->toBeLessThan(-100);
+        $page->assertScript('[...window.old].join("|")', '0px '.($from - $page->script($top)).'px')
+            ->assertScript('window.fades.some(([part]) => part === "::view-transition-group(livewire-navigate)")', false)
+            ->assertScript('window.through', 'none');
+    }
+
+    $page->assertScript('window.scrollY', 0)->assertNoJavaScriptErrors();
+})->with(['motion' => [false], 'reduced motion' => [true]]);
