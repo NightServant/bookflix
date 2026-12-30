@@ -573,6 +573,16 @@ class Media extends Model
     }
 
     /**
+     * The creator licences that cover this story, in force or not (App\Licensing\LicenseGate).
+     *
+     * @return BelongsToMany<ContentLicense, $this>
+     */
+    public function licenses(): BelongsToMany
+    {
+        return $this->belongsToMany(ContentLicense::class, 'content_license_media');
+    }
+
+    /**
      * @return BelongsToMany<Theme, $this, Pivot, 'pivot'>
      */
     public function themes(): BelongsToMany

@@ -26,7 +26,7 @@ use Livewire\Component;
  * sources readable by them, see SourceChooser), the signed address of the file and of a comic's pages (each asked for again, and each one re-checks
  * the access gate: a 403 is what the page turns into "no longer available"), where the reader left off, and which engine runs. The engine (EPUB, PDF,
  * comic pager, webtoon) is the browser's: its container is `wire:ignore` and carries what it needs as `data-` attributes.
- * A guest reads too, only verified public-domain files (P7-R13): their addresses are bound to their session, and their place is kept in their
+ * A guest reads too, only verified public-domain files and those licensed worldwide (P7-R13, D2-25): their addresses are bound to their session, and their place is kept in their
  * browser (`data-guest`, resources/js/reader/progress.js), never on the server.
  */
 new #[Layout('layouts::reader')] class extends Component {

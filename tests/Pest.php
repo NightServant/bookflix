@@ -23,6 +23,7 @@ use App\Enums\RecommendationEventType;
 use App\Enums\ReviewStatus;
 use App\Models\Collection as StoryCollection;
 use App\Models\CollectionItem;
+use App\Models\ContentLicense;
 use App\Models\ContentSource;
 use App\Models\ContentWarning;
 use App\Models\Creator;
@@ -883,6 +884,35 @@ function epubSource(?string $bytes = null): ContentSource
     $source->update(['byte_size' => strlen($bytes)]);
 
     return $source;
+}
+
+/**
+ * A verified, stored licensed file on a fresh story, and an approved licence that covers it (worldwide and running, unless `$license` says otherwise).
+ *
+ * @param  array<string, mixed>  $license
+ * @return array{0: ContentSource, 1: Media}
+ */
+function licensedSource(array $license = []): array
+{
+    Storage::fake(ContentSource::disk());
+
+    $source = ContentSource::factory()->licensed()->verified()->ready()->create();
+    licenseFor($source->media, $license);
+
+    return [$source, $source->media];
+}
+
+/**
+ * An approved licence that covers one story.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function licenseFor(Media $media, array $attributes = []): ContentLicense
+{
+    $license = ContentLicense::factory()->create($attributes);
+    $license->media()->attach($media);
+
+    return $license;
 }
 
 /**

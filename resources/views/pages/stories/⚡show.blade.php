@@ -240,7 +240,7 @@ new #[Title('Story')] class extends Component {
 
     /**
      * The file this reader opens from the story: their own upload first, else a verified public-domain or licensed one. Null when there is none, and
-     * always for an account with no reader side (an admin). A guest gets a verified public-domain file only (the gate's guest rule, P7-R13).
+     * always for an account with no reader side (an admin). A guest gets a verified public-domain file, or one licensed worldwide (the gate's guest rule).
      */
     #[Computed]
     public function readSource(): ?\App\Models\ContentSource

@@ -439,10 +439,10 @@ return [
             [
                 'key' => 'admin',
                 'title' => 'Admin actions',
-                'what' => 'For admin accounts only: which admin verified a file, merged a duplicate, hid an outside review, checked a classification or handled a report.',
+                'what' => 'For admin accounts only: which admin verified a file, merged a duplicate, hid an outside review, checked a classification, approved a licence or handled a report.',
                 'why' => 'So catalog and moderation decisions can be traced.',
                 'kept' => 'With the catalog record. The link to the admin is removed when that account is deleted.',
-                'tables' => ['duplicate_candidates', 'external_reviews', 'media_dewey_classes'],
+                'tables' => ['duplicate_candidates', 'external_reviews', 'media_dewey_classes', 'content_licenses'],
             ],
         ],
 
@@ -467,6 +467,8 @@ return [
     */
 
     'licensing' => [
+        // Where signed agreements are kept: the private `licenses` disk, or `s3`.
+        'disk' => env('BOOKFLIX_LICENSE_DISK', 'licenses'),
         'warn_days' => (int) env('BOOKFLIX_LICENSE_WARN_DAYS', 21),
         'countries' => [
             'AD', 'AE', 'AF', 'AG', 'AI', 'AL', 'AM', 'AO', 'AQ', 'AR', 'AS', 'AT', 'AU', 'AW', 'AX', 'AZ', 'BA', 'BB', 'BD', 'BE',

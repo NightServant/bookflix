@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
 final class ReadingPlace
 {
     /**
-     * Two queries whatever the length of the list, plus the licences behind the licensed files among them.
+     * Two queries whatever the length of the list, plus one for the licences when any file among them is licensed.
      *
      * @param  Collection<int, Media>  $media
      * @return array<int, string> [media id => label], in the order of the list

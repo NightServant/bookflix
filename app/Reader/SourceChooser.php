@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
  * Which file a reader opens for a story, and which links out the story page may show. Every file goes through ContentAccessGate, so a source the
  * gate refuses is never offered, whatever was asked for. The order: the source asked for (when the gate allows it), then the reader's own upload,
  * then a verified public-domain or licensed source; within each, EPUB before PDF before CBZ. With no user (a guest) the gate leaves only verified
- * public-domain files (P7-R13).
+ * public-domain files and those licensed worldwide (P7-R13, D2-25).
  */
 class SourceChooser
 {
@@ -74,7 +74,8 @@ class SourceChooser
     }
 
     /**
-     * The sources this reader may open for each story of a list, `[media id => sources]`, in one query. A story with none is left out.
+     * The sources this reader may open for each story of a list, `[media id => sources]`, in one query, and one more for the licences when
+     * any of them is licensed. A story with none is left out.
      *
      * @param  \Illuminate\Support\Collection<int, Media>  $media
      * @return \Illuminate\Support\Collection<int, Collection<int, ContentSource>>
@@ -96,6 +97,7 @@ class SourceChooser
                 $story?->rememberMatureGenre((bool) $source->getAttribute('has_mature_genre'));
                 $source->setRelation('media', $story);
             })
+            ->tap(fn (Collection $sources) => Collection::make($sources->where('access_type', AccessType::Licensed)->pluck('media')->filter()->unique('id'))->loadMissing('licenses'))
             ->filter(fn (ContentSource $source): bool => $this->gate->allows($user, $source))
             ->groupBy('media_id');
     }

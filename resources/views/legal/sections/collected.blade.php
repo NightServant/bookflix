@@ -52,7 +52,7 @@
         <code class="text-ink">bookflix.reader.comic.…</code> {{ __('(the reading direction for each comic) and') }}
         <code class="text-ink">bookflix.guest.progress.…</code> {{ __('(where you are in each book, when you read without signing in).') }}
     </p>
-    <p>{{ __('You can read public-domain books on Bookflix without an account. Your reading position is stored only in your browser.') }}</p>
+    <p>{{ __('You can read public-domain books, and books licensed for the whole world, on Bookflix without an account. Your reading position is stored only in your browser.') }}</p>
 
     {{-- Ledger inventory 3: logs. TODO(owner): state how long the hosting provider keeps server logs. --}}
     <h3 class="pt-2 text-body font-medium text-ink">{{ __('Logs') }}</h3>

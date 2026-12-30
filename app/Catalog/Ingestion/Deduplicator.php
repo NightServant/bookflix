@@ -33,7 +33,7 @@ class Deduplicator
      *
      * @var list<string>
      */
-    private const PIVOTS = ['media_creators', 'media_publishers', 'media_series', 'media_genres', 'media_themes', 'media_tropes', 'media_demographics', 'media_tags', 'media_characters'];
+    private const PIVOTS = ['media_creators', 'media_publishers', 'media_series', 'media_genres', 'media_themes', 'media_tropes', 'media_demographics', 'media_tags', 'media_characters', 'content_license_media'];
 
     /**
      * A title lowercased, unaccented, stripped of punctuation and single-spaced, for trigram similarity.
