@@ -19,7 +19,7 @@ test('the landing page links through to the login page', function () {
 test('alpine ui and motion are registered on the page', function () {
     visit('/_test/foundation')
         ->assertScript('typeof window.Alpine !== "undefined"', true)
-        ->assertScript('Alpine.version', '3.17.5')
+        ->assertScript('Alpine.version', '3.17.6')
         ->assertScript('document.getElementById("ui-tab").getAttribute("type")', 'button')
         ->assertNoJavaScriptErrors();
 });
