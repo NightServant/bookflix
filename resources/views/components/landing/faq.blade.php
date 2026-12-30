@@ -24,7 +24,7 @@
 @endphp
 
 <section id="faq" data-section="faq" aria-labelledby="faq-title" class="scroll-mt-[calc(4rem+1px)] py-20 lg:py-28">
-    <noscript><style>.landing-faq__panel { grid-template-rows: 1fr; visibility: visible; }</style></noscript>
+    <noscript><style>.landing-faq__panel { grid-template-rows: 1fr; visibility: visible; } .landing-faq__panel > div { opacity: 1; }</style></noscript>
 
     <div class="px-gutter"><div class="mx-auto max-w-[52rem] lg:max-w-[72rem]">
         <h2 id="faq-title" class="landing-h2 text-center">{{ __('Frequently Asked Questions') }}</h2>

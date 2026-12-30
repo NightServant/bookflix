@@ -206,7 +206,7 @@ export default function components(Alpine) {
         }
     });
 
-    // <x-accordion>: a native <details> whose panel collapses with x-collapse. Without JS it is still a plain disclosure.
+    // <x-accordion>: a native <details> whose panel fades. Without JS it is still a plain disclosure.
     Alpine.data('accordion', (open) => ({
         expanded: open,
         closing: false,
@@ -215,13 +215,13 @@ export default function components(Alpine) {
             const details = this.$root;
 
             if (details.open && this.expanded) {
-                // The browser hides the content the moment `open` goes, so let the collapse play before dropping it.
+                // The browser hides the content the moment `open` goes, so let the fade play before dropping it.
                 this.expanded = false;
                 this.closing = true;
                 setTimeout(() => {
                     this.closing = false;
                     this.expanded || (details.open = false);
-                }, prefersReducedMotion() ? 0 : MOTION.base);
+                }, prefersReducedMotion() ? 0 : MOTION.fast);
             } else {
                 details.open = true;
                 this.expanded = true;
@@ -644,7 +644,7 @@ export default function components(Alpine) {
                 }
             },
 
-            // The tile closes up and the rest slide left; nothing moves under reduced motion.
+            // The tile fades, then the ones after it slide into its place with `transform`; nothing moves under reduced motion.
             async collapse(li) {
                 if (prefersReducedMotion()) {
                     li.remove();
@@ -652,11 +652,21 @@ export default function components(Alpine) {
                     return;
                 }
 
-                const width = li.getBoundingClientRect().width;
+                await animate(li, { opacity: [1, 0] }, { duration: MOTION.fast / 1000, ease: MOTION.easeOut }).finished.catch(() => {});
 
-                li.style.overflow = 'hidden';
-                await animate(li, { width: [`${width}px`, '0px'], marginRight: ['0px', '-1rem'], opacity: [1, 0] }, { duration: MOTION.base / 1000 }).finished.catch(() => {});
+                const after = [];
+
+                for (let tile = li.nextElementSibling; tile; tile = tile.nextElementSibling) {
+                    after.push(tile);
+                }
+
+                const from = after[0]?.getBoundingClientRect().left;
+
                 li.remove();
+
+                if (after.length) {
+                    animate(after, { x: [from - after[0].getBoundingClientRect().left, 0] }, { duration: MOTION.fast / 1000, ease: MOTION.easeOut }).then(release(after));
+                }
             },
 
             // Takes back the dismissal the toast is about, once the server has it (the DELETE must not overtake the POST).

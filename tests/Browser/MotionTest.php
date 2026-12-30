@@ -269,3 +269,63 @@ test('the bar on top of a page change is ink', function () {
     motionPage('home', $this->desktop)
         ->assertScript('getComputedStyle(document.documentElement).getPropertyValue("--livewire-progress-bar-color").trim()', '#fff');
 });
+
+test('the landing hero drifts a little as it scrolls away, and stays put under reduced motion', function (bool $still) {
+    $stage = 'getComputedStyle(document.querySelector(".landing-stage")).transform';
+    $drift = "(() => { const matrix = new DOMMatrix({$stage}); return matrix.m42; })()";
+
+    $page = motionPage('landing', $still ? $this->still : $this->desktop);
+    $page->assertScript("Math.abs({$drift}) < 0.5", true);
+    $page->script('window.scrollTo(0, 300)');
+    $page->wait(0.3);
+
+    if ($still) {
+        $page->assertScript($stage, 'none');
+
+        return;
+    }
+
+    $page->assertScript("{$drift} < -1 && {$drift} >= -24", true);
+    $page->script('window.scrollTo(0, document.documentElement.scrollHeight)');
+    $page->wait(0.3)->assertScript("{$drift} >= -24.1", true)
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
+        ->assertNoJavaScriptErrors();
+})->with(['motion' => [false], 'reduced motion' => [true]]);
+
+test('a shelf reveals once: scrolling back to it plays nothing', function () {
+    $page = motionPage('home', ['viewport' => ['width' => 1440, 'height' => 500]]);
+    $track = 'document.querySelector("[x-motion-reveal]")';
+
+    $page->script("{$track}.scrollIntoView({ block: 'center' })");
+    $page->wait(1.2)->assertScript("[...{$track}.children].every((tile) => tile.style.opacity === '' && tile.style.transform === '' && getComputedStyle(tile).opacity === '1')", true);
+    $page->script('window.faded = 0; new MutationObserver(() => window.faded++).observe('.$track.', { subtree: true, attributes: true, attributeFilter: ["style"] }); window.scrollTo(0, document.documentElement.scrollHeight)');
+    $page->wait(0.3)->script("{$track}.scrollIntoView({ block: 'center' })");
+    $page->wait(0.6)->assertScript('window.faded', 0);
+});
+
+test('nothing shifts while a page loads and scrolls', function (string $name, string $screen) {
+    $page = motionPage($name, $this->{$screen});
+    // Buffered, so the shifts from before this line count too.
+    $page->script('window.shift = 0; new PerformanceObserver((list) => list.getEntries().forEach((entry) => { entry.hadRecentInput || (window.shift += entry.value); })).observe({ type: "layout-shift", buffered: true }); true');
+    scrolledThrough($page);
+    $page->wait(0.5);
+
+    expect($page->script('window.shift'))->toBeLessThan(0.02);
+    $page->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true);
+})->with(['landing', 'home'])->with(['desktop', 'phone']);
+
+test('an answer in the FAQ fades in where it stands', function () {
+    $panel = 'document.querySelector("#faq-answer-2")';
+
+    $page = motionPage('landing', $this->desktop);
+    $page->script('document.querySelector("#faq").scrollIntoView()');
+    $page->click('#faq-question-2')->wait(0.05);
+    $height = $page->script("{$panel}.getBoundingClientRect().height");
+
+    $page->wait(0.4)->assertScript("{$panel}.getBoundingClientRect().height", $height)
+        ->assertScript("getComputedStyle({$panel}).visibility", 'visible')
+        ->assertScript("getComputedStyle({$panel}.firstElementChild).opacity", '1')
+        ->assertScript("document.querySelector('#faq-answer-0').getBoundingClientRect().height", 0);
+
+    expect($height)->toBeGreaterThan(40);
+});

@@ -39,7 +39,7 @@
         </div>
 
         @if (count($books))
-            <div class="landing-stage" aria-hidden="true">
+            <div x-data x-motion-parallax="24" class="landing-stage" aria-hidden="true">
                 @foreach ($slots as $index => $slot)
                     @php($book = $books[$index] ?? null)
                     @if ($book)

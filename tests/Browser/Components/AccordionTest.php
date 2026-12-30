@@ -9,7 +9,7 @@ beforeEach(function () {
     $this->first = 'document.querySelector("[data-test=first]")';
     $this->second = 'document.querySelector("[data-test=second]")';
     $this->summary = fn (string $which) => "[data-test={$which}] summary";
-    $this->panelHeight = fn (string $which) => "document.querySelector('[data-test={$which}] [x-collapse]').getBoundingClientRect().height";
+    $this->panelHeight = fn (string $which) => "document.querySelector('[data-test={$which}] [data-accordion-panel]').getBoundingClientRect().height";
 });
 
 test('the accordion follows the APG pattern: Enter and Space toggle, groups are exclusive, before and after wire:navigate', function () {
@@ -29,7 +29,7 @@ test('the accordion follows the APG pattern: Enter and Space toggle, groups are 
     });
 });
 
-test('closing plays the collapse before the details closes, and opening grows the panel', function () {
+test('closing fades the panel before the details closes, and opening takes its room at once', function () {
     $page = visit($this->path)->wait(1);
     $page->click(($this->summary)('first'))->wait(0.5)->assertScript(($this->panelHeight)('first').' > 0', true);
 
@@ -50,7 +50,7 @@ test('reduced motion opens and closes without transitions', function () {
     assertComponentAcceptance($this->path, function ($page) {
         $page->keys(($this->summary)('first'), 'Enter')
             ->assertScript(($this->panelHeight)('first').' > 0', true)
-            ->assertScript('getComputedStyle(document.querySelector("[data-test=first] [x-collapse]")).transitionProperty', 'none')
+            ->assertScript('getComputedStyle(document.querySelector("[data-test=first] [data-accordion-panel]")).transitionDuration', '0s')
             ->keys(($this->summary)('first'), 'Enter')
             ->wait(0.3)
             ->assertScript("{$this->first}.open", false);

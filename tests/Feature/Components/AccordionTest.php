@@ -9,7 +9,7 @@ test('an accordion is a details with a summary title and a collapsing panel', fu
     $html = renderAccordion();
 
     expect(htmlQuery($html, '//details/summary//span[normalize-space()="Why is this classified here?"]')->length)->toBe(1)
-        ->and(htmlQuery($html, '//details//div[@x-collapse][@x-show="expanded"]/p[normalize-space()="Because of its subject."]')->length)->toBe(1)
+        ->and(htmlQuery($html, '//details//div[@data-accordion-panel][@x-show="expanded"]/p[normalize-space()="Because of its subject."]')->length)->toBe(1)
         ->and(htmlQuery($html, '//details[@open]')->length)->toBe(0)
         ->and(htmlQuery($html, '//details[@name]')->length)->toBe(0);
 });
@@ -34,5 +34,5 @@ test('the summary is a 44px focusable row, and the chevron animates only with mo
     $html = renderAccordion();
 
     expect($html)->toContain('min-h-11')->toContain('focus-ring')->toContain('motion-safe:transition-transform')
-        ->and($html)->toContain('motion-reduce:transition-none!');
+        ->and($html)->toContain('transition-opacity duration-(--motion-fast)');
 });

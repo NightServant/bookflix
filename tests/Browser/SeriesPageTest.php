@@ -35,7 +35,7 @@ test('the call to action opens volume 1 and the series link on the story page co
     $page->click('See the series')->wait(1)->assertPathIs('/series/'.$this->series->slug)->assertSee('Volumes')->assertNoJavaScriptErrors();
 });
 
-test('the header cover, the LCP image, paints at full opacity on the first frame while the text still reveals', function () {
+test('the header cover, the LCP image, paints at full opacity on the first frame, and so does the text beside it', function () {
     $page = visit(route('series.show', $this->series->slug), ['viewport' => ['width' => 1280, 'height' => 900]]);
 
     // Motion is allowed here: nothing from the cover up to the header may be hidden or animating, not even for a moment, and no reveal may own it.

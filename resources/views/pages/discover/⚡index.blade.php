@@ -280,7 +280,7 @@ new #[Title('Discover')] class extends Component {
                 </nav>
             @endif
 
-            <ul x-data x-motion-reveal data-stagger="30" class="mt-6 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:gap-4 md:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
+            <ul class="mt-6 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:gap-4 md:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
                 @foreach ($this->tiles as $tile)
                     <li wire:key="format-{{ $tile->id }}">
                         <a
@@ -324,7 +324,7 @@ new #[Title('Discover')] class extends Component {
         </div>
 
         @if ($this->subjects->isNotEmpty())
-            <ul x-data x-motion-reveal data-stagger="30" class="mt-4 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:gap-4 md:grid-cols-[repeat(auto-fill,minmax(13rem,16rem))]">
+            <ul class="mt-4 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:gap-4 md:grid-cols-[repeat(auto-fill,minmax(13rem,16rem))]">
                 @foreach ($this->subjects as $subject)
                     <li wire:key="subject-{{ $subject->id }}">
                         <x-subject-tile :dewey-class="$subject" fluid />

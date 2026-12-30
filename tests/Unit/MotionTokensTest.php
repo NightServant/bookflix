@@ -156,3 +156,46 @@ test('a skeleton waits before it shows, and the wait is a token', function () {
         ->toMatch('/skeleton-in var\(--motion-base\) var\(--ease-out-bookflix\) var\(--skeleton-delay\) forwards/')
         ->toMatch('/skeleton-pulse [\d.]+s ease-in-out calc\(var\(--skeleton-delay\) \+ var\(--motion-base\)\) infinite alternate/');
 });
+
+/** What moves the rest of the page when it changes. */
+const LAYOUT_PROPERTIES = '(?:(?:min-|max-)?(?:width|height|inline-size|block-size)|margin[\w-]*|padding[\w-]*|top|right|bottom|left|inset[\w-]*|gap|font-size|line-height|grid-template[\w-]*|flex-basis|border(?:-\w+)?-width)';
+
+test('nothing animates a layout property', function () {
+    $offenders = [];
+
+    foreach (['resources/css/app.css', 'resources/css/landing.css'] as $path) {
+        $css = stylesheet($path);
+
+        preg_match_all('/\btransition(?:-property)?:[^;{}]*;/', $css, $transitions);
+        array_push($offenders, ...preg_grep('/(?<![\w-])(?:all|'.LAYOUT_PROPERTIES.')(?![\w-])/', $transitions[0]));
+
+        preg_match_all('/@keyframes ([\w-]+) (\{(?:[^{}]|(?2))*\})/', $css, $keyframes, PREG_SET_ORDER);
+        expect($keyframes)->not->toBeEmpty();
+
+        foreach ($keyframes as [, $name, $body]) {
+            preg_match('/(?<![\w-])'.LAYOUT_PROPERTIES.'\s*:/', $body) && $offenders[] = "@keyframes {$name}";
+        }
+    }
+
+    foreach (viewSources() as $path => $source) {
+        preg_match_all('/\btransition-all\b|\bx-collapse\b|\btransition-\[[^\]]*\]/', $source, $classes);
+        $moving = preg_grep('/^(?:transition-all|x-collapse)$|(?<![\w-])'.LAYOUT_PROPERTIES.'(?![\w-])/', $classes[0]);
+        $moving === [] || $offenders[] = $path.': '.implode(', ', $moving);
+    }
+
+    foreach (glob(dirname(__DIR__, 2).'/resources/js/{,*/}*.js', GLOB_BRACE) as $path) {
+        preg_match_all('/\banimate\((?:[^;]*?)\}\s*[,)]/s', (string) file_get_contents($path), $calls);
+        preg_grep('/(?<![\w-])(?:width|height|margin\w*|padding\w*|top|left|right|bottom)\s*:/', $calls[0]) && $offenders[] = basename($path);
+    }
+
+    expect($offenders)->toBe([]);
+});
+
+test('two things reveal themselves on scroll, a short way and once', function () {
+    $views = array_keys(array_filter(viewSources(), fn (string $source): bool => preg_match('/<[^>]*\sx-motion-reveal\b/s', $source) === 1));
+    preg_match('/function reveal\(.*?\n\}/s', projectFile('resources/js/motion.js'), $reveal);
+
+    expect($views)->toEqualCanonicalizing(['components/shelf.blade.php', 'components/landing/scattered.blade.php'])
+        ->and($reveal[0] ?? '')->toContain('translateY(8px)')
+        ->toMatch('/inView\(el, \(\) => \{\s*(?:\/\/[^\n]*\s*)*stopObserving\(\);/');
+});

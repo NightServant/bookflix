@@ -611,17 +611,22 @@
     display: grid;
     grid-template-rows: 0fr;
     visibility: hidden;
-    transition: grid-template-rows var(--motion-base) var(--ease-out-bookflix), visibility 0s linear var(--motion-base);
+
+    /* The answer takes its room at once and fades in: a growing height would push the questions under it on every frame. */
+    > div {
+        min-height: 0;
+        overflow: hidden;
+        opacity: 0;
+    }
 
     &[data-open] {
         grid-template-rows: 1fr;
         visibility: visible;
-        transition-delay: 0s;
-    }
 
-    > div {
-        min-height: 0;
-        overflow: hidden;
+        > div {
+            opacity: 1;
+            transition: opacity var(--motion-base) var(--ease-out-bookflix);
+        }
     }
 
     p {
@@ -663,7 +668,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .landing-faq__icon,
-    .landing-faq__panel,
+    .landing-faq__panel > div,
     .landing-faq__button {
         transition: none;
     }

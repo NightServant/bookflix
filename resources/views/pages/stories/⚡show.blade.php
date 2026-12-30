@@ -413,7 +413,7 @@ new #[Title('Story')] class extends Component {
                     </div>
                 </div>
 
-                <div x-motion-reveal data-stagger="60" class="min-w-0 flex-1">
+                <div class="min-w-0 flex-1">
                     <h1 class="line-clamp-3 text-section tracking-tight text-balance text-ink md:text-title">{{ $media->title }}</h1>
                     @if ($media->alternative_titles !== [])
                         <p class="mt-2 line-clamp-2 max-w-prose text-meta text-ink-subtle">{{ __('Also known as') }} {{ implode(', ', $media->alternative_titles) }}</p>
