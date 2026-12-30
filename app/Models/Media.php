@@ -629,7 +629,7 @@ class Media extends Model
     /**
      * What readers say: the extractive summary of the story's published reviews, when the summarize job has written one (see ReviewSummary).
      *
-     * @return HasOne<ReviewSummary, $this, ReviewSummary|null>
+     * @return HasOne<ReviewSummary, $this>
      */
     public function reviewSummary(): HasOne
     {
@@ -639,7 +639,7 @@ class Media extends Model
     /**
      * The extractive summary of the description, when the summarize job has written one (see MediaSummary).
      *
-     * @return HasOne<MediaSummary, $this, MediaSummary|null>
+     * @return HasOne<MediaSummary, $this>
      */
     public function summary(): HasOne
     {
@@ -649,7 +649,7 @@ class Media extends Model
     /**
      * The model-written summary of the description, when the summarize job has written one (see MediaAiSummary).
      *
-     * @return HasOne<MediaAiSummary, $this, MediaAiSummary|null>
+     * @return HasOne<MediaAiSummary, $this>
      */
     public function aiSummary(): HasOne
     {
@@ -703,7 +703,7 @@ class Media extends Model
     /**
      * The live primary class: any primary that has not been rejected.
      *
-     * @return HasOne<MediaDeweyClass, $this, MediaDeweyClass|null>
+     * @return HasOne<MediaDeweyClass, $this>
      */
     public function primaryDewey(): HasOne
     {
@@ -715,7 +715,7 @@ class Media extends Model
     /**
      * The primary class a reader may see on the story (accepted, or pending with enough confidence).
      *
-     * @return HasOne<MediaDeweyClass, $this, MediaDeweyClass|null>
+     * @return HasOne<MediaDeweyClass, $this>
      */
     public function publicPrimaryDewey(): HasOne
     {

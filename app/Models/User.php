@@ -100,7 +100,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /**
      * The user's reading profile; unsaved column defaults when no row exists yet.
      *
-     * @return HasOne<Profile, $this, Profile>
+     * @return HasOne<Profile, $this>
      */
     public function profile(): HasOne
     {
