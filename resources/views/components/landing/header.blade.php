@@ -14,6 +14,7 @@
 --}}
 <div x-data="landingMenu" @keydown.escape.window="open && close()">
     <header
+        wire:transition.navigate="site-header"
         x-data="{ scrolled: false }"
         x-init="scrolled = window.scrollY > 8"
         @scroll.window.passive="scrolled = window.scrollY > 8"

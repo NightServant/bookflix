@@ -250,20 +250,51 @@ test('a skeleton waits 300ms, shows without moving the page, and a quick answer 
     }
 
     $page->assertScript(browserUntil("! {$block}.checkVisibility()"), true)
-        ->assertScript('document.querySelector(".is-refreshing")', null)
+        ->assertScript('document.querySelectorAll(".is-refreshing").length', 0)
         ->assertNoJavaScriptErrors();
 })->with(['motion', 'reduced motion']);
 
-test('a skeleton tile is as tall as the cover it stands for', function () {
+test('marking notices as read leaves the Library\'s list alone', function () {
     $this->actingAs($this->reader);
     LibraryEntry::factory()->for($this->reader)->for($this->stories[0], 'media')->create();
 
     $page = visit(route('library.index', absolute: false), $this->desktop)->wait(1);
-    $page->script('document.querySelector("[data-skeleton=grid]").closest(".absolute").style.display = "block"');
-    $difference = $page->script('Math.abs(document.querySelector("[data-view=grid] a.group").getBoundingClientRect().height - document.querySelector("[data-skeleton=grid] > *").getBoundingClientRect().height)');
+    $page->script(SLOW_REQUESTS);
+    $wire = 'Livewire.find(document.querySelector("#library-sort").closest("[wire\\\\:id]").getAttribute("wire:id"))';
+    // Read once, while the request is out: assertScript would try again until the request had ended.
+    $refreshing = fn (): mixed => $page->script('[window.requests, document.querySelectorAll(".is-refreshing").length].join()');
 
-    expect($difference)->toBeLessThanOrEqual(8);
+    $page->script("{$wire}.markEpisodeNoticesRead(); true");
+    $page->wait(0.6);
+    expect($refreshing())->toBe('1,0');
+
+    $page->wait(1.5)->script("{$wire}.\$toggle('favorites'); true");
+    $page->wait(0.6);
+    expect($refreshing())->toBe('2,1');
+    $page->assertNoJavaScriptErrors();
 });
+
+test('a skeleton lies exactly over the list it stands for', function (string $path, string $view) {
+    $this->actingAs($this->reader);
+    foreach (Media::query()->get() as $story) {
+        LibraryEntry::factory()->for($this->reader)->for($story, 'media')->create();
+    }
+
+    $page = visit($path, $this->desktop)->wait(1);
+    $page->script('document.querySelector("[data-skeleton='.$view.']").closest(".absolute").style.display = "block"');
+    $tops = fn (string $list): array => $page->script('Array.from(document.querySelectorAll("'.$list.' > *")).map((el) => Math.round(el.getBoundingClientRect().top))');
+    $real = $tops("[data-view={$view}]");
+    $grey = array_slice($tops("[data-skeleton={$view}]"), 0, count($real));
+
+    expect($grey[0])->toBe($real[0])
+        // Covers have one height, so their rows keep step. A row of the list is as tall as its description.
+        ->and($view === 'grid' ? abs(end($grey) - end($real)) : 0)->toBeLessThanOrEqual(2);
+})->with([
+    'the Library, covers' => ['/library', 'grid'],
+    'the Library, list' => ['/library?view=list', 'list'],
+    'Search, covers' => ['/search?q=Panel', 'grid'],
+    'Search, list' => ['/search?q=Panel&view=list', 'list'],
+]);
 
 test('the bar on top of a page change is ink', function () {
     motionPage('home', $this->desktop)
@@ -394,7 +425,7 @@ test('a drawer slides in from its edge, holds the focus, and gives it and the pa
 test('one page fades into the next where each stands, the page can be used meanwhile, and reduced motion swaps at once', function (bool $still) {
     $page = motionPage('home', $still ? $this->still : $this->desktop);
     $page->script('window.scrollTo(0, 400)');
-    $top = 'Math.round(document.querySelector("[wire\\\\:transition\\\\.navigate]").getBoundingClientRect().top)';
+    $top = 'Math.round(document.querySelector("[wire\\\\:transition\\\\.navigate=\'\']").getBoundingClientRect().top)';
     $from = $page->wait(0.3)->script($top);
     $page->script(<<<'JS'
         // Read just after each frame is painted, so it is what the reader saw.
@@ -407,6 +438,7 @@ test('one page fades into the next where each stands, the page can be used meanw
             if (document.getAnimations().some((animation) => animation.effect?.pseudoElement === "::view-transition-old(livewire-navigate)")) {
                 (window.old ??= new Set()).add(getComputedStyle(document.documentElement, "::view-transition-old(livewire-navigate)").translate);
                 window.through ??= getComputedStyle(document.documentElement, "::view-transition").pointerEvents;
+                window.header ??= [getComputedStyle(document.documentElement, "::view-transition-group(site-header)").zIndex, getComputedStyle(document.documentElement, "::view-transition-new(site-header)").animationName].join(" ");
             }
             requestAnimationFrame(() => setTimeout(look));
         })(); true
@@ -415,14 +447,16 @@ test('one page fades into the next where each stands, the page can be used meanw
     $page->wait(1.5)->assertPathIs('/discover')
         ->assertScript('window.fades.some(([part]) => part === "::view-transition-new(livewire-navigate)")', ! $still)
         ->assertScript('window.fades.every(([, duration]) => duration <= 350)', true)
-        ->assertScript('document.querySelectorAll("[wire\\\\:transition\\\\.navigate]").length', 1);
+        ->assertScript('document.querySelectorAll("[wire\\\\:transition\\\\.navigate=\'\']").length', 1);
 
     if (! $still) {
         // The page being left was scrolled, and stays there as it fades; nothing slides.
         expect($from)->toBeLessThan(-100);
         $page->assertScript('[...window.old].join("|")', '0px '.($from - $page->script($top)).'px')
             ->assertScript('window.fades.some(([part]) => part === "::view-transition-group(livewire-navigate)")', false)
-            ->assertScript('window.through', 'none');
+            ->assertScript('window.through', 'none')
+            // The header stands still above the content that fades under it.
+            ->assertScript('window.header', '1 none');
     }
 
     $page->assertScript('window.scrollY', 0)->assertNoJavaScriptErrors();

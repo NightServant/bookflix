@@ -212,7 +212,10 @@ test('dialogs open on the tokens, and the palette fades and scales like them', f
 });
 
 test('every shell but the reader\'s marks its content for the cross-fade between pages', function () {
-    $marked = array_keys(array_filter(viewSources(), fn (string $source): bool => str_contains($source, 'wire:transition.navigate')));
+    $marked = fn (string $mark): array => array_keys(array_filter(viewSources(), fn (string $source): bool => preg_match('/wire:transition\.navigate'.$mark.'/', $source) === 1));
 
-    expect($marked)->toEqualCanonicalizing(['layouts/app.blade.php', 'layouts/admin.blade.php', 'layouts/landing.blade.php', 'layouts/auth/simple.blade.php']);
+    expect($marked('(?!=)'))->toEqualCanonicalizing(['layouts/app.blade.php', 'layouts/admin.blade.php', 'layouts/landing.blade.php', 'layouts/auth/simple.blade.php', 'layouts/auth/split.blade.php'])
+        // What stands still above the content while it fades has a layer of its own.
+        ->and($marked('="site-header"'))->toEqualCanonicalizing(['layouts/app/header.blade.php', 'layouts/admin.blade.php', 'components/landing/header.blade.php'])
+        ->and($marked('="bottom-bar"'))->toEqualCanonicalizing(['components/bottom-nav.blade.php', 'components/landing/sticky-cta.blade.php']);
 });

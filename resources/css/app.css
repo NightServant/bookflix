@@ -315,14 +315,30 @@ html[data-hero-transition]::view-transition-new(hero-cover) {
 /*
  * From one page to the next (`wire:transition.navigate` on a layout's content): the old content fades out where it stood on the screen, which
  * `--page-offset` holds when it was scrolled (resources/js/motion.js), and the new one fades in. The group would slide between the two places, so it
- * does not move, and the pointer reaches the new page at once. Livewire starts none of this under reduced motion.
+ * does not move, and the pointer reaches the new page at once. The header and the bar along the bottom of a phone (`site-header`, `bottom-bar`) stand
+ * still above both: without a layer of their own the content would be drawn over them until it has faded. Livewire starts none of this under reduced
+ * motion.
  */
 ::view-transition {
     pointer-events: none;
 }
 
-::view-transition-group(livewire-navigate) {
+::view-transition-group(livewire-navigate),
+::view-transition-group(site-header),
+::view-transition-group(bottom-bar),
+::view-transition-new(site-header),
+::view-transition-new(bottom-bar) {
     animation: none;
+}
+
+::view-transition-group(site-header),
+::view-transition-group(bottom-bar) {
+    z-index: 1;
+}
+
+::view-transition-old(site-header),
+::view-transition-old(bottom-bar) {
+    display: none;
 }
 
 ::view-transition-old(livewire-navigate),

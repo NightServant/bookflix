@@ -50,6 +50,20 @@ test('what is being refreshed keeps its place, and the skeleton lies over it', f
         ->and(Blade::render('<x-refreshing>a<x-slot:skeleton>b</x-slot:skeleton></x-refreshing>'))->not->toContain('wire:target');
 });
 
+test('only what changes the Library\'s list brings its skeleton, not marking a notice as read', function () {
+    $source = (string) file_get_contents(resource_path('views/pages/library/⚡index.blade.php'));
+    preg_match('/refreshes = \'([^\']+)\'/', $source, $list);
+    $targets = explode(', ', $list[1] ?? '');
+    // An action by its name; `$set` and `$toggle` by the property they change.
+    preg_match_all('/wire:(?:click="(?:\$(?:set|toggle)\(\')?|model\.live=")(\w+)/', $source, $triggers);
+
+    expect($triggers[1])->toContain('status', 'favorites', 'sort', 'clearFilters')
+        ->and(array_values(array_diff([...$triggers[1], 'nextPage', 'previousPage'], $targets)))->toBe([])
+        ->and($targets)->not->toContain('markEpisodeNoticesRead')->not->toContain('openedNotice')
+        ->and(substr_count($source, '<x-refreshing :target="$refreshes"'))->toBe(2)
+        ->and(substr_count($source, '<x-refreshing'))->toBe(2);
+});
+
 test('the pages that wait have one: the reviews, Search, the Library, an admin table and an admin chart', function () {
     $reader = User::factory()->create();
     $story = Media::factory()->create();

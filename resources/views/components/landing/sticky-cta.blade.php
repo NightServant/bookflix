@@ -6,6 +6,7 @@
 --}}
 <div
     data-test="sticky-cta"
+    wire:transition.navigate="bottom-bar"
     x-data
     :inert="$store.landingChrome.pastFaq"
     :class="{ 'translate-y-full opacity-0 pointer-events-none': $store.landingChrome.pastFaq }"

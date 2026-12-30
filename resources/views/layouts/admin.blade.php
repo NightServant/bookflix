@@ -56,7 +56,7 @@
             </flux:sidebar.nav>
         </flux:sidebar>
 
-        <flux:header class="border-b border-hairline bg-canvas px-4! lg:hidden">
+        <flux:header wire:transition.navigate="site-header" class="border-b border-hairline bg-canvas px-4! lg:hidden">
             <flux:sidebar.toggle class="focus-ring min-h-11 min-w-11 lg:hidden" icon="bars-2" inset="left" :aria-label="__('Open menu')" />
             <x-app-logo :href="route('admin.index')" wire:navigate class="ms-2" data-test="logo" />
             <flux:spacer />

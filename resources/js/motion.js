@@ -137,7 +137,7 @@ function crossfade(el, { expression }, { effect, evaluateLater, cleanup }) {
 
 /** How far the content of the page being left stands above the next one's, for its fade (the page transition in app.css). */
 function pageOffset() {
-    const top = () => document.querySelector('[wire\\:transition\\.navigate]')?.getBoundingClientRect().top ?? 0;
+    const top = () => document.querySelector('[wire\\:transition\\.navigate=""]')?.getBoundingClientRect().top ?? 0;
     let from = 0;
 
     document.addEventListener('livewire:navigating', () => (from = top()));

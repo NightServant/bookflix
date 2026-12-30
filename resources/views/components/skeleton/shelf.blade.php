@@ -1,9 +1,9 @@
-@props(['layout' => 'shelf', 'count' => null])
+@props(['layout' => 'shelf', 'count' => null, 'status' => false])
 
 {{--
     Where covers are on their way. `layout` is the shape of what is coming: `shelf` (a title over one row of tiles, like <x-shelf>), `grid` (the
-    Library's and Search's cover grid) or `list` (<x-result-row>). Every grey block is a `skeleton`, which stays invisible for the first 300ms;
-    nothing else in here may draw a line or a fill, or it would show at once.
+    Library's and Search's cover grid) or `list` (<x-result-row>). `status` adds the line the Library writes under a tile. Every grey block is a
+    `skeleton`, which stays invisible for the first 300ms; nothing else in here may draw a line or a fill, or it would show at once.
 --}}
 @php($count ??= $layout === 'list' ? 4 : 6)
 
@@ -34,6 +34,9 @@
                     <div class="skeleton h-3 w-4/5 rounded-control"></div>
                     <div class="skeleton h-3 w-1/2 rounded-control"></div>
                 </div>
+                @if ($status)
+                    <div class="mt-1 flex h-[1lh] items-center text-legal"><div class="skeleton h-3 w-2/5 rounded-control"></div></div>
+                @endif
             </div>
         @endif
     @endfor
