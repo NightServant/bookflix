@@ -23,13 +23,18 @@ The cloud container's setup is the one in the Phase 9 ledger (PHP 8.4, Postgres 
 
 P10-R1 to P10-R12 are in the plan, with their costs. Rulings made while building follow, numbered on.
 - **P10-R13: the assistant's three dots and typing caret join P10-R2's list of ambient loops.** They came after the plan was written (PR #51). They show that an answer is on its way, answer nothing the reader did, and are still under reduced motion. Cost if wrong: none.
+- **P10-R14: a cover's surface step is a border on `::after`, clear at rest.** The plan's inset ring would be painted under the picture, and a hairline that always shows would change every cover on the site. Cost if wrong: one class.
+- **P10-R15: two transitions that only repaint stay: the hero fan's `filter` and the edge fade's mask lengths.** Neither moves the layout, and both are on the tokens. Cost if wrong: two lines.
+- **P10-R16: on a touch screen the Top 10's titles always show.** They came up on hover only, so a touch reader never saw them. The plan's `:focus-within` rule is left out, because nothing in that row takes focus. Cost if wrong: one media query.
 
 ## Tasks
 
 | Task | Commit | Result |
 |---|---|---|
 | 10.1 Tokens, literals, reduced motion | `100d5d1` | DONE: `--motion-slow` is 300ms; new tokens for the stagger, the skeleton delay, the press and lift scales and the cross-fade easing. `MOTION` in `motion.js` is their twin, easings included. Every literal duration in the CSS, the views and the scripts now reads a token. One rule in the base layer makes every transition and animation instant under reduced motion. `MotionTokensTest` 7 (all failed before the change), `tests/Browser/MotionTest.php` 4 (the same); Components and Unit 523, LandingTest 44, HomeTest 14, ReaderChromeTest 24. |
+| 10.2 Hover, focus and press | `49cd4ab` | DONE: `press` (0.98) on every `x-cta`; `lift` (1.04) on cover tiles, the Top 10 and the hero fan, for the mouse and for the keyboard, with a 1px border step. A hover only counts on a device that has one. The Top 10 shows its titles on touch screens. MotionTest 8, HomeTest 14, HomeRecommendationsTest 15, AccessibilityTest 7, CoverTileTest 5; Unit and Components with the landing feature file 293. |
 
 ### Task notes
 
 - **10.1** A bare `transition-*` class now runs on the tokens too, through Tailwind's `--default-transition-duration`. The reduced-motion rule sets the transition delay to zero as well, or a zero-length change would still wait for its delay; it leaves an animation's delay alone, because that is what holds a skeleton back in Task 10.5. The reader's bars fade in 150ms where they took 200ms, and `ReaderChromeTest` says so. The Usage page's meters fill in 300ms (they took 700ms). `DESIGN.md` names the new values.
+- **10.2** `lift` and `press` are two utilities in `app.css`, so a new tile or button takes the state by name. Under reduced motion neither moves; the border step still shows which tile is meant. The hero fan's buttons, the collection rows and the Discover covers had a hover state and no keyboard one; they have both now.

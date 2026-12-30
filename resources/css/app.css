@@ -207,6 +207,18 @@
     @apply outline-hidden focus-visible:ring-2 focus-visible:ring-accent-electric focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
 }
 
+/* A mark that appears because of what the reader just did: a check, the filled heart. */
+@utility pop {
+    animation: pop var(--motion-fast) var(--ease-out-bookflix);
+}
+
+@keyframes pop {
+    from {
+        transform: scale(0.8);
+        opacity: 0;
+    }
+}
+
 /* A button gives a little under the pointer, a finger or the space bar. Worn by every <x-cta>. */
 @utility press {
     transition: transform var(--motion-fast) var(--ease-out-bookflix), background-color var(--motion-fast) var(--ease-out-bookflix);

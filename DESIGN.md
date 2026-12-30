@@ -243,6 +243,7 @@ Standard controls at standard sizes, the same vocabulary on every screen. Every 
 - **Style:** `surface-input` fill, `border-input` outline, 4px radius, 44px minimum height (Flux's 40px is overridden). Labels sit above at 8px.
 - **Focus:** the electric-blue 2px ring with a canvas offset. The search input is a single 640 to 720px field (`max-w-2xl`, 672px) and never full-bleed.
 - **Switch:** 24 x 40 pill with a 1px border in both states and an 18px knob inset 3px. Off is `surface-input` with an ink-subtle knob; on is white with a black knob. 150ms colour and slide, instant under reduced motion. Never red.
+- **Confirmations:** a green check (`success`) pops in once, 150ms, for a save that worked (with "Saved.") and for a field that passed its check when the reader left it. Both keep their room in the layout, and both say it in words to a screen reader. The favorite heart fills and pops the same way, only on the click that did it.
 - **Checkbox (filter-check):** 20px square; ink fill with a canvas tick when checked, a dash when mixed, outline with a quiet tick when only implied.
 
 ### Navigation

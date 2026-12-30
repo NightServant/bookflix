@@ -109,3 +109,70 @@ test('under reduced motion a cover stays the size it is', function () {
         ->hover('#tile')->wait(0.3)
         ->assertScript('getComputedStyle(document.querySelector("#tile img")).transform', 'none');
 });
+
+/** Notes the name of every CSS animation that starts on the page from now on. */
+const ANIMATION_LOG = 'window.started = []; document.addEventListener("animationstart", (event) => window.started.push(event.animationName), true)';
+
+test('a switch slides and changes colour, and "Saved." comes with a check that moves nothing', function () {
+    $this->actingAs($this->reader);
+    $setting = '[data-test=personalization-setting]';
+    $knob = "getComputedStyle(document.querySelector('{$setting} ui-switch > span')).translate";
+    $track = "getComputedStyle(document.querySelector('{$setting} ui-switch')).backgroundColor";
+    $height = "document.querySelector('{$setting}').getBoundingClientRect().height";
+
+    $page = visit(route('settings.edit', absolute: false), $this->desktop)->wait(1);
+    $page->script("document.querySelector('{$setting}').scrollIntoView({ block: 'center' })");
+    $page->script(ANIMATION_LOG);
+    [$knobOn, $trackOn, $before] = [$page->script($knob), $page->script($track), $page->script($height)];
+
+    $page->click("{$setting} ui-switch")
+        ->assertScript(browserUntil("document.querySelector('{$setting} [role=status]').innerText.trim() === 'Saved.'"), true)
+        ->wait(0.3)
+        ->assertScript($height, $before)
+        ->assertScript('window.started.includes("pop")', true);
+
+    expect($trackOn)->toBe('rgb(255, 255, 255)')
+        ->and($page->script($track))->toBe('rgb(45, 45, 45)')
+        ->and($page->script($knob))->not->toBe($knobOn);
+});
+
+test('leaving a field checks it: a green check for a good value, the error for a bad one', function () {
+    $this->actingAs($this->reader);
+    $name = 'document.querySelector("input[autocomplete=name]")';
+
+    $page = visit(route('settings.edit', absolute: false), $this->desktop)->wait(1)
+        ->assertScript('document.querySelectorAll("[data-field-valid]").length', 0);
+    $width = $page->script("{$name}.getBoundingClientRect().width");
+
+    $page->fill('input[autocomplete=name]', 'Ada Lovelace')->keys('input[autocomplete=name]', 'Tab')
+        ->assertScript(browserUntil('document.querySelector("[data-field-valid=name]") !== null'), true)
+        ->assertScript('getComputedStyle(document.querySelector("[data-field-valid=name]")).color', 'rgb(70, 211, 105)')
+        ->assertScript("{$name}.getBoundingClientRect().width", $width)
+        ->assertNoAccessibilityIssues()
+        ->fill('input[autocomplete=name]', '')->keys('input[autocomplete=name]', 'Tab')
+        ->assertScript(browserUntil('document.querySelector("[data-field-valid=name]") === null && '.$name.'.getAttribute("aria-invalid") === "true"'), true)
+        ->assertNoJavaScriptErrors();
+});
+
+test('the heart fills and pops when a story becomes a favorite, and not under reduced motion', function (bool $still) {
+    $this->actingAs($this->reader);
+    $heart = 'button[aria-label="Favorite"]';
+
+    $page = visit(route('stories.show', $this->stories[0]->slug, absolute: false), $still ? $this->still : $this->desktop)->wait(1);
+    $page->script(ANIMATION_LOG);
+    // Under reduced motion the animation still "starts", for a hundredth of a millisecond; what counts is that it has no length.
+    $page->click($heart)
+        ->assertScript(browserUntil("document.querySelector('{$heart}').getAttribute('aria-pressed') === 'true'"), true)
+        ->assertScript(browserUntil('document.querySelector("svg.pop") !== null'), true)
+        ->assertScript('parseFloat(getComputedStyle(document.querySelector("svg.pop")).animationDuration) > 0.001', ! $still);
+
+    if (! $still) {
+        $page->assertScript('window.started.includes("pop")', true);
+    }
+
+    // Taking it back is no occasion.
+    $page->wait(0.3)->click($heart)
+        ->assertScript(browserUntil("document.querySelector('{$heart}').getAttribute('aria-pressed') === 'false'"), true)
+        ->assertScript('document.querySelector("svg.pop")', null)
+        ->assertNoJavaScriptErrors();
+})->with(['motion' => [false], 'reduced motion' => [true]]);
