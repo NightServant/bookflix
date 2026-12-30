@@ -359,8 +359,8 @@ return [
             [
                 'key' => 'profile',
                 'title' => 'Profile and preferences',
-                'what' => 'Your avatar, headline, bio, reading languages and length, the genres and themes you pick, your privacy, email and AI switches, and whether you confirmed you are an adult to see mature titles.',
-                'why' => 'To show your profile and to shape the catalog and suggestions to what you asked for.',
+                'what' => 'Your avatar, headline, bio, country if you set it, reading languages and length, the genres and themes you pick, your privacy, email and AI switches, and whether you confirmed you are an adult to see mature titles.',
+                'why' => 'To show your profile and to shape the catalog and suggestions to what you asked for. Your country decides which licensed stories you can read, and which helplines Ask lists if you need one.',
                 'kept' => 'Until you change it or the account is deleted.',
                 'tables' => ['profiles', 'user_preferences'],
             ],
@@ -451,6 +451,37 @@ return [
             ['feature' => 'Search:', 'sends' => 'while Bookflix AI is on, the words you search for go to the AI service so it can understand the query. This applies to every signed-in reader and has no separate switch.'],
             ['feature' => 'Summaries:', 'sends' => 'a story\'s public description.'],
             ['feature' => 'Explanations:', 'sends' => 'the public details of the two stories and why one was suggested.'],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Licensing
+    |--------------------------------------------------------------------------
+    |
+    | `countries` are the 249 assigned ISO 3166-1 alpha-2 codes, the only ones a
+    | reader's country or a licence may name (App\Licensing\Countries has their
+    | English names). An expiring licence reaches the admin queue and the admins
+    | `warn_days` before it ends.
+    |
+    */
+
+    'licensing' => [
+        'warn_days' => (int) env('BOOKFLIX_LICENSE_WARN_DAYS', 21),
+        'countries' => [
+            'AD', 'AE', 'AF', 'AG', 'AI', 'AL', 'AM', 'AO', 'AQ', 'AR', 'AS', 'AT', 'AU', 'AW', 'AX', 'AZ', 'BA', 'BB', 'BD', 'BE',
+            'BF', 'BG', 'BH', 'BI', 'BJ', 'BL', 'BM', 'BN', 'BO', 'BQ', 'BR', 'BS', 'BT', 'BV', 'BW', 'BY', 'BZ', 'CA', 'CC', 'CD',
+            'CF', 'CG', 'CH', 'CI', 'CK', 'CL', 'CM', 'CN', 'CO', 'CR', 'CU', 'CV', 'CW', 'CX', 'CY', 'CZ', 'DE', 'DJ', 'DK', 'DM',
+            'DO', 'DZ', 'EC', 'EE', 'EG', 'EH', 'ER', 'ES', 'ET', 'FI', 'FJ', 'FK', 'FM', 'FO', 'FR', 'GA', 'GB', 'GD', 'GE', 'GF',
+            'GG', 'GH', 'GI', 'GL', 'GM', 'GN', 'GP', 'GQ', 'GR', 'GS', 'GT', 'GU', 'GW', 'GY', 'HK', 'HM', 'HN', 'HR', 'HT', 'HU',
+            'ID', 'IE', 'IL', 'IM', 'IN', 'IO', 'IQ', 'IR', 'IS', 'IT', 'JE', 'JM', 'JO', 'JP', 'KE', 'KG', 'KH', 'KI', 'KM', 'KN',
+            'KP', 'KR', 'KW', 'KY', 'KZ', 'LA', 'LB', 'LC', 'LI', 'LK', 'LR', 'LS', 'LT', 'LU', 'LV', 'LY', 'MA', 'MC', 'MD', 'ME',
+            'MF', 'MG', 'MH', 'MK', 'ML', 'MM', 'MN', 'MO', 'MP', 'MQ', 'MR', 'MS', 'MT', 'MU', 'MV', 'MW', 'MX', 'MY', 'MZ', 'NA',
+            'NC', 'NE', 'NF', 'NG', 'NI', 'NL', 'NO', 'NP', 'NR', 'NU', 'NZ', 'OM', 'PA', 'PE', 'PF', 'PG', 'PH', 'PK', 'PL', 'PM',
+            'PN', 'PR', 'PS', 'PT', 'PW', 'PY', 'QA', 'RE', 'RO', 'RS', 'RU', 'RW', 'SA', 'SB', 'SC', 'SD', 'SE', 'SG', 'SH', 'SI',
+            'SJ', 'SK', 'SL', 'SM', 'SN', 'SO', 'SR', 'SS', 'ST', 'SV', 'SX', 'SY', 'SZ', 'TC', 'TD', 'TF', 'TG', 'TH', 'TJ', 'TK',
+            'TL', 'TM', 'TN', 'TO', 'TR', 'TT', 'TV', 'TW', 'TZ', 'UA', 'UG', 'UM', 'US', 'UY', 'UZ', 'VA', 'VC', 'VE', 'VG', 'VI',
+            'VN', 'VU', 'WF', 'WS', 'YE', 'YT', 'ZA', 'ZM', 'ZW',
         ],
     ],
 

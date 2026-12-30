@@ -1,6 +1,7 @@
 <?php
 
 use App\Ai\Safety\CrisisResources;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -67,3 +68,16 @@ test('the reply names the region first, the directory last, and is short', funct
         ->and($reply)->toContain('emergency number')->toContain('book assistant')
         ->and(mb_strlen($reply))->toBeLessThan(900);
 });
+
+test('the saved country comes before the browser\'s languages, and one with no entry of its own gets the directory, not another country\'s numbers', function (?string $country, string $expected) {
+    $user = User::factory()->create();
+    $user->profile()->updateOrCreate([], ['country' => $country]);
+    $request = Request::create('/', server: ['HTTP_ACCEPT_LANGUAGE' => 'en-US,en;q=0.9']);
+    $request->setUserResolver(fn () => $user->fresh());
+
+    expect(CrisisResources::regionFor($request))->toBe($expected);
+})->with([
+    'an entry of its own' => ['GB', 'GB'],
+    'no entry' => ['FR', 'default'],
+    'not set' => [null, 'US'],
+]);

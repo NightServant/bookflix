@@ -122,11 +122,13 @@ class ExportUserData implements ShouldQueue
             'profile' => [
                 'headline' => $profile->headline,
                 'bio' => $profile->bio,
+                'country' => $profile->country,
                 'has_avatar' => filled($profile->avatar_path),
                 'preferred_languages' => $profile->preferred_languages,
                 'reading_length' => $profile->reading_length->value,
                 'personalization_enabled' => $profile->personalization_enabled,
                 'show_mature' => $profile->show_mature,
+                'email_new_episodes' => $profile->email_new_episodes,
                 'adult_confirmed_at' => $this->time($profile->adult_confirmed_at),
                 'onboarded_at' => $this->time($profile->onboarded_at),
                 'created_at' => $this->time($profile->created_at),
