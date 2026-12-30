@@ -18,6 +18,7 @@ use App\Models\ReadingSession;
 use App\Models\SearchQuery;
 use App\Models\Theme;
 use App\Models\User;
+use App\Models\UserFollow;
 use App\Models\UserInteraction;
 use App\Models\UserPreference;
 use App\Notifications\DataExportReady;
@@ -33,7 +34,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 
-const EXPORT_FILES = ['profile.json', 'preferences.json', 'library.json', 'collections.json', 'ratings.json', 'progress.json', 'bookmarks-and-notes.json', 'history.json', 'interactions.json', 'searches.json', 'reviews.json', 'reports.json', 'assistant-chats.json'];
+const EXPORT_FILES = ['profile.json', 'preferences.json', 'library.json', 'follows.json', 'collections.json', 'ratings.json', 'progress.json', 'bookmarks-and-notes.json', 'history.json', 'interactions.json', 'searches.json', 'reviews.json', 'reports.json', 'assistant-chats.json'];
 
 /**
  * A reader with one row in every table the export reads, one of them behind the mature gate.
@@ -49,6 +50,7 @@ function exportFixture(string $label = 'Mine'): User
 
     LibraryEntry::factory()->for($user)->for($story)->status(ReadingStatus::Reading)->favorite()->create();
     LibraryEntry::factory()->for($user)->for($gated)->create();
+    UserFollow::factory()->for($user)->for($story)->create(['platform' => 'tapas', 'last_episode_read' => 12]);
     $collection = Collection::factory()->for($user)->create(['name' => "{$label} Shelf", 'description' => 'Kept close']);
     CollectionItem::factory()->for($collection)->for($story)->create(['position' => 0, 'note' => 'Start here']);
     CollectionItem::factory()->for($collection)->for($gated)->create(['position' => 1]);
@@ -265,6 +267,18 @@ test('the export has the readers assistant chats with their messages, story titl
         ->and($chats['Dark fantasy']['messages'][1])->toMatchArray(['role' => 'assistant', 'text' => 'Try Crimson Court.', 'stories' => ['Crimson Court']])
         ->and($chats['Dark fantasy']['messages'][1]['sent_at'])->toBeString()
         ->and(exportText($user))->not->toContain('Their private chat')->not->toContain('their private question');
+});
+
+test('the export has the series the reader follows and where they are in them', function () {
+    $user = exportFixture('Mine');
+    exportFixture('Theirs');
+
+    (new ExportUserData($user->id))->handle();
+
+    $follows = exportContents($user)['follows.json'];
+
+    expect($follows)->toHaveCount(1)
+        ->and($follows[0])->toMatchArray(['title' => 'Mine Story', 'platform' => 'tapas', 'last_episode_read' => 12, 'notify' => true, 'opened_episode' => null]);
 });
 
 test('bookmarks and highlights with their notes are in the export, and no one else\'s', function () {

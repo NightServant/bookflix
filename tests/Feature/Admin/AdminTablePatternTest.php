@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\Collection;
+use App\Models\ContentLicense;
 use App\Models\ContentSource;
+use App\Models\CreatorApplication;
 use App\Models\DuplicateCandidate;
 use App\Models\IngestionRun;
 use App\Models\Media;
@@ -32,6 +34,8 @@ function seedAdminPage(string $component): void
         'pages::admin.media.index' => Media::factory()->count(12)->create(),
         'pages::admin.content.index' => ContentSource::factory()->count(12)->create(),
         'pages::admin.staff-picks.index' => Collection::factory()->editorial()->count(12)->create(['user_id' => User::factory()->admin()]),
+        'pages::admin.applications.index' => CreatorApplication::factory()->count(12)->create(),
+        'pages::admin.licenses.index' => ContentLicense::factory()->count(12)->create(),
         'pages::admin.providers.index' => IngestionRun::factory()->count(12)->create(),
         'pages::admin.models.index' => (function () {
             Http::fake(['*/health' => Http::response(['status' => 'ok'])]);
@@ -48,6 +52,8 @@ dataset('table pages', [
     'media' => ['pages::admin.media.index'],
     'reading files' => ['pages::admin.content.index'],
     'staff picks' => ['pages::admin.staff-picks.index'],
+    'applications' => ['pages::admin.applications.index'],
+    'licences' => ['pages::admin.licenses.index'],
     'sync' => ['pages::admin.providers.index'],
     'models' => ['pages::admin.models.index'],
     'users' => ['pages::admin.users.index'],
@@ -91,7 +97,7 @@ test('admin pages use only the four admin button variants and never the native c
         resource_path('views/layouts/admin.blade.php'),
     ];
 
-    expect(count($pages))->toBe(14);
+    expect(count($pages))->toBe(16);
 
     foreach ($pages as $page) {
         $source = file_get_contents($page);

@@ -204,6 +204,7 @@ dataset('nhs pages', [
     'guest privacy policy' => ['guest', '/privacy'],
     'guest terms' => ['guest', '/terms'],
     'guest reading apps' => ['guest', '/help/reading-apps'],
+    'guest publish' => ['guest', '/publish'],
 
     'reader home' => ['reader', '/home'],
     'reader discover' => ['reader', '/discover'],
@@ -230,6 +231,8 @@ dataset('nhs pages', [
     'admin classifications' => ['admin', '/admin/classifications'],
     'admin staff picks' => ['admin', '/admin/staff-picks'],
     'admin content' => ['admin', '/admin/content'],
+    'admin applications' => ['admin', '/admin/applications'],
+    'admin licences' => ['admin', '/admin/licenses'],
     'admin models' => ['admin', '/admin/models'],
     'admin models compare' => ['admin', '/admin/models/compare'],
     'admin users' => ['admin', '/admin/users'],

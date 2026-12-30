@@ -16,5 +16,4 @@
     @endif
 
     {{-- Phase 7 adds the jurisdiction and DRM lines here. --}}
-    {{-- Phase 9: followed series --}}
 </x-legal.section>

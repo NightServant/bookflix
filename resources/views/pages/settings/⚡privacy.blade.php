@@ -3,10 +3,12 @@
 use App\Access\MatureAccess;
 use App\Jobs\ExportUserData;
 use App\Library\ExportStorage;
+use App\Licensing\Countries;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use App\Livewire\SettingsSection;
 
@@ -23,6 +25,11 @@ new class extends SettingsSection {
     public bool $personalizationEnabled = true;
 
     public bool $aiExplanationsEnabled = false;
+
+    public bool $emailNewEpisodes = false;
+
+    /** An ISO 3166-1 alpha-2 code, or empty when the reader has not said. */
+    public ?string $country = '';
 
     public bool $showMature = false;
 
@@ -43,6 +50,8 @@ new class extends SettingsSection {
 
         $this->personalizationEnabled = $profile->personalization_enabled;
         $this->aiExplanationsEnabled = $profile->ai_explanations_enabled;
+        $this->emailNewEpisodes = $profile->email_new_episodes;
+        $this->country = (string) $profile->country;
         $this->showMature = MatureAccess::allows(Auth::user());
         $this->confirmAdult = $this->showMature;
     }
@@ -55,6 +64,31 @@ new class extends SettingsSection {
     public function updatedAiExplanationsEnabled(bool $value): void
     {
         $this->saveToggle('aiExplanationsEnabled', ! $value, fn () => $this->updateAi());
+    }
+
+    public function updatedEmailNewEpisodes(bool $value): void
+    {
+        $this->saveToggle('emailNewEpisodes', ! $value, function () use ($value): void {
+            $user = Auth::user();
+            $user->setRelation('profile', $user->profile()->updateOrCreate([], ['email_new_episodes' => $value]));
+        });
+    }
+
+    public function updatedCountry(): void
+    {
+        $this->saveToggle('country', (string) Auth::user()->profile->country, fn () => $this->saveCountry());
+    }
+
+    /**
+     * Store the reader's country, or forget it when it is empty.
+     */
+    public function saveCountry(): void
+    {
+        $this->country = strtoupper(trim((string) $this->country));
+        $validated = $this->validate(['country' => ['nullable', 'string', Rule::in(Countries::codes())]], ['country.in' => __('Choose a country from the list.')]);
+
+        $user = Auth::user();
+        $user->setRelation('profile', $user->profile()->updateOrCreate([], ['country' => $validated['country'] ?: null]));
     }
 
     /**
@@ -240,6 +274,31 @@ new class extends SettingsSection {
         </x-settings.group>
     @endif
 
+    <x-settings.group :title="__('New Episodes')" :description="__('For the series you follow on an official platform.')">
+        <div class="w-full" data-test="email-episodes-setting">
+            <flux:switch
+                wire:model.live="emailNewEpisodes"
+                :label="__('Email me about new episodes')"
+                :description="__('Off by default. In-app notices stay on for the series you follow.')"
+            />
+
+            <x-settings.toggle-status :result="$toggleResult['emailNewEpisodes'] ?? null" class="mt-2" />
+        </div>
+    </x-settings.group>
+
+    <x-settings.group :title="__('Your Country')" :description="__('Some licensed stories can only be read in the countries their licence covers. If you leave this empty, only the worldwide ones open for you.')">
+        <div class="w-full" data-test="country-setting">
+            <flux:select wire:model.live="country" :label="__('Country')" :description="__('Bookflix never works it out from your connection. Ask also uses it to list helplines near you.')">
+                <flux:select.option value="">{{ __('Not set') }}</flux:select.option>
+                @foreach (\App\Licensing\Countries::all() as $code => $name)
+                    <flux:select.option :value="$code">{{ $name }}</flux:select.option>
+                @endforeach
+            </flux:select>
+
+            <x-settings.toggle-status :result="$toggleResult['country'] ?? null" class="mt-2" />
+        </div>
+    </x-settings.group>
+
     <x-settings.group :title="__('Mature and Adult Titles')" :description="__('Adult-rated titles and the mature, erotic and controversial genres stay hidden everywhere in Bookflix until you turn this on.')">
         <div class="w-full space-y-4" data-test="mature-setting">
             <flux:switch
@@ -262,7 +321,7 @@ new class extends SettingsSection {
 
     @php($export = $this->export)
 
-    <x-settings.group id="export" :title="__('Export Your Data')" :description="__('Take a copy of what Bookflix holds about you: your profile, preferences, library, collections, ratings, reading progress, history, activity, searches, reviews, reports and Ask conversations, as JSON files in one zip. We email you a link when it is ready. It works for :hours hours, and the file is deleted after :days days.', ['hours' => config('bookflix.exports.link_hours'), 'days' => config('bookflix.exports.retention_days')])">
+    <x-settings.group id="export" :title="__('Export Your Data')" :description="__('Take a copy of what Bookflix holds about you: your profile, preferences, library, followed series, collections, ratings, reading progress, history, activity, searches, reviews, reports and Ask conversations, as JSON files in one zip. We email you a link when it is ready. It works for :hours hours, and the file is deleted after :days days.', ['hours' => config('bookflix.exports.link_hours'), 'days' => config('bookflix.exports.retention_days')])">
         <div class="space-y-4">
             <x-cta variant="secondary" icon="arrow-down-tray" icon:variant="outline" wire:click="exportData" :disabled="$export['wait'] > 0" data-test="export-data-button">
                 {{ __('Export my data') }}

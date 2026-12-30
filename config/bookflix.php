@@ -18,6 +18,8 @@ use App\Harvest\Adapters\DigitalComicMuseumAdapter;
 use App\Harvest\Adapters\GutenbergAdapter;
 use App\Harvest\Adapters\StandardEbooksAdapter;
 use App\Harvest\HarvestWorkQueueSource;
+use App\Licensing\LicenseWorkQueueSource;
+use App\Platforms\CreatorApplicationWorkQueueSource;
 
 // The origin (scheme, host, port) of the S3 endpoint, when the reader or export disk is the bucket.
 $bucketParts = in_array('s3', [env('BOOKFLIX_READER_DISK', 'local'), env('BOOKFLIX_EXPORT_DISK', 'local')], true) ? parse_url((string) env('AWS_ENDPOINT')) : false;
@@ -85,6 +87,40 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Official Platforms
+    |--------------------------------------------------------------------------
+    |
+    | Where a story is published officially (App\Platforms\PlatformRegistry). A
+    | platform is shown to readers only when `confirmed` is true; until then no
+    | page, notice or email names it, whatever `platform_links` holds. Turning one
+    | on needs its row in the Phase 9 ledger filled in by the owner first.
+    |
+    | `url_patterns` are the platform's own hosts (a subdomain counts): a link on
+    | any other host is never rendered. `feed_url_template` is an official feed
+    | with `{series}` for the series, and stays null until one is confirmed; new
+    | episodes are never read from a platform's pages.
+    |
+    */
+
+    // TODO(owner): host list unverified until the research step in the ledger (docs/superpowers/plans/mp2-phase-9-ledger.md).
+    'platforms' => [
+        'webtoon' => ['name' => 'Webtoon', 'confirmed' => false, 'url_patterns' => ['webtoons.com'], 'feed_url_template' => null],
+        'tapas' => ['name' => 'Tapas', 'confirmed' => false, 'url_patterns' => ['tapas.io'], 'feed_url_template' => null],
+        'tappytoon' => ['name' => 'Tappytoon', 'confirmed' => false, 'url_patterns' => ['tappytoon.com'], 'feed_url_template' => null],
+        'lezhin' => ['name' => 'Lezhin', 'confirmed' => false, 'url_patterns' => ['lezhin.com', 'lezhinus.com'], 'feed_url_template' => null],
+        'manta' => ['name' => 'Manta', 'confirmed' => false, 'url_patterns' => ['manta.net'], 'feed_url_template' => null],
+        'manga-plus' => ['name' => 'MANGA Plus', 'confirmed' => false, 'url_patterns' => ['mangaplus.shueisha.co.jp'], 'feed_url_template' => null],
+        'shonen-jump' => ['name' => 'Shonen Jump', 'confirmed' => false, 'url_patterns' => ['viz.com'], 'feed_url_template' => null],
+        'k-manga' => ['name' => 'K Manga', 'confirmed' => false, 'url_patterns' => ['kmanga.kodansha.com'], 'feed_url_template' => null],
+        'comikey' => ['name' => 'Comikey', 'confirmed' => false, 'url_patterns' => ['comikey.com'], 'feed_url_template' => null],
+        'globalcomix' => ['name' => 'GlobalComix', 'confirmed' => false, 'url_patterns' => ['globalcomix.com'], 'feed_url_template' => null],
+        'marvel-unlimited' => ['name' => 'Marvel Unlimited', 'confirmed' => false, 'url_patterns' => ['marvel.com'], 'feed_url_template' => null],
+        'dc-universe-infinite' => ['name' => 'DC Universe Infinite', 'confirmed' => false, 'url_patterns' => ['dcuniverseinfinite.com'], 'feed_url_template' => null],
+        'kindle-comixology' => ['name' => 'Kindle / comiXology', 'confirmed' => false, 'url_patterns' => ['comixology.com', 'read.amazon.com'], 'feed_url_template' => null],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Admin Navigation
     |--------------------------------------------------------------------------
     |
@@ -102,10 +138,12 @@ return [
 
     'admin_navigation' => [
         ['label' => 'Overview', 'icon' => 'squares-2x2', 'route' => 'admin.index', 'active' => ['admin.index'], 'tabs' => []],
-        ['label' => 'Catalog', 'icon' => 'book-open', 'route' => 'admin.media.index', 'active' => ['admin.media.*', 'admin.content', 'admin.content.*', 'admin.staff-picks'], 'tabs' => [
+        ['label' => 'Catalog', 'icon' => 'book-open', 'route' => 'admin.media.index', 'active' => ['admin.media.*', 'admin.content', 'admin.content.*', 'admin.staff-picks', 'admin.applications', 'admin.licenses', 'admin.licenses.*'], 'tabs' => [
             ['label' => 'Media', 'route' => 'admin.media.index', 'active' => ['admin.media.*']],
             ['label' => 'Reading files', 'route' => 'admin.content', 'active' => ['admin.content', 'admin.content.*']],
             ['label' => 'Staff picks', 'route' => 'admin.staff-picks', 'active' => ['admin.staff-picks']],
+            ['label' => 'Applications', 'route' => 'admin.applications', 'active' => ['admin.applications']],
+            ['label' => 'Licences', 'route' => 'admin.licenses', 'active' => ['admin.licenses', 'admin.licenses.*']],
         ]],
         ['label' => 'Review', 'icon' => 'rectangle-group', 'route' => 'admin.duplicates', 'active' => ['admin.duplicates', 'admin.classifications'], 'count' => ['duplicates', 'classifications'], 'tabs' => [
             ['label' => 'Duplicates', 'route' => 'admin.duplicates', 'active' => ['admin.duplicates'], 'count' => ['duplicates']],
@@ -128,6 +166,8 @@ return [
         IngestionWorkQueueSource::class,
         ReadingFilesWorkQueueSource::class,
         HarvestWorkQueueSource::class,
+        LicenseWorkQueueSource::class,
+        CreatorApplicationWorkQueueSource::class,
     ],
 
     /*
@@ -256,6 +296,12 @@ return [
         'deletion_notice_days' => 1,
 
         /*
+        | Days a new-episode notice is kept, read or not. `bookflix:check-new-episodes` deletes the older ones.
+        */
+
+        'notice_days' => 90,
+
+        /*
         | Ask chats (P3-R25): a chat not used for `chat_archive_days` is archived, and an archived chat, archived by the reader or by this rule,
         | is deleted `chat_delete_days` after it was archived unless the reader restores it. `bookflix:prune-chats` runs both daily.
         */
@@ -299,7 +345,7 @@ return [
         'operator_name' => env('BOOKFLIX_LEGAL_OPERATOR') ?: null,
         'contact_email' => env('BOOKFLIX_LEGAL_CONTACT_EMAIL') ?: 'bookflixadmin@gmail.com',
         'hosting_provider' => env('BOOKFLIX_LEGAL_HOSTING') ?: null,
-        'updated_at' => '2026-12-07',
+        'updated_at' => '2026-12-30',
 
         'collected' => [
             [
@@ -321,8 +367,8 @@ return [
             [
                 'key' => 'profile',
                 'title' => 'Profile and preferences',
-                'what' => 'Your avatar, headline, bio, reading languages and length, the genres and themes you pick, your privacy and AI switches, and whether you confirmed you are an adult to see mature titles.',
-                'why' => 'To show your profile and to shape the catalog and suggestions to what you asked for.',
+                'what' => 'Your avatar, headline, bio, country if you set it, reading languages and length, the genres and themes you pick, your privacy, email and AI switches, and whether you confirmed you are an adult to see mature titles.',
+                'why' => 'To show your profile and to shape the catalog and suggestions to what you asked for. Your country decides which licensed stories you can read, and which helplines Ask lists if you need one.',
                 'kept' => 'Until you change it or the account is deleted.',
                 'tables' => ['profiles', 'user_preferences'],
             ],
@@ -343,6 +389,14 @@ return [
                 'tables' => ['reading_progress', 'reading_history', 'reader_annotations', 'user_interactions'],
             ],
             [
+                'key' => 'follows',
+                'title' => 'Followed series',
+                'what' => 'The series you follow on an official platform, the last episode you told us you finished, the episode you last opened from here, whether to notify you, and the notices we sent.',
+                'why' => 'To take you to the next episode and tell you when a new one is out.',
+                'kept' => 'Until you unfollow the series or the account is deleted. Notices are deleted after :notice_days days.',
+                'tables' => ['user_follows', 'notifications'],
+            ],
+            [
                 'key' => 'searches',
                 'title' => 'Searches',
                 'what' => 'The words you search for, the filters, how many results came back, and a keyed code for the browsing session. With Personalization off, a search is saved without your account.',
@@ -357,6 +411,14 @@ return [
                 'why' => 'To suggest stories and to learn which suggestions help.',
                 'kept' => 'Suggestions are deleted after :recommendation_days days. The ranking rows stay until the account is deleted.',
                 'tables' => ['recommendations', 'recommendation_events', 'ltr_candidates', 'ltr_scores'],
+            ],
+            [
+                'key' => 'applications',
+                'title' => 'Publishing applications',
+                'what' => 'What you type into the Publish on Bookflix form: your name, email address, your work, its links and the rights you hold, and the note an admin makes about it.',
+                'why' => 'To read your application and answer it by email.',
+                'kept' => 'Until you ask for it to be deleted, at the contact address below. It is not tied to an account, so deleting an account does not delete it.',
+                'tables' => ['creator_applications'],
             ],
             [
                 'key' => 'community',
@@ -393,10 +455,10 @@ return [
             [
                 'key' => 'admin',
                 'title' => 'Admin actions',
-                'what' => 'For admin accounts only: which admin verified a file, merged a duplicate, hid an outside review, checked a classification or handled a report.',
+                'what' => 'For admin accounts only: which admin verified a file, merged a duplicate, hid an outside review, checked a classification, approved a licence or handled a report.',
                 'why' => 'So catalog and moderation decisions can be traced.',
                 'kept' => 'With the catalog record. The link to the admin is removed when that account is deleted.',
-                'tables' => ['duplicate_candidates', 'external_reviews', 'media_dewey_classes'],
+                'tables' => ['duplicate_candidates', 'external_reviews', 'media_dewey_classes', 'content_licenses'],
             ],
         ],
 
@@ -405,6 +467,39 @@ return [
             ['feature' => 'Search:', 'sends' => 'while Bookflix AI is on, the words you search for go to the AI service so it can understand the query. This applies to every signed-in reader and has no separate switch.'],
             ['feature' => 'Summaries:', 'sends' => 'a story\'s public description.'],
             ['feature' => 'Explanations:', 'sends' => 'the public details of the two stories and why one was suggested.'],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Licensing
+    |--------------------------------------------------------------------------
+    |
+    | `countries` are the 249 assigned ISO 3166-1 alpha-2 codes, the only ones a
+    | reader's country or a licence may name (App\Licensing\Countries has their
+    | English names). An expiring licence reaches the admin queue and the admins
+    | `warn_days` before it ends.
+    |
+    */
+
+    'licensing' => [
+        // Where signed agreements are kept: the private `licenses` disk, or `s3`.
+        'disk' => env('BOOKFLIX_LICENSE_DISK', 'licenses'),
+        'warn_days' => (int) env('BOOKFLIX_LICENSE_WARN_DAYS', 21),
+        'countries' => [
+            'AD', 'AE', 'AF', 'AG', 'AI', 'AL', 'AM', 'AO', 'AQ', 'AR', 'AS', 'AT', 'AU', 'AW', 'AX', 'AZ', 'BA', 'BB', 'BD', 'BE',
+            'BF', 'BG', 'BH', 'BI', 'BJ', 'BL', 'BM', 'BN', 'BO', 'BQ', 'BR', 'BS', 'BT', 'BV', 'BW', 'BY', 'BZ', 'CA', 'CC', 'CD',
+            'CF', 'CG', 'CH', 'CI', 'CK', 'CL', 'CM', 'CN', 'CO', 'CR', 'CU', 'CV', 'CW', 'CX', 'CY', 'CZ', 'DE', 'DJ', 'DK', 'DM',
+            'DO', 'DZ', 'EC', 'EE', 'EG', 'EH', 'ER', 'ES', 'ET', 'FI', 'FJ', 'FK', 'FM', 'FO', 'FR', 'GA', 'GB', 'GD', 'GE', 'GF',
+            'GG', 'GH', 'GI', 'GL', 'GM', 'GN', 'GP', 'GQ', 'GR', 'GS', 'GT', 'GU', 'GW', 'GY', 'HK', 'HM', 'HN', 'HR', 'HT', 'HU',
+            'ID', 'IE', 'IL', 'IM', 'IN', 'IO', 'IQ', 'IR', 'IS', 'IT', 'JE', 'JM', 'JO', 'JP', 'KE', 'KG', 'KH', 'KI', 'KM', 'KN',
+            'KP', 'KR', 'KW', 'KY', 'KZ', 'LA', 'LB', 'LC', 'LI', 'LK', 'LR', 'LS', 'LT', 'LU', 'LV', 'LY', 'MA', 'MC', 'MD', 'ME',
+            'MF', 'MG', 'MH', 'MK', 'ML', 'MM', 'MN', 'MO', 'MP', 'MQ', 'MR', 'MS', 'MT', 'MU', 'MV', 'MW', 'MX', 'MY', 'MZ', 'NA',
+            'NC', 'NE', 'NF', 'NG', 'NI', 'NL', 'NO', 'NP', 'NR', 'NU', 'NZ', 'OM', 'PA', 'PE', 'PF', 'PG', 'PH', 'PK', 'PL', 'PM',
+            'PN', 'PR', 'PS', 'PT', 'PW', 'PY', 'QA', 'RE', 'RO', 'RS', 'RU', 'RW', 'SA', 'SB', 'SC', 'SD', 'SE', 'SG', 'SH', 'SI',
+            'SJ', 'SK', 'SL', 'SM', 'SN', 'SO', 'SR', 'SS', 'ST', 'SV', 'SX', 'SY', 'SZ', 'TC', 'TD', 'TF', 'TG', 'TH', 'TJ', 'TK',
+            'TL', 'TM', 'TN', 'TO', 'TR', 'TT', 'TV', 'TW', 'TZ', 'UA', 'UG', 'UM', 'US', 'UY', 'UZ', 'VA', 'VC', 'VE', 'VG', 'VI',
+            'VN', 'VU', 'WF', 'WS', 'YE', 'YT', 'ZA', 'ZM', 'ZW',
         ],
     ],
 
@@ -926,6 +1021,8 @@ return [
             'admin.media.edit' => 'Edit a story in the Bookflix catalogue.',
             'admin.content' => 'Reading files waiting to be checked, and those already offered to readers.',
             'admin.staff-picks' => 'Choose and order the staff picks readers see.',
+            'admin.applications' => 'Read what creators sent through Publish on Bookflix and keep where each one stands.',
+            'admin.licenses' => 'Record what creators and publishers agreed to, and add the files a licence covers.',
             'admin.duplicates' => 'Possible duplicate stories to merge or keep apart.',
             'admin.classifications' => 'Library classes waiting for review before readers see them.',
             'admin.providers' => 'Catalogue sources, their last sync and what each one brought in.',

@@ -109,6 +109,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'reading_length' => ReadingLength::Any,
             'personalization_enabled' => true,
             'show_mature' => false,
+            'email_new_episodes' => false,
         ]);
     }
 
@@ -120,6 +121,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function library(): HasMany
     {
         return $this->hasMany(LibraryEntry::class);
+    }
+
+    /**
+     * The series the reader follows on official platforms (see App\Platforms\PlatformRegistry for which may be shown).
+     *
+     * @return HasMany<UserFollow, $this>
+     */
+    public function follows(): HasMany
+    {
+        return $this->hasMany(UserFollow::class);
     }
 
     /**

@@ -19,6 +19,10 @@ use App\Models\Review;
 use App\Models\Theme;
 use App\Models\Trope;
 use App\Models\User;
+use App\Platforms\NewEpisodes;
+use App\Platforms\Releases\AniListReleases;
+use App\Platforms\Releases\MangaUpdatesReleases;
+use App\Platforms\Releases\ReleaseSource;
 use App\Support\PreResolveHosts;
 use App\Support\SecurityLog;
 use Carbon\CarbonImmutable;
@@ -53,6 +57,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Where the newest episode of a followed series is read, the best first (P9-R6).
+        $this->app->when(NewEpisodes::class)->needs(ReleaseSource::class)->give([MangaUpdatesReleases::class, AniListReleases::class]);
+
         $this->app->bind(QueryParser::class, FallbackQueryParser::class);
         // D2-12: no malware scanner is approved yet, so harvested files are labelled not scanned.
         $this->app->bind(FileScanner::class, NullScanner::class);
@@ -126,6 +133,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Public story pages (P6-R5): a guest gets 120 views a minute per address; a signed-in reader is not limited here.
         RateLimiter::for('story-guest', fn (Request $request): Limit => $request->user() !== null ? Limit::none() : Limit::perMinute(120)->by($request->ip()));
+
+        // "Publish on Bookflix" (Task 9.9): the form is open to anyone, so an address sends five an hour at most. The page itself is not limited.
+        RateLimiter::for('publish-applications', fn (Request $request): Limit => Limit::perHour(5)->by($request->ip()));
 
         // pdf.js reads a file in many small ranges, so a reader gets a roomy allowance (per person, not per address).
         // One save every couple of seconds while reading, plus the beacons; a person, not an address.

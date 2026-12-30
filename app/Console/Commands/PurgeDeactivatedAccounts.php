@@ -47,6 +47,8 @@ class PurgeDeactivatedAccounts extends Command
                 // The account's scores go with it. Its stories are refreshed first: a reader deactivated before that was wired never refreshed them.
                 $ratings->handle($user);
                 $exports->clear($user->id);
+                // Notices point at their reader without a foreign key, so the database does not take them along.
+                $user->notifications()->delete();
                 $user->delete();
                 $purged++;
             });

@@ -191,3 +191,13 @@ describe('admin preview', function () {
         $this->actingAs($this->admin)->get('/admin/content/'.$this->unverified->id.'/preview')->assertForbidden();
     });
 });
+
+test('a stream url signed before expiry stops working once the licence has ended', function () {
+    [$source] = licensedSource(['worldwide' => true, 'ends_on' => today()]);
+    $this->travelTo(today()->endOfDay()->subMinute());
+    $url = ContentUrl::for($this->reader, $source);
+
+    $this->actingAs($this->reader)->get($url)->assertOk();
+    $this->travel(2)->minutes();
+    $this->actingAs($this->reader)->get($url)->assertForbidden();
+});

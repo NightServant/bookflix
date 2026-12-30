@@ -230,3 +230,15 @@ test('the formats a guest reads are the hosted ones: a PDF too', function () {
     expect($source->format)->toBe(ContentFormat::Pdf);
     ($this->asGuest)()->get(ContentUrl::for(null, $source))->assertOk()->assertHeader('Content-Type', 'application/pdf');
 });
+
+test('a guest reads a book licensed worldwide, until the licence ends (D2-25)', function () {
+    $source = guestCase('licensed');
+    licenseFor($source->media, ['worldwide' => true, 'ends_on' => today()]);
+
+    $page = $this->get(route('reader.show', $source->media->slug))->assertOk()->assertSee('data-guest="1"', false);
+    preg_match('/data-stream-url="([^"]+)"/', $page->getContent(), $match);
+    ($this->asGuest)()->get(html_entity_decode($match[1]))->assertOk();
+
+    $this->travelTo(today()->addDay()->startOfDay());
+    $this->get(route('reader.show', $source->media->slug))->assertRedirect(route('login'));
+});

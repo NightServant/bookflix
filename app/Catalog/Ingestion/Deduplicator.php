@@ -33,7 +33,7 @@ class Deduplicator
      *
      * @var list<string>
      */
-    private const PIVOTS = ['media_creators', 'media_publishers', 'media_series', 'media_genres', 'media_themes', 'media_tropes', 'media_demographics', 'media_tags', 'media_characters'];
+    private const PIVOTS = ['media_creators', 'media_publishers', 'media_series', 'media_genres', 'media_themes', 'media_tropes', 'media_demographics', 'media_tags', 'media_characters', 'content_license_media'];
 
     /**
      * A title lowercased, unaccented, stripped of punctuation and single-spaced, for trigram similarity.
@@ -221,6 +221,7 @@ class Deduplicator
 
         $this->moveCollectionItems($winner, $loser);
         $this->moveReviews($winner, $loser);
+        $this->movePlatforms($winner, $loser);
 
         DB::table('reading_history')->where('media_id', $loser->id)->update(['media_id' => $winner->id]);
         DB::table('user_interactions')->where('media_id', $loser->id)->update(['media_id' => $winner->id]);
@@ -299,6 +300,31 @@ class Deduplicator
             ->each(fn (CollectionItem $item) => $remove->handle($item->collection, $item));
 
         DB::table('collection_items')->where('media_id', $loser->id)->update(['media_id' => $winner->id]);
+    }
+
+    /**
+     * Where the loser is published officially, and who follows it there, one row per platform (and reader): where the winner already has the
+     * row it stays, a follow taking the further of the two episodes; otherwise the row moves over.
+     */
+    private function movePlatforms(Media $winner, Media $loser): void
+    {
+        DB::update(<<<'SQL'
+            update user_follows as kept set last_episode_read = greatest(kept.last_episode_read, dropped.last_episode_read)
+            from user_follows as dropped
+            where kept.media_id = ? and dropped.media_id = ? and dropped.user_id = kept.user_id and dropped.platform = kept.platform
+            SQL, [$winner->id, $loser->id]);
+
+        DB::delete(<<<'SQL'
+            delete from user_follows as dropped using user_follows as kept
+            where dropped.media_id = ? and kept.media_id = ? and dropped.user_id = kept.user_id and dropped.platform = kept.platform
+            SQL, [$loser->id, $winner->id]);
+
+        DB::table('platform_links')->where('media_id', $loser->id)
+            ->whereIn('platform', DB::table('platform_links')->where('media_id', $winner->id)->select('platform'))
+            ->delete();
+
+        DB::table('user_follows')->where('media_id', $loser->id)->update(['media_id' => $winner->id]);
+        DB::table('platform_links')->where('media_id', $loser->id)->update(['media_id' => $winner->id]);
     }
 
     /**

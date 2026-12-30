@@ -64,6 +64,16 @@ return [
             'report' => false,
         ],
 
+        // Signed licence agreements (Phase 9): private, with no URL; an admin downloads one through its own route. On a host whose own disk does not last,
+        // set BOOKFLIX_LICENSE_DISK=s3 to keep them in the private bucket.
+        'licenses' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/licenses'),
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
         // The harvester's raw files (D2-2): downloads, and the quarantine for files that failed a check (kept, never served). Private, with no URL; local by
         // default, or its own bucket with HARVEST_RAW_DRIVER=s3 and the HARVEST_AWS_* values.
         'harvest-raw' => [

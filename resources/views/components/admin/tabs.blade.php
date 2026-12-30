@@ -3,8 +3,15 @@
 {{--
     The pages of an admin section as link tabs (A6, D2-9): each keeps its own URL, so a bookmark still opens it. `items` are
     {label, route, badge?, active?, current?}; the current one is `current` when given, else the page whose route matches `active` (or `route`).
+    On a phone the row scrolls sideways, so the current tab is brought into view when the page opens.
 --}}
-<nav aria-label="{{ __('Section pages') }}" data-test="admin-tabs" {{ $attributes->class('-mx-1 flex gap-1 overflow-x-auto border-b border-hairline px-1 [scrollbar-width:none]') }}>
+<nav
+    aria-label="{{ __('Section pages') }}"
+    data-test="admin-tabs"
+    x-data
+    x-init="$nextTick(() => { const tab = $el.querySelector('[aria-current]'); if (tab) $el.scrollLeft += tab.getBoundingClientRect().right - $el.getBoundingClientRect().right + 4 })"
+    {{ $attributes->class('-mx-1 flex gap-1 overflow-x-auto border-b border-hairline px-1 [scrollbar-width:none]') }}
+>
     @foreach ($items as $item)
         @php
             $current = $item['current'] ?? request()->routeIs(...($item['active'] ?? [$item['route']]));

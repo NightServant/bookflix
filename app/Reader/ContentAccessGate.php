@@ -4,6 +4,7 @@ namespace App\Reader;
 
 use App\Enums\AccessType;
 use App\Enums\ContentStatus;
+use App\Licensing\LicenseGate;
 use App\Models\ContentSource;
 use App\Models\User;
 
@@ -15,7 +16,7 @@ class ContentAccessGate
 {
     /**
      * An active reader, a story that is there and not gated for them (the mature gate holds), a file that has arrived, and either a verified
-     * public-domain or licensed source (any reader) or an upload verified for its owner (only the owner). A link out is never streamed.
+     * public-domain source (any reader), a verified licensed one whose licence covers them today (LicenseGate), or an upload verified for its owner (only the owner). A link out is never streamed.
      * A guest (no user) is allowed only what `allowsGuest` names (P7-R13).
      */
     public function allows(?User $user, ContentSource $source): bool
@@ -40,7 +41,8 @@ class ContentAccessGate
         }
 
         return match ($source->access_type) {
-            AccessType::PublicDomain, AccessType::Licensed => $source->isVerified(),
+            AccessType::PublicDomain => $source->isVerified(),
+            AccessType::Licensed => $source->isVerified() && app(LicenseGate::class)->allows($source, $user),
             AccessType::UserOwned => $source->owner_user_id === $user->id && $source->isVerified(),
         };
     }
@@ -59,18 +61,19 @@ class ContentAccessGate
     }
 
     /**
-     * The guest rule (P7-R13), a closed allow-list: a public-domain file an admin verified, ready and stored, on a story that is there and that the
-     * mature gate does not hide from someone signed out. Nothing else: not a licensed file, not an upload, not a link out.
+     * The guest rule (P7-R13, D2-25), a closed allow-list: a public-domain file, or a licensed one with a worldwide licence in force, that an admin
+     * verified, ready and stored, on a story that is there and that the mature gate does not hide from someone signed out. Nothing else: not an
+     * upload, not a link out.
      */
     private function allowsGuest(ContentSource $source): bool
     {
-        if ($source->access_type !== AccessType::PublicDomain || ! $source->isVerified() || ! $this->hasFile($source)) {
+        if (! in_array($source->access_type, [AccessType::PublicDomain, AccessType::Licensed], true) || ! $source->isVerified() || ! $this->hasFile($source)) {
             return false;
         }
 
         $media = $source->media;
 
-        return $media !== null && ! $media->isGatedFor(null);
+        return $media !== null && ! $media->isGatedFor(null) && app(LicenseGate::class)->allows($source, null);
     }
 
     private function hasFile(ContentSource $source): bool

@@ -85,3 +85,13 @@ test('the model comparison draws its chart from a lazily loaded chunk and passes
         ->assertScript('document.querySelector("[role=group] button[aria-pressed=true]").textContent.trim()', 'Coverage')
         ->assertNoJavaScriptErrors();
 })->with(['desktop', 'phone']);
+
+test('on a phone the current tab is in view when the page opens, however many come before it', function () {
+    $this->actingAs(User::factory()->admin()->create());
+
+    foreach (['/admin/media', '/admin/licenses'] as $path) {
+        visit($path, ['viewport' => ['width' => 375, 'height' => 667]])->wait(1)
+            ->assertScript('(() => { const row = document.querySelector("[data-test=admin-tabs]").getBoundingClientRect(); const tab = document.querySelector("[data-test=admin-tabs] [aria-current]").getBoundingClientRect(); return tab.left >= row.left && tab.right <= row.right + 0.5 })()', true)
+            ->assertNoJavaScriptErrors();
+    }
+});

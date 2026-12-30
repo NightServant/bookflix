@@ -3,6 +3,9 @@
 use App\Classification\ClassShelf;
 use App\Classification\ClassShelves;
 use App\Enums\ReadingStatus;
+use App\Library\ReadingPlace;
+use App\Platforms\EpisodeNotices;
+use App\Platforms\FollowProgress;
 use App\Models\LibraryEntry;
 use App\Models\Media;
 use App\Models\MediaType;
@@ -253,6 +256,48 @@ new #[Title('Library')] class extends Component {
     }
 
     /**
+     * New episodes of the series this reader follows, not read yet (see EpisodeNotices).
+     *
+     * @return list<array{episode: int, title: string, platform: string, next: int, url: string, follow: int}>
+     */
+    #[Computed]
+    public function episodeNotices(): array
+    {
+        return app(EpisodeNotices::class)->for(auth()->user());
+    }
+
+    public function markEpisodeNoticesRead(): void
+    {
+        app(EpisodeNotices::class)->read(auth()->user());
+
+        unset($this->episodeNotices);
+    }
+
+    /**
+     * A notice's link was used; the browser opens it in a new tab by itself. The episode is remembered, so the page can ask about it on the way back.
+     */
+    public function openedNotice(int $followId): void
+    {
+        $follow = auth()->user()->follows()->findOrFail($followId);
+
+        app(FollowProgress::class)->opened($follow);
+        app(EpisodeNotices::class)->read(auth()->user(), $follow);
+
+        unset($this->episodeNotices);
+    }
+
+    /**
+     * Where each story of the page is read, as `[media id => label]` (see ReadingPlace; the shelves view shows none).
+     *
+     * @return array<int, string>
+     */
+    #[Computed]
+    public function places(): array
+    {
+        return $this->view === 'shelves' ? [] : ReadingPlace::labels(auth()->user(), $this->entries->getCollection()->toBase()->pluck('media'));
+    }
+
+    /**
      * How many stories stand at each status under the format and favorite filters, every status present (a status with none counts 0).
      *
      * @return Collection<string, int>
@@ -351,6 +396,12 @@ new #[Title('Library')] class extends Component {
     </header>
 
     <div class="px-gutter">
+        {{-- "Did you finish Episode n?" for the series the reader opened on a platform and has not answered for (P9-R5). --}}
+        <x-new-episodes :notices="$this->episodeNotices" class="mt-6" />
+
+        {{-- Keyed, so it is the same component when the rows above go: a new one would ask its question in the tab that just opened the episode. --}}
+        <livewire:platform-follow :media="null" key="follow-prompts" />
+
         @if ($tools)
             <nav aria-label="{{ __('Status') }}" class="mt-8">
                 <ul class="flex flex-wrap gap-2">
@@ -452,6 +503,10 @@ new #[Title('Library')] class extends Component {
                                             <span class="sr-only">{{ __('Favorite') }}</span>
                                         @endif
                                         <span aria-hidden="true">·</span>
+                                        @if (($place = $this->places[$entry->media_id] ?? null) !== null)
+                                            <span>{{ $place }}</span>
+                                            <span aria-hidden="true">·</span>
+                                        @endif
                                         <span>{{ __('Added') }} <time datetime="{{ $entry->created_at->toIso8601String() }}" title="{{ $entry->created_at->toFormattedDateString() }}">{{ $entry->created_at->diffForHumans() }}</time></span>
                                     </p>
                                 </x-result-row>
@@ -475,6 +530,9 @@ new #[Title('Library')] class extends Component {
                                         <span class="sr-only">{{ __('Favorite') }}</span>
                                     @endif
                                 </p>
+                                @if (($place = $this->places[$entry->media_id] ?? null) !== null)
+                                    <p class="mt-0.5 text-legal text-ink-subtle">{{ $place }}</p>
+                                @endif
                             </li>
                         @endforeach
                     </ul>

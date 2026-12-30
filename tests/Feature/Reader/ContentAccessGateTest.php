@@ -27,6 +27,12 @@ test('a verified licensed file is allowed to any active reader', function () {
     expect($this->gate->allows(User::factory()->create(), ContentSource::factory()->licensed()->verified()->ready()->create()))->toBeTrue();
 });
 
+test('the access gate refuses a licensed file the licence gate refuses, so every stream and page route stops with it', function () {
+    [$source] = licensedSource(['worldwide' => false, 'territories' => ['JP']]);
+
+    expect($this->gate->allows(User::factory()->create(), $source))->toBeFalse();
+});
+
 test('an unverified source is denied to everyone, the owner included', function () {
     $owner = User::factory()->create();
 

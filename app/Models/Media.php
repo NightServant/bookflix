@@ -115,6 +115,9 @@ class Media extends Model
         'search_text' => '',
     ];
 
+    /** Set only by rememberMatureGenre; null means the database is asked. Not an attribute, so it is never saved. */
+    private ?bool $hasMatureGenre = null;
+
     protected static function booted(): void
     {
         static::creating(function (Media $media): void {
@@ -366,11 +369,20 @@ class Media extends Model
     }
 
     /**
-     * Whether this work is behind the access gate: it is adult-rated or tagged with a mature genre (one query unless it is adult-rated).
+     * Whether this work is behind the access gate: it is adult-rated or tagged with a mature genre (one query unless it is adult-rated or the
+     * caller already asked for a whole list, see rememberMatureGenre).
      */
     public function isRestricted(): bool
     {
-        return $this->age_rating === AgeRating::Adult || $this->genres()->where('genres.is_mature', true)->exists();
+        return $this->age_rating === AgeRating::Adult || ($this->hasMatureGenre ?? $this->genres()->where('genres.is_mature', true)->exists());
+    }
+
+    /**
+     * Tell this instance whether the story has a mature genre, for a caller that read it for a whole list in one query.
+     */
+    public function rememberMatureGenre(bool $has): void
+    {
+        $this->hasMatureGenre = $has;
     }
 
     /**
@@ -558,6 +570,16 @@ class Media extends Model
     public function genres(): BelongsToMany
     {
         return $this->belongsToMany(Genre::class, 'media_genres')->withTimestamps();
+    }
+
+    /**
+     * The creator licences that cover this story, in force or not (App\Licensing\LicenseGate).
+     *
+     * @return BelongsToMany<ContentLicense, $this>
+     */
+    public function licenses(): BelongsToMany
+    {
+        return $this->belongsToMany(ContentLicense::class, 'content_license_media');
     }
 
     /**

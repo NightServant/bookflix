@@ -59,6 +59,7 @@ class ExportUserData implements ShouldQueue
             $lists = [
                 'preferences.json' => $this->preferences($user),
                 'library.json' => $this->library($user),
+                'follows.json' => $this->follows($user),
                 'collections.json' => $this->collections($user),
                 'ratings.json' => $this->ratings($user),
                 'progress.json' => $this->progress($user),
@@ -122,11 +123,13 @@ class ExportUserData implements ShouldQueue
             'profile' => [
                 'headline' => $profile->headline,
                 'bio' => $profile->bio,
+                'country' => $profile->country,
                 'has_avatar' => filled($profile->avatar_path),
                 'preferred_languages' => $profile->preferred_languages,
                 'reading_length' => $profile->reading_length->value,
                 'personalization_enabled' => $profile->personalization_enabled,
                 'show_mature' => $profile->show_mature,
+                'email_new_episodes' => $profile->email_new_episodes,
                 'adult_confirmed_at' => $this->time($profile->adult_confirmed_at),
                 'onboarded_at' => $this->time($profile->onboarded_at),
                 'created_at' => $this->time($profile->created_at),
@@ -189,6 +192,35 @@ class ExportUserData implements ShouldQueue
                 'completed_at' => $this->time($row->completed_at),
                 'added_at' => $this->time($row->created_at),
                 'updated_at' => $this->time($row->updated_at),
+            ];
+        }
+    }
+
+    /**
+     * The series the reader follows on official platforms, with where they said they are. `opened` is the episode link they last used and have not
+     * answered for yet.
+     *
+     * @return Generator<int, array<string, mixed>>
+     */
+    private function follows(User $user): Generator
+    {
+        $rows = DB::table('user_follows')
+            ->join('media', 'media.id', '=', 'user_follows.media_id')
+            ->where('user_follows.user_id', $user->id)
+            ->select('user_follows.id', 'user_follows.media_id', 'media.title', 'media.slug', 'user_follows.platform', 'user_follows.last_episode_read', 'user_follows.notify', 'user_follows.opened_episode', 'user_follows.opened_at', 'user_follows.created_at')
+            ->lazyById(self::CHUNK, 'user_follows.id', 'id');
+
+        foreach ($rows as $row) {
+            yield [
+                'media_id' => $row->media_id,
+                'title' => $row->title,
+                'slug' => $row->slug,
+                'platform' => $row->platform,
+                'last_episode_read' => $row->last_episode_read,
+                'notify' => (bool) $row->notify,
+                'opened_episode' => $row->opened_episode,
+                'opened_at' => $this->time($row->opened_at),
+                'followed_at' => $this->time($row->created_at),
             ];
         }
     }

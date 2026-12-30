@@ -2,6 +2,7 @@
 
 namespace App\Ai\Safety;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 
 /**
@@ -11,13 +12,22 @@ use Illuminate\Http\Request;
 class CrisisResources
 {
     /**
-     * The region whose helplines to show: the first region in the browser's languages that has an entry, else 'default'. Browser language is
-     * not location, which is why every reply also lists the directory. The only place the region is read (Phase 9 prefers the profile's country).
+     * The region whose helplines to show: the country the reader saved in Settings, else the first region in the browser's languages that has an
+     * entry, else 'default'. Browser language is not location, which is why every reply also lists the directory. A saved country with no entry
+     * is 'default' too: the reader said where they are, so another country's numbers would be wrong (P9-R19). The only place the region is read.
      */
     public static function regionFor(?Request $request = null): string
     {
         $resources = (array) config('bookflix.crisis_resources');
-        $header = (string) ($request ?? request())->header('Accept-Language', '');
+        $request ??= request();
+        $user = $request->user();
+        $country = $user instanceof User ? $user->profile->country : null;
+
+        if ($country !== null) {
+            return isset($resources[$country]) ? $country : 'default';
+        }
+
+        $header = (string) $request->header('Accept-Language', '');
 
         foreach (explode(',', $header) as $tag) {
             // A language tag is language[-script][-region]; the region is the two-letter part after the language (and script).

@@ -12,6 +12,7 @@
         'ai' => __('AI features'),
         'third-parties' => __('Other services'),
         'uploads' => __('Books you upload'),
+        'followed-series' => __('Followed series'),
         'deactivation' => __('Deactivating your account'),
         'security' => __('Keeping your data safe'),
         'rights' => __('Your rights'),
@@ -23,6 +24,7 @@
     @include('legal.sections.ai')
     @include('legal.sections.third-parties')
     @include('legal.sections.uploads')
+    @include('legal.sections.followed-series')
     @include('legal.sections.deactivation')
     @include('legal.sections.security')
     @include('legal.sections.rights')

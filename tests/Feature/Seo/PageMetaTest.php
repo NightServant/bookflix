@@ -53,12 +53,12 @@ test('every page title is "{Page} | Bookflix" and carries one description, the s
         ->and($meta['og_description'])->toBe($meta['description'][0])
         ->and($meta['canonical'])->toBe(route($route));
 
-    if (! in_array($route, ['landing', 'legal.privacy', 'legal.terms', 'help.reading-apps'], true)) {
+    if (! in_array($route, ['landing', 'legal.privacy', 'legal.terms', 'help.reading-apps', 'publish'], true)) {
         expect($meta['description'][0])->toBe($mapped ?? config('bookflix.seo.default_description'));
     }
 })->with([
     'landing' => ['landing', 'guest'], 'login' => ['login', 'guest'], 'register' => ['register', 'guest'], 'forgot' => ['password.request', 'guest'],
-    'privacy policy' => ['legal.privacy', 'guest'], 'terms' => ['legal.terms', 'guest'], 'reading apps' => ['help.reading-apps', 'guest'],
+    'privacy policy' => ['legal.privacy', 'guest'], 'terms' => ['legal.terms', 'guest'], 'reading apps' => ['help.reading-apps', 'guest'], 'publish' => ['publish', 'guest'],
     'verify' => ['verification.notice', 'unverified'], 'onboarding' => ['onboarding', 'new reader'],
     'home' => ['home', 'reader'], 'search' => ['search', 'reader'], 'discover' => ['discover', 'reader'], 'explore' => ['explore.index', 'reader'],
     'library' => ['library.index', 'reader'], 'upload' => ['library.upload', 'reader'], 'collections' => ['collections.index', 'reader'],
@@ -66,7 +66,7 @@ test('every page title is "{Page} | Bookflix" and carries one description, the s
     'settings' => ['settings.edit', 'reader'], 'confirm password' => ['password.confirm', 'reader'],
     'admin' => ['admin.index', 'admin'], 'admin classifications' => ['admin.classifications', 'admin'], 'admin content' => ['admin.content', 'admin'], 'admin duplicates' => ['admin.duplicates', 'admin'],
     'admin media' => ['admin.media.index', 'admin'], 'admin models' => ['admin.models', 'admin'], 'admin models compare' => ['admin.models.compare', 'admin'], 'admin sync' => ['admin.providers', 'admin'],
-    'admin reports' => ['admin.moderation', 'admin'], 'admin staff picks' => ['admin.staff-picks', 'admin'], 'admin users' => ['admin.users', 'admin'], 'admin settings' => ['admin.settings', 'admin'],
+    'admin reports' => ['admin.moderation', 'admin'], 'admin staff picks' => ['admin.staff-picks', 'admin'], 'admin applications' => ['admin.applications', 'admin'], 'admin licences' => ['admin.licenses', 'admin'], 'admin users' => ['admin.users', 'admin'], 'admin settings' => ['admin.settings', 'admin'],
 ]);
 
 test('every description the map holds is for a route that exists', function () {

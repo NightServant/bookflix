@@ -11,8 +11,10 @@ use App\Models\ExternalSource;
 use App\Models\Media;
 use App\Models\MediaAiSummary;
 use App\Models\MediaDeweyClass;
+use App\Models\PlatformLink;
 use App\Models\ReadingProgress;
 use App\Models\Series;
+use App\Platforms\PlatformRegistry;
 use App\Reader\SourceChooser;
 use App\Support\MetaDescription;
 use App\Enums\AccessType;
@@ -238,7 +240,7 @@ new #[Title('Story')] class extends Component {
 
     /**
      * The file this reader opens from the story: their own upload first, else a verified public-domain or licensed one. Null when there is none, and
-     * always for an account with no reader side (an admin). A guest gets a verified public-domain file only (the gate's guest rule, P7-R13).
+     * always for an account with no reader side (an admin). A guest gets a verified public-domain file, or one licensed worldwide (the gate's guest rule).
      */
     #[Computed]
     public function readSource(): ?\App\Models\ContentSource
@@ -247,10 +249,11 @@ new #[Title('Story')] class extends Component {
     }
 
     /**
-     * The story's sources, loaded once (one query) and decided once: the file this reader opens, and the links out when there is none. An array, not
-     * the source itself, because a computed property that returns null is worked out again on every read.
+     * The story's sources, loaded once (one query) and decided once: the file this reader opens, and the links out when there is none, those of
+     * the official platforms apart from the rest. An array, not the source itself, because a computed property that returns null is worked out
+     * again on every read.
      *
-     * @return array{source: ?\App\Models\ContentSource, links: Collection<int, \App\Models\ContentSource>}
+     * @return array{source: ?\App\Models\ContentSource, links: Collection<int, \App\Models\ContentSource>, platforms: Collection<int, PlatformLink>}
      */
     #[Computed]
     public function readState(): array
@@ -258,7 +261,7 @@ new #[Title('Story')] class extends Component {
         $user = auth()->user();
 
         if ($user !== null && ! Gate::forUser($user)->allows('use-reader-side')) {
-            return ['source' => null, 'links' => new Collection];
+            return ['source' => null, 'links' => new Collection, 'platforms' => new Collection];
         }
 
         $chooser = app(SourceChooser::class);
@@ -266,7 +269,18 @@ new #[Title('Story')] class extends Component {
         $source = $chooser->fromLoaded($user, $this->media, $sources);
 
         // A guest sees no links out, as before guests could read (Phase 6); only the file they may open.
-        return ['source' => $source, 'links' => $source === null && $user !== null ? $chooser->linksFrom($sources) : new Collection];
+        if ($user === null) {
+            return ['source' => $source, 'links' => new Collection, 'platforms' => new Collection];
+        }
+
+        $registry = app(PlatformRegistry::class);
+        $platforms = $registry->confirmed() === [] ? new Collection : $registry->visible(PlatformLink::query()->where('media_id', $this->media->id)->get());
+
+        return [
+            'source' => $source,
+            'links' => $source === null ? $chooser->linksFrom($sources, $platforms->pluck('platform')->all()) : new Collection,
+            'platforms' => $platforms,
+        ];
     }
 
     /**
@@ -325,6 +339,18 @@ new #[Title('Story')] class extends Component {
     public function whereToRead(): Collection
     {
         return $this->readState['links'];
+    }
+
+    /**
+     * Whether the reader follows the story on a platform while Bookflix also has a file for them: the "Where to read" card is hidden then, but
+     * where they are in the series, and the question after they open an episode, still belong on this page.
+     */
+    #[Computed]
+    public function followsElsewhere(): bool
+    {
+        return $this->readSource !== null
+            && $this->readState['platforms']->isNotEmpty()
+            && auth()->user()->follows()->where('media_id', $this->mediaId)->whereIn('platform', $this->readState['platforms']->pluck('platform'))->exists();
     }
 
     /**
@@ -486,8 +512,13 @@ new #[Title('Story')] class extends Component {
                     @endif
                 </div>
 
-                @if ($this->whereToRead->isNotEmpty())
-                    <x-where-to-read :links="$this->whereToRead" :media="$media" />
+                @if ($this->readSource === null && ($this->whereToRead->isNotEmpty() || $this->readState['platforms']->isNotEmpty()))
+                    <x-where-to-read :links="$this->whereToRead" :platform-links="$this->readState['platforms']" :media="$media" />
+                @elseif ($this->followsElsewhere)
+                    <section aria-labelledby="following" class="w-full shrink-0 rounded-card border border-hairline bg-surface-card p-6 lg:w-[23rem] lg:self-start">
+                        <h2 id="following" class="text-lead text-ink">{{ __('Following') }}</h2>
+                        <livewire:platform-follow :media="$media" />
+                    </section>
                 @endif
             </div>
         </div>
