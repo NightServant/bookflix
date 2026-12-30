@@ -62,3 +62,40 @@ P10-R1 to P10-R12 are in the plan, with their costs. Rulings made while building
 - **10.7** `vendor/livewire/flux/dist/flux.css` (lines 76 to 139) already fades a dialog and scales it or slides it from its edge, over 150ms in and 75ms out, with `transition: all`. So only the durations, the curve and the list of properties are ours. The palette lost its `x-motion-expand`: with the transition it would have moved twice. A page being left while scrolled keeps its place as it fades (`--page-offset`, set in `motion.js`), because the browser would otherwise slide it to the top.
 - **10.8** Two of the plan's seed findings were out of date. The demo exists: a guest has been able to read a verified public-domain book since Phase 7, and the landing never says so. The fonts are not fetched from Bunny by a visitor: the build takes them and the site serves them, but no style names Instrument Sans, so about 50 KB is fetched and never used. A third finding is new: "Top 10 on Bookflix today" and the FAQ's "simply the highest scores" both say a little more than the query does.
 - **10.9** Sources: the bodies of #42 to #52 and #56 through the REST API (`gh pr list` needs GraphQL, which this session refuses), and the ledgers for what the owner decided afterwards. `git grep 'TODO(owner)'` over the plan's folders gives 17 lines: 14 in the code, two in `docs/LOCAL-SESSION.md` and one in a test. Items with a part that waits on the owner have a second row, so "Fixed" never hides a question.
+
+## Phase exit (2026-12-30, cloud container)
+
+| Step | Result |
+|---|---|
+| Base | `origin/main` is still `3776f2c` and Phase 9 (PR #56) is open, so the branch stays on Phase 9's tip `51213a6` and its pull request is stacked (D2-24). Nothing to merge. |
+| Full gate (`composer test`) on `d17c13f`, after a VACUUM of the test databases | Pint passed (1,028 files); PHPStan passed with no errors; Unit and Feature: 4,674 passed, 0 failed, in 835 s. Phase 9 ended on 4,606 passed. |
+| `npm run build` | Passes. |
+| Browser, one file at a time on their own database | `MotionTest` 36, `LandingTest` 44, `HomeTest` 14, `AccessibilityTest` 7, `SearchPageTest` 8, `LibraryPageTest` 12, `LibraryFlowTest` 2, `StoryPageTest` 14, `DiscoverPageTest` 4, `SeriesPageTest` 3, `FilterPanelTest` 18, `AssistantTest` 10, `ReaderChromeTest` 24, `StaffPickEditorTest` 2, `AdminShellTest` 6, `PreferencesPageTest` 4, and `PhoneNavigationTest` 8, which the bottom bar's change touches: all passed. |
+| Whole-branch review | `git diff 51213a6...HEAD` read against the plan's five Review Focus items, by hand under the no-subagent rule. Three findings, all fixed in one commit, `ad78903`. Details below. |
+| Self-review pictures | Home, the landing, a story and its "Log your progress" dialog, at 375 and 1280 px, with motion allowed and reduced: against `DESIGN.md` and `PRODUCT.md`, no finding. Details below. |
+| Screenshots | Before (`51213a6`) and after, at 375, 768 and 1280 px, in `docs/screenshots/mp2-phase-10/`, with made-up data. |
+
+### Exit notes
+
+- **The fix wave.**
+  1. **The header and the phone's bottom bar were covered while a page faded.** The browser draws a named element's picture over the page, and only the content had a name. Both now have a layer of their own on top (P10-R25). The sign-in pages' layout had no mark at all, because the plan named `auth/simple` and the pages use `auth/split`; it has one now.
+  2. **The Library's skeleton answered every action of the page.** Marking a notice of a new episode as read dimmed the whole list. Only what changes the list brings it now (P10-R26).
+  3. **A skeleton lay a little lower than the list under it,** by 8px in the Library and 24px in Search, so the page seemed to jump. The list's top margin escaped from its wrapper and the skeleton's could not. They start on the same pixel now, and the Library's skeleton has the status line its tiles have, so the rows keep step.
+- **A test that could not fail.** `assertScript` tries again until it passes, so "the list is not dimmed" was true as soon as the slow request ended. The test for the second finding reads the value once, while the request is out. The other checks of that kind in `MotionTest` keep a highest value or wait for the end on purpose.
+- **Review Focus.**
+  1. **Reduced motion.** One rule in the base layer makes every transition and animation instant, and `MOTION` in `motion.js` returns early. Livewire starts no page fade. The browser tests walk the landing and Home and find no transition longer than 0.
+  2. **Skeletons.** They wait 300ms and lie over the old list, so a quick answer shows none and the page keeps its height. See findings 2 and 3.
+  3. **A double submit.** The control that started an action takes no second click, by pointer or key, until the answer is in (`busy.js`), and keeps the focus. `WireLoadingCoverageTest` scans every view for a trigger that neither has a state of its own nor is reached by the rule.
+  4. **Hover only.** Every hover state has the same state on keyboard focus. The Top 10's titles, which came up on hover, always show on a touch screen.
+  5. **Dialogs and drawers.** Only durations, the curve and the list of properties changed; the focus trap and the scroll lock are Flux's and Alpine's as before. The browser tests open and close the command palette and a drawer, with motion allowed and reduced, and check that each holds the focus, gives it back, and leaves the page able to scroll.
+- **What the pictures showed.** Both kinds of motion settle to the same page. The landing's covers stand a few degrees apart in the two, because with motion allowed the fan sways slowly between two angles (an ambient loop, P10-R2). A dialog on a phone sits 15px off centre in the pictures, and does on Phase 9's tip too: the test browser hides its scrollbars but still keeps room for one while the page is locked. A phone has no such room.
+- **Tests that can fail by chance.** The same two as in Phase 9, neither from this branch: `AdminUsersTest` ("the search, the role and the status narrow the accounts together") and `ShelfBuilderTest` ("mature stories never reach a reader").
+- **The `security` check in CI** is red here as on Phase 9's pull request, and not because of this branch: it audits the lock files, which neither branch changes. 76 advisories for 20 Composer packages and one for npm's `es-toolkit` were published since `main` last ran it.
+- **Rulings.** P10-R1 to P10-R12 are in the plan with their costs; P10-R13 to P10-R26 are above.
+- **Needs decision**, each with a recommendation. The final report lists all 19 open questions of the ten phases; these come from this phase.
+  1. **Fonts.** The build ships Instrument Sans and no style names it, so each visitor sees their own system font. Recommendation: name Instrument Sans for text now, and take Newsreader for headings. Both are under the OFL, so nothing is bought.
+  2. **The hero's words.** They say what Bookflix holds, not what a reader does with it. Recommendation: keep the headline and let the line under it name the verbs. The words are the owner's.
+  3. **"Top 10 on Bookflix today".** The query ranks the whole catalogue by popularity and refreshes hourly, so "today" says a little more than it does. Recommendation: drop "today", and link each poster to its story.
+  4. **The landing never says a guest can read for free.** Recommendation: link one public-domain book from the hero as a white button, once one is live.
+  5. **The packages with advisories.** Recommendation: a pull request of its own into `main`, before Phases 9 and 10 are released. No new package is needed.
+- **TODO(owner).** This phase added none in the code. The 14 that stand there, from Phases 1 to 9, are in the final report with their files and lines.
