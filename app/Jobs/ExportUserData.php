@@ -62,6 +62,7 @@ class ExportUserData implements ShouldQueue
                 'collections.json' => $this->collections($user),
                 'ratings.json' => $this->ratings($user),
                 'progress.json' => $this->progress($user),
+                'bookmarks-and-notes.json' => $this->annotations($user),
                 'history.json' => $this->history($user),
                 'interactions.json' => $this->interactions($user),
                 'searches.json' => $this->searches($user),
@@ -271,6 +272,35 @@ class ExportUserData implements ShouldQueue
                 'chapter' => $row->chapter,
                 'locator' => $row->locator === null ? null : json_decode($row->locator),
                 'last_read_at' => $this->time($row->last_read_at),
+            ];
+        }
+    }
+
+    /**
+     * The reader's bookmarks and highlights, with their notes.
+     *
+     * @return Generator<int, array<string, mixed>>
+     */
+    private function annotations(User $user): Generator
+    {
+        $rows = DB::table('reader_annotations')
+            ->join('media', 'media.id', '=', 'reader_annotations.media_id')
+            ->where('reader_annotations.user_id', $user->id)
+            ->select('reader_annotations.id', 'reader_annotations.media_id', 'media.title', 'media.slug', 'reader_annotations.kind', 'reader_annotations.excerpt', 'reader_annotations.note', 'reader_annotations.chapter', 'reader_annotations.percent', 'reader_annotations.cfi', 'reader_annotations.created_at')
+            ->lazyById(self::CHUNK, 'reader_annotations.id', 'id');
+
+        foreach ($rows as $row) {
+            yield [
+                'media_id' => $row->media_id,
+                'title' => $row->title,
+                'slug' => $row->slug,
+                'kind' => $row->kind,
+                'excerpt' => $row->excerpt,
+                'note' => $row->note,
+                'chapter' => $row->chapter,
+                'percent' => (float) $row->percent,
+                'cfi' => $row->cfi,
+                'created_at' => $this->time($row->created_at),
             ];
         }
     }

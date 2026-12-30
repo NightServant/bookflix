@@ -12,6 +12,7 @@ use App\Models\LibraryEntry;
 use App\Models\Media;
 use App\Models\MediaType;
 use App\Models\Rating;
+use App\Models\ReaderAnnotation;
 use App\Models\ReadingProgress;
 use App\Models\ReadingSession;
 use App\Models\SearchQuery;
@@ -32,7 +33,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 
-const EXPORT_FILES = ['profile.json', 'preferences.json', 'library.json', 'collections.json', 'ratings.json', 'progress.json', 'history.json', 'interactions.json', 'searches.json', 'reviews.json', 'reports.json', 'assistant-chats.json'];
+const EXPORT_FILES = ['profile.json', 'preferences.json', 'library.json', 'collections.json', 'ratings.json', 'progress.json', 'bookmarks-and-notes.json', 'history.json', 'interactions.json', 'searches.json', 'reviews.json', 'reports.json', 'assistant-chats.json'];
 
 /**
  * A reader with one row in every table the export reads, one of them behind the mature gate.
@@ -264,6 +265,20 @@ test('the export has the readers assistant chats with their messages, story titl
         ->and($chats['Dark fantasy']['messages'][1])->toMatchArray(['role' => 'assistant', 'text' => 'Try Crimson Court.', 'stories' => ['Crimson Court']])
         ->and($chats['Dark fantasy']['messages'][1]['sent_at'])->toBeString()
         ->and(exportText($user))->not->toContain('Their private chat')->not->toContain('their private question');
+});
+
+test('bookmarks and highlights with their notes are in the export, and no one else\'s', function () {
+    $user = User::factory()->create();
+    $mine = ReaderAnnotation::factory()->for($user)->create(['excerpt' => 'It was a bright cold day', 'note' => 'Opening line', 'chapter' => 'Chapter 1', 'percent' => 1.5]);
+    ReaderAnnotation::factory()->create(['excerpt' => 'Their private highlight', 'note' => 'their private note']);
+
+    (new ExportUserData($user->id))->handle();
+
+    $marks = exportContents($user)['bookmarks-and-notes.json'];
+
+    expect($marks)->toHaveCount(1)
+        ->and($marks[0])->toMatchArray(['title' => $mine->media->title, 'kind' => 'highlight', 'excerpt' => 'It was a bright cold day', 'note' => 'Opening line', 'chapter' => 'Chapter 1', 'percent' => 1.5])
+        ->and(exportText($user))->not->toContain('Their private highlight')->not->toContain('their private note');
 });
 
 test('a long history is written in pieces and still reads back whole', function () {
