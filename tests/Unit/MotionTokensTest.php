@@ -1,0 +1,122 @@
+<?php
+
+use Symfony\Component\Finder\Finder;
+
+/*
+|--------------------------------------------------------------------------
+| Motion tokens (Masterplan 2, Phase 10)
+|--------------------------------------------------------------------------
+|
+| Every duration and easing comes from the tokens in resources/css/app.css and their twin, MOTION in resources/js/motion.js. These tests read the
+| source files, so a literal duration, or a token that drifts from its twin, fails the moment it lands.
+|
+*/
+
+/** Loops that run on their own and answer nothing the reader did, so the 350ms cap does not apply (P10-R2). Each is off under reduced motion. */
+const AMBIENT_LOOPS = ['landing-float', 'landing-drift', 'reader-spin', 'assistant-dot', 'assistant-caret'];
+
+function projectFile(string $path): string
+{
+    return (string) file_get_contents(dirname(__DIR__, 2).'/'.$path);
+}
+
+/** A stylesheet without its comments. */
+function stylesheet(string $path): string
+{
+    return (string) preg_replace('~/\*.*?\*/~s', '', projectFile($path));
+}
+
+/** The value of a duration token in milliseconds. */
+function motionToken(string $name): ?int
+{
+    return preg_match('/--'.preg_quote($name, '/').':\s*(\d+)ms;/', stylesheet('resources/css/app.css'), $match) === 1 ? (int) $match[1] : null;
+}
+
+/**
+ * @return array<string, string> [path => source], comments taken out
+ */
+function viewSources(): array
+{
+    $sources = [];
+
+    foreach (Finder::create()->files()->in(dirname(__DIR__, 2).'/resources/views')->name('*.blade.php') as $file) {
+        $sources[$file->getRelativePathname()] = (string) preg_replace('/\{\{--.*?--\}\}/s', '', $file->getContents());
+    }
+
+    return $sources;
+}
+
+test('the motion tokens sit in their ranges', function () {
+    expect(motionToken('motion-fast'))->toBeBetween(100, 150)
+        ->and(motionToken('motion-base'))->toBeBetween(200, 250)
+        ->and(motionToken('motion-slow'))->toBe(300)
+        ->and(motionToken('motion-stagger'))->toBe(40)
+        ->and(motionToken('skeleton-delay'))->toBe(300);
+
+    expect(stylesheet('resources/css/app.css'))
+        ->toContain('--press-scale: 0.98;')
+        ->toContain('--lift-scale: 1.04;')
+        ->toContain('--ease-out-bookflix: cubic-bezier(0.2, 0, 0, 1);')
+        ->toContain('--ease-in-out-bookflix: cubic-bezier(0.4, 0, 0.2, 1);')
+        // A bare `transition-*` class is on the tokens too.
+        ->toContain('--default-transition-duration: var(--motion-fast);')
+        ->toContain('--default-transition-timing-function: var(--ease-out-bookflix);');
+});
+
+test('MOTION in motion.js matches the CSS tokens', function () {
+    preg_match('/export const MOTION = \{(.*?)\n\};/s', projectFile('resources/js/motion.js'), $object);
+
+    foreach (['fast' => 'motion-fast', 'base' => 'motion-base', 'slow' => 'motion-slow', 'skeletonDelay' => 'skeleton-delay'] as $key => $token) {
+        expect(preg_match("/\\b{$key}: (\\d+),/", $object[1] ?? '', $value))->toBe(1)
+            ->and((int) $value[1])->toBe(motionToken($token), "MOTION.{$key} and --{$token} differ");
+    }
+
+    foreach (['easeOut' => 'ease-out-bookflix', 'easeInOut' => 'ease-in-out-bookflix'] as $key => $token) {
+        expect(preg_match("/\\b{$key}: \\[(.+?)\\],/", $object[1] ?? '', $value))->toBe(1)
+            ->and(stylesheet('resources/css/app.css'))->toContain("--{$token}: cubic-bezier({$value[1]});");
+    }
+});
+
+test('no stylesheet carries a literal duration', function (string $path) {
+    $css = (string) preg_replace('/@theme \{.*?\n\}/s', '', stylesheet($path));
+
+    preg_match_all('/\b(?:transition|animation)[\w-]*:[^;{}]*;/', $css, $declarations);
+
+    $offenders = collect($declarations[0])
+        ->reject(fn (string $declaration): bool => collect(AMBIENT_LOOPS)->contains(fn (string $loop): bool => str_contains($declaration, $loop)))
+        // Zero is "off", and so is the 0.01ms of the reduced-motion rule. The negative delays only start the landing's drifting covers out of step.
+        ->filter(fn (string $declaration): bool => preg_match('/(?<![\w.-])(?!0m?s\b)(?!0\.01ms\b)\d+(?:\.\d+)?m?s\b/', $declaration) === 1)
+        ->values();
+
+    expect($offenders->all())->toBe([]);
+})->with(['resources/css/app.css', 'resources/css/landing.css']);
+
+test('no view carries a literal duration', function () {
+    $offenders = collect(viewSources())
+        ->filter(fn (string $source): bool => preg_match('/\bduration-(?!0\b)\d|\.duration\.\d|\b(?:transition|animation)[\w-]*:\s?[^;"{}]*\b\d+m?s\b/', $source) === 1)
+        ->keys();
+
+    expect($offenders->all())->toBe([]);
+});
+
+test('no script carries a literal duration', function () {
+    // book-scene.js turns a WebGL book by its own clock; it never starts under reduced motion.
+    $offenders = collect(glob(dirname(__DIR__, 2).'/resources/js/*.js'))
+        ->reject(fn (string $file): bool => basename($file) === 'book-scene.js')
+        ->filter(fn (string $file): bool => preg_match('/\bduration: \d|transition: \'[^\']*\d+m?s/', (string) file_get_contents($file)) === 1)
+        ->map(fn (string $file): string => basename($file));
+
+    expect($offenders->values()->all())->toBe([]);
+});
+
+test('one rule stops every transition and animation under reduced motion', function () {
+    preg_match('/@layer base \{.*?prefers-reduced-motion: reduce\) \{\s*\*,(.*?)\}/s', stylesheet('resources/css/app.css'), $rule);
+
+    expect($rule[1] ?? '')
+        ->toContain('::before')->toContain('::after')->toContain('::backdrop')
+        ->toContain('transition-duration: 0s !important')
+        ->toContain('transition-delay: 0s !important')
+        ->toContain('animation-duration: 0.01ms !important')
+        ->toContain('animation-iteration-count: 1 !important')
+        ->toContain('scroll-behavior: auto !important');
+});

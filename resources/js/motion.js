@@ -1,13 +1,16 @@
 import { animate, inView, stagger } from 'motion';
 
 /**
- * Motion constants. Keep in sync with the CSS tokens `--motion-fast`, `--motion-base`
- * and `--motion-slow` in resources/css/app.css (milliseconds there, spring is JS-only).
+ * Motion constants: the twins of `--motion-fast`, `--motion-base`, `--motion-slow`, `--skeleton-delay` and the two easings in
+ * resources/css/app.css (milliseconds; the spring is JS-only). tests/Unit/MotionTokensTest.php fails when they differ.
  */
 export const MOTION = {
     fast: 150,
     base: 250,
-    slow: 400,
+    slow: 300,
+    skeletonDelay: 300,
+    easeOut: [0.2, 0, 0, 1],
+    easeInOut: [0.4, 0, 0.2, 1],
     spring: { stiffness: 300, damping: 30 },
 };
 
@@ -39,7 +42,7 @@ function reveal(el, _, { cleanup }) {
     });
 
     const stopObserving = inView(el, () => {
-        animate(targets, { opacity: 1, y: 0 }, { duration: MOTION.base / 1000, ease: 'easeOut', delay: stagger(delay) })
+        animate(targets, { opacity: 1, y: 0 }, { duration: MOTION.base / 1000, ease: MOTION.easeOut, delay: stagger(delay) })
             .then(release(targets));
     }, { amount: 0.1 });
 
@@ -91,7 +94,7 @@ function crossfade(el, { expression }, { effect, evaluateLater, cleanup }) {
     let controls;
     const play = () => {
         controls?.stop();
-        controls = animate(el, { opacity: [0, 1] }, { duration: MOTION.slow / 1000, ease: 'easeInOut' });
+        controls = animate(el, { opacity: [0, 1] }, { duration: MOTION.slow / 1000, ease: MOTION.easeInOut });
         controls.then(release([el]));
     };
 

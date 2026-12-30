@@ -111,7 +111,7 @@ export default function (Alpine) {
                 if (progress < 1 && target.isConnected) return requestAnimationFrame(step);
 
                 target.classList.remove('assistant-typing');
-                if (cards) Object.assign(cards.style, { transition: 'opacity 300ms ease-out', opacity: '1' });
+                if (cards) Object.assign(cards.style, { transition: 'opacity var(--motion-slow) var(--ease-out-bookflix)', opacity: '1' });
             };
 
             requestAnimationFrame(step);

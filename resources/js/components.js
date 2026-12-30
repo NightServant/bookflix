@@ -186,7 +186,7 @@ export default function components(Alpine) {
                 const distance = before ? before.left - card.getBoundingClientRect().left : card.getBoundingClientRect().width;
                 const keyframes = before ? { x: [distance, 0] } : { x: [distance, 0], opacity: [0, 1] };
 
-                animate(card, keyframes, { duration: MOTION.base / 1000, ease: 'easeOut' }).then(release([card]));
+                animate(card, keyframes, { duration: MOTION.base / 1000, ease: MOTION.easeOut }).then(release([card]));
             });
         }
 
@@ -195,7 +195,7 @@ export default function components(Alpine) {
             const words = [...root.querySelectorAll(`[data-slide="${index}"] [data-word]`)];
 
             words.forEach((word) => (word.style.transform = 'translateY(100%)'));
-            animate(words, { y: ['100%', '0%'] }, { duration: MOTION.base / 1000, ease: 'easeOut', delay: stagger(0.04) }).then(release(words));
+            animate(words, { y: ['100%', '0%'] }, { duration: MOTION.base / 1000, ease: MOTION.easeOut, delay: stagger(0.04) }).then(release(words));
         }
 
         // A card that became the backdrop leaves the page with the focus on it; hand focus to the next one up.

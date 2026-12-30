@@ -10,7 +10,10 @@
             wire:key="toggle-status-{{ $result['n'] }}"
             x-data="settingToggle({{ $result['ok'] ? 'true' : 'false' }})"
             x-show="shown"
-            x-transition.opacity.duration.300ms
+            x-transition:enter="transition-opacity duration-(--motion-base)"
+            x-transition:enter-start="opacity-0"
+            x-transition:leave="transition-opacity duration-(--motion-slow)"
+            x-transition:leave-end="opacity-0"
             @class(['flex items-center gap-2', 'text-ink-subtle' => $result['ok'], 'text-red-400' => ! $result['ok']])
         >
             <flux:icon :name="$result['ok'] ? 'check' : 'exclamation-triangle'" variant="micro" class="size-4 shrink-0" />

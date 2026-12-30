@@ -85,10 +85,22 @@
     --shadow-overlay: 0 24px 48px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06); /* popovers, the palette, sheets */
     --shadow-glow-brand: 0 8px 32px -6px rgb(229 9 20 / 0.45); /* under the primary CTA, on hover only */
 
+    /*
+     * Motion (G). `fast` answers a hover, a press or a switch, `base` moves a piece of the page, `slow` a dialog or a whole page; nothing a reader
+     * starts runs longer. MOTION in resources/js/motion.js carries the same numbers, and tests/Unit/MotionTokensTest.php fails when they differ or
+     * when a literal duration turns up anywhere else. Ease out for whatever enters or answers; ease in-out only for a cross-fade.
+     */
     --motion-fast: 150ms;
     --motion-base: 250ms;
-    --motion-slow: 400ms;
+    --motion-slow: 300ms;
+    --motion-stagger: 40ms;
+    --skeleton-delay: 300ms;
+    --press-scale: 0.98;
+    --lift-scale: 1.04;
     --ease-out-bookflix: cubic-bezier(0.2, 0, 0, 1);
+    --ease-in-out-bookflix: cubic-bezier(0.4, 0, 0.2, 1);
+    --default-transition-duration: var(--motion-fast);
+    --default-transition-timing-function: var(--ease-out-bookflix);
 }
 
 /* flux.css resets the accent to white under `.dark`, and Bookflix is dark-only: keep the brand mapping above in force so `variant="primary"` is the red CTA. */
@@ -126,6 +138,23 @@
     ::backdrop,
     ::file-selector-button {
         border-color: var(--color-hairline);
+    }
+
+    /*
+     * Reduced motion: every change is instant, whoever wrote the animation (Flux's included). Important inside the first layer, so nothing in a later
+     * one wins over it. A delay on an animation is kept, because that is what holds a skeleton back (`skeleton`).
+     */
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after,
+        ::backdrop {
+            transition-duration: 0s !important;
+            transition-delay: 0s !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+        }
     }
 }
 
@@ -446,7 +475,7 @@ select:focus[data-flux-control] {
     inset: 0;
     transform-style: preserve-3d;
     transform: rotateX(calc(var(--pitch, -7deg) + var(--py) * -10deg)) rotateY(calc(var(--tilt, -18deg) + var(--px) * 10deg));
-    transition: transform 400ms var(--ease-out-bookflix);
+    transition: transform var(--motion-slow) var(--ease-out-bookflix);
 
     @media (prefers-reduced-motion: reduce) {
         transition: none;
@@ -472,7 +501,7 @@ select:focus[data-flux-control] {
     filter: blur(calc(var(--w) * 0.05));
     opacity: 0.8;
     transform: translateX(calc(var(--px) * var(--w) * 0.05)) rotate(calc(var(--tilt, -18deg) * -0.05));
-    transition: transform 400ms var(--ease-out-bookflix);
+    transition: transform var(--motion-slow) var(--ease-out-bookflix);
 
     @media (prefers-reduced-motion: reduce) {
         transition: none;
@@ -667,7 +696,7 @@ select:focus[data-flux-control] {
     height: 140%;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 400ms var(--ease-out-bookflix);
+    transition: opacity var(--motion-slow) var(--ease-out-bookflix);
 
     &[data-ready] {
         opacity: 1;
@@ -736,9 +765,9 @@ select:focus[data-flux-control] {
     box-shadow: 0 0 0 2px var(--color-canvas), 0 0 0 4px var(--color-accent-electric);
 }
 
-/* The chrome fades in 200ms; under reduced motion it shows and hides at once. */
+/* The chrome fades; under reduced motion it shows and hides at once. */
 .reader-chrome {
-    transition: opacity 200ms var(--ease-out-bookflix);
+    transition: opacity var(--motion-fast) var(--ease-out-bookflix);
 
     @media (prefers-reduced-motion: reduce) {
         transition: none;
@@ -783,11 +812,11 @@ select:focus[data-flux-control] {
 }
 
 .assistant-dots > span:nth-child(2) {
-    animation-delay: 150ms;
+    animation-delay: var(--motion-fast);
 }
 
 .assistant-dots > span:nth-child(3) {
-    animation-delay: 300ms;
+    animation-delay: calc(2 * var(--motion-fast));
 }
 
 @keyframes assistant-dot {
@@ -807,7 +836,7 @@ select:focus[data-flux-control] {
 /* The Usage page's meters fill in once from the left as the page opens; under reduced motion they show at their value. */
 .usage-fill {
     transform-origin: left;
-    animation: usage-fill 700ms var(--ease-out-bookflix) both;
+    animation: usage-fill var(--motion-slow) var(--ease-out-bookflix) both;
 
     @media (prefers-reduced-motion: reduce) {
         animation: none;

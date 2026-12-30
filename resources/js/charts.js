@@ -4,6 +4,7 @@
  * not, and a null value (a run with no metrics) leaves a gap. The table on the page carries the same numbers and is the accessible alternative.
  */
 import { CategoryScale, Chart, LinearScale, LineController, LineElement, PointElement, Tooltip } from 'chart.js';
+import { MOTION, prefersReducedMotion } from './motion';
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip);
 
@@ -14,7 +15,6 @@ export function drawVersionChart(canvas, { labels, values, promoted, label, form
     const card = token('--color-surface-card', '#232323');
     const grid = token('--color-hairline', '#2d2d2d');
     const muted = token('--color-ink-subtle', '#b3b3b3');
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     return new Chart(canvas, {
         type: 'line',
@@ -38,7 +38,7 @@ export function drawVersionChart(canvas, { labels, values, promoted, label, form
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            animation: reduced ? false : { duration: 250 },
+            animation: prefersReducedMotion() ? false : { duration: MOTION.base },
             interaction: { mode: 'nearest', intersect: false },
             plugins: {
                 legend: { display: false },

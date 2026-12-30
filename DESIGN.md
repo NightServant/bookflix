@@ -255,7 +255,7 @@ Standard controls at standard sizes, the same vocabulary on every screen. Every 
 
 ### Layout and motion
 - **Gutters:** 16px, 32px at 48rem, 64px at 64rem, 148px at 90rem (`px-gutter`). Bands span the full width; content aligns to the gutter.
-- **Motion:** tokens 150ms (fast), 250ms (base), 400ms (slow) with `cubic-bezier(0.2, 0, 0, 1)` (`ease-out-bookflix`). Used for state only: hover scale, fades, the hero cover morph (view transition), the book's lean. Every transition is removed under `prefers-reduced-motion`.
+- **Motion:** tokens 150ms (`--motion-fast`: hover, press, a switch), 250ms (`--motion-base`: something moving in the page) and 300ms (`--motion-slow`: dialogs and whole pages), with `cubic-bezier(0.2, 0, 0, 1)` (`ease-out-bookflix`), or `cubic-bezier(0.4, 0, 0.2, 1)` (`ease-in-out-bookflix`) for a cross-fade. `MOTION` in `resources/js/motion.js` holds the same numbers; a literal duration anywhere else fails `MotionTokensTest`. Used for state only: hover scale, fades, the hero cover morph (view transition), the book's lean. One rule in the base layer makes every change instant under `prefers-reduced-motion`.
 
 ## 6. Do's and Don'ts
 

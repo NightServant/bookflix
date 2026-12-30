@@ -47,8 +47,8 @@
     top: var(--y);
     z-index: var(--z);
     translate: -50% -50%;
-    animation: landing-arrive 900ms var(--ease-out-bookflix) both;
-    animation-delay: calc(var(--i) * 90ms + 120ms);
+    animation: landing-arrive var(--motion-slow) var(--ease-out-bookflix) both;
+    animation-delay: calc((var(--i) + 3) * var(--motion-stagger));
 }
 
 .landing-book__float {
