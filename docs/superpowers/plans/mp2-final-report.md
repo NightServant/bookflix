@@ -1,6 +1,6 @@
 # Masterplan 2: final report
 
-This covers the whole cleanup brief (`docs/superpowers/specs/2026-11-26-cleanup-brief.md`), all ten phases, as of 2026-12-30. Phases 1 to 8 are on `main`. Phase 9 is PR #56 and Phase 10 is stacked on it; both are open and neither is merged.
+This covers the whole cleanup brief (`docs/superpowers/specs/2026-11-26-cleanup-brief.md`), all ten phases, as of 2026-12-30. Phases 1 to 8 are on `main`. Phase 9 is PR #56 and Phase 10 is PR #57, a draft stacked on it; both are open and neither is merged.
 
 | Phase | Pull requests | Ledger |
 |---|---|---|
@@ -13,7 +13,7 @@ This covers the whole cleanup brief (`docs/superpowers/specs/2026-11-26-cleanup-
 | 7 Reader and your own files | #49 | `mp2-phase-7-ledger.md` |
 | 8 Harvest system and sources | #52 | `mp2-phase-8-ledger.md` |
 | 9 Official platforms and licensing | #56 (open) | `mp2-phase-9-ledger.md` |
-| 10 Motion, design tells and this report | stacked on #56 (open) | `mp2-phase-10-ledger.md` |
+| 10 Motion, design tells and this report | #57 (open, a draft stacked on #56) | `mp2-phase-10-ledger.md` |
 
 "Fixed" means built and tested. "Needs decision" means the code stops at a safe default and the next step is the owner's. A part of an item that needs a decision has its own row, so nothing hides behind "Fixed".
 
