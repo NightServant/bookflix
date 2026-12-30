@@ -73,7 +73,7 @@ class RawRecord extends Model
     }
 
     /**
-     * @return HasOne<HarvestFile, $this>
+     * @return HasOne<HarvestFile, $this, HarvestFile|null>
      */
     public function file(): HasOne
     {
@@ -81,7 +81,7 @@ class RawRecord extends Model
     }
 
     /**
-     * @return HasOne<LicenseEvidence, $this>
+     * @return HasOne<LicenseEvidence, $this, LicenseEvidence|null>
      */
     public function evidence(): HasOne
     {
@@ -89,7 +89,7 @@ class RawRecord extends Model
     }
 
     /**
-     * @return HasOne<Promotion, $this>
+     * @return HasOne<Promotion, $this, Promotion|null>
      */
     public function promotion(): HasOne
     {
