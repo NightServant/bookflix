@@ -4,6 +4,7 @@ use App\Http\Controllers\CoverController;
 use App\Http\Controllers\ExportDownloadController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\PublishController;
 use App\Http\Controllers\RecommendationFeedbackController;
 use App\Http\Middleware\LimitRequestBody;
 use App\Library\ExportStorage;
@@ -17,6 +18,12 @@ Route::view('terms', 'legal.terms')->name('legal.terms');
 
 // Free apps that open a reader's files (Task 7.6, P7-R10): public, on the landing layout.
 Route::view('help/reading-apps', 'help.reading-apps')->name('help.reading-apps');
+
+// "Publish on Bookflix" (Task 9.9): a creator's application, public. The POST has no name of its own (two routes with one name cannot be cached);
+// it is five an hour per address, and a page of text at most.
+Route::get('publish', [PublishController::class, 'show'])->name('publish');
+Route::post('publish', [PublishController::class, 'store'])->middleware(['throttle:publish-applications', LimitRequestBody::class.':256']);
+Route::get('publish/thanks', [PublishController::class, 'thanks'])->name('publish.thanks');
 
 // Public on purpose: the landing page's three.js book textures a cover for guests too, and every cover on a page comes through here (every
 // source caches its covers, P6-R20; see Media::displayCover), hence the roomy limit. A public cover is kept by the CDN (P6-R22). Still not

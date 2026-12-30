@@ -19,6 +19,7 @@ use App\Harvest\Adapters\GutenbergAdapter;
 use App\Harvest\Adapters\StandardEbooksAdapter;
 use App\Harvest\HarvestWorkQueueSource;
 use App\Licensing\LicenseWorkQueueSource;
+use App\Platforms\CreatorApplicationWorkQueueSource;
 
 // The origin (scheme, host, port) of the S3 endpoint, when the reader or export disk is the bucket.
 $bucketParts = in_array('s3', [env('BOOKFLIX_READER_DISK', 'local'), env('BOOKFLIX_EXPORT_DISK', 'local')], true) ? parse_url((string) env('AWS_ENDPOINT')) : false;
@@ -137,10 +138,11 @@ return [
 
     'admin_navigation' => [
         ['label' => 'Overview', 'icon' => 'squares-2x2', 'route' => 'admin.index', 'active' => ['admin.index'], 'tabs' => []],
-        ['label' => 'Catalog', 'icon' => 'book-open', 'route' => 'admin.media.index', 'active' => ['admin.media.*', 'admin.content', 'admin.content.*', 'admin.staff-picks', 'admin.licenses', 'admin.licenses.*'], 'tabs' => [
+        ['label' => 'Catalog', 'icon' => 'book-open', 'route' => 'admin.media.index', 'active' => ['admin.media.*', 'admin.content', 'admin.content.*', 'admin.staff-picks', 'admin.applications', 'admin.licenses', 'admin.licenses.*'], 'tabs' => [
             ['label' => 'Media', 'route' => 'admin.media.index', 'active' => ['admin.media.*']],
             ['label' => 'Reading files', 'route' => 'admin.content', 'active' => ['admin.content', 'admin.content.*']],
             ['label' => 'Staff picks', 'route' => 'admin.staff-picks', 'active' => ['admin.staff-picks']],
+            ['label' => 'Applications', 'route' => 'admin.applications', 'active' => ['admin.applications']],
             ['label' => 'Licences', 'route' => 'admin.licenses', 'active' => ['admin.licenses', 'admin.licenses.*']],
         ]],
         ['label' => 'Review', 'icon' => 'rectangle-group', 'route' => 'admin.duplicates', 'active' => ['admin.duplicates', 'admin.classifications'], 'count' => ['duplicates', 'classifications'], 'tabs' => [
@@ -165,6 +167,7 @@ return [
         ReadingFilesWorkQueueSource::class,
         HarvestWorkQueueSource::class,
         LicenseWorkQueueSource::class,
+        CreatorApplicationWorkQueueSource::class,
     ],
 
     /*
@@ -406,6 +409,14 @@ return [
                 'why' => 'To suggest stories and to learn which suggestions help.',
                 'kept' => 'Suggestions are deleted after :recommendation_days days. The ranking rows stay until the account is deleted.',
                 'tables' => ['recommendations', 'recommendation_events', 'ltr_candidates', 'ltr_scores'],
+            ],
+            [
+                'key' => 'applications',
+                'title' => 'Publishing applications',
+                'what' => 'What you type into the Publish on Bookflix form: your name, email address, your work, its links and the rights you hold, and the note an admin makes about it.',
+                'why' => 'To read your application and answer it by email.',
+                'kept' => 'Until you ask for it to be deleted, at the contact address below. It is not tied to an account, so deleting an account does not delete it.',
+                'tables' => ['creator_applications'],
             ],
             [
                 'key' => 'community',
@@ -1004,6 +1015,8 @@ return [
             'admin.media.edit' => 'Edit a story in the Bookflix catalogue.',
             'admin.content' => 'Reading files waiting to be checked, and those already offered to readers.',
             'admin.staff-picks' => 'Choose and order the staff picks readers see.',
+            'admin.applications' => 'Read what creators sent through Publish on Bookflix and keep where each one stands.',
+            'admin.licenses' => 'Record what creators and publishers agreed to, and add the files a licence covers.',
             'admin.duplicates' => 'Possible duplicate stories to merge or keep apart.',
             'admin.classifications' => 'Library classes waiting for review before readers see them.',
             'admin.providers' => 'Catalogue sources, their last sync and what each one brought in.',

@@ -3,6 +3,7 @@
 use App\Models\Media;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
@@ -39,6 +40,7 @@ dataset('invalid plain submissions', [
     'two-factor code' => [fn () => route('two-factor.login'), 'two-factor.login.store', 'challenge', ['code' => '000000'], 'code'],
     'two-factor recovery code' => [fn () => route('two-factor.login'), 'two-factor.login.store', 'challenge', ['recovery_code' => 'not-a-code'], 'recovery_code'],
     'add to library' => [fn () => route('home'), 'library.store', 'reader', ['media_id' => 999999], 'media_id'],
+    'publish application' => [fn () => route('publish'), 'publish', null, ['name' => 'Ada', 'email' => 'not-an-email'], 'email'],
 ]);
 
 test('an invalid submission comes back to its form with the message on the page', function (Closure $page, string $action, ?string $actor, array $data, string $field) {
@@ -59,7 +61,8 @@ test('a server error on a plain form ends on the readable 500 page', function (s
 
     // A named middleware runs after the route's own (session, guest or auth), just before the controller, as a fault in it would.
     Route::aliasMiddleware('forced-server-error', fn () => throw new RuntimeException('forced'));
-    $route = Route::getRoutes()->getByName($action);
+    // The route that takes the POST: "publish" names the page, and its POST has no name.
+    $route = Route::getRoutes()->match(Request::create(route($action), 'POST'));
     $route->middleware('forced-server-error');
     $route->computedMiddleware = null;
 
@@ -75,6 +78,7 @@ test('a server error on a plain form ends on the readable 500 page', function (s
     'two-factor' => ['two-factor.login.store', 'challenge'],
     'resend verification' => ['verification.send', 'unverified'],
     'add to library' => ['library.store', 'reader'],
+    'publish application' => ['publish', null],
 ]);
 
 describe('a good submission says how it went', function () {

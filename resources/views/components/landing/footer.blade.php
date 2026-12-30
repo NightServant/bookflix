@@ -16,6 +16,7 @@
         __('Account') => [
             [route('register'), __('Create an account')],
             [route('login'), __('Sign in')],
+            [route('publish'), __('Publish on Bookflix')],
         ],
         __('Legal') => [
             [route('legal.privacy'), __('Privacy Policy')],

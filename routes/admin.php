@@ -18,6 +18,7 @@ Route::middleware(['auth', 'verified', 'can:access-admin'])
         Route::livewire('content', 'pages::admin.content.index')->name('content');
         // A file opened from the admin page before it is verified: signed (10 minutes), never a reader's own upload (see ContentAccessGate::preview).
         Route::get('content/{source}/preview', PreviewContentController::class)->middleware('signed:relative')->whereNumber('source')->name('content.preview');
+        Route::livewire('applications', 'pages::admin.applications.index')->name('applications');
         Route::livewire('licenses', 'pages::admin.licenses.index')->name('licenses');
         // A signed agreement: a short-lived address made for one admin, like a file preview.
         Route::get('licenses/{license}/agreement', LicenseAgreementController::class)->middleware('signed:relative')->whereNumber('license')->name('licenses.agreement');

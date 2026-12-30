@@ -1,9 +1,10 @@
-@props(['title' => null, 'description' => null, 'hasTopTen' => false])
+@props(['title' => null, 'description' => null, 'hasTopTen' => false, 'stickyCta' => true])
 
 {{--
     The public landing page's own layout: no app header or bottom nav, a skip link, one `main` landmark and the landing footer.
     Dark-only like the rest of the app. Anchors scroll smoothly unless the reader asked for less motion. A guest on a phone also gets the
-    sticky Get started (C4), which is why this layout alone draws under the safe areas (`viewport-fit=cover`, P4-R10).
+    sticky Get started (C4), which is why this layout alone draws under the safe areas (`viewport-fit=cover`, P4-R10); a page with a button of
+    its own turns that off (`:sticky-cta="false"`).
 --}}
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark scroll-smooth motion-reduce:scroll-auto">
@@ -26,7 +27,9 @@
         <x-landing.footer :has-top-ten="$hasTopTen" />
 
         @guest
-            <x-landing.sticky-cta />
+            @if ($stickyCta)
+                <x-landing.sticky-cta />
+            @endif
         @endguest
 
         @livewireScriptConfig
