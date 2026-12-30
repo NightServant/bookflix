@@ -20,7 +20,7 @@
 
         <x-landing.header :has-top-ten="$hasTopTen" />
 
-        <main id="main" tabindex="-1" class="outline-hidden">
+        <main id="main" tabindex="-1" wire:transition.navigate class="outline-hidden">
             {{ $slot }}
         </main>
 

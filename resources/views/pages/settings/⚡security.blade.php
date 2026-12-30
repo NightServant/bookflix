@@ -266,6 +266,8 @@ new class extends SettingsSection {
                                 icon="shield-exclamation"
                                 icon:variant="outline"
                                 x-on:click="$store.passwordGate.run(() => $wire.disable())"
+                                :loading="true"
+                                wire:target="disable"
                                 data-test="disable-two-factor-button"
                             >
                                 {{ __('Turn off two-factor') }}
@@ -450,6 +452,8 @@ new class extends SettingsSection {
                     icon="trash"
                     icon:variant="outline"
                     x-on:click="$store.passwordGate.run(() => $wire.deletePasskey())"
+                    :loading="true"
+                    wire:target="deletePasskey"
                     data-test="confirm-remove-passkey-button"
                 >
                     {{ __('Remove passkey') }}

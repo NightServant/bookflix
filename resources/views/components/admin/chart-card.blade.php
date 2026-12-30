@@ -24,6 +24,7 @@
         class="relative mt-4 h-56 w-full max-w-full min-w-0"
     >
         <canvas x-ref="canvas" aria-hidden="true"></canvas>
+        <div x-show="! drawn" class="absolute inset-0"><x-skeleton.chart /></div>
     </div>
 
     {{-- In a visually hidden box: a table is never narrower than its widest cell, so it cannot carry sr-only itself. --}}

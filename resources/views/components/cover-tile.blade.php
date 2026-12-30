@@ -17,6 +17,7 @@
     `selectable` turns the tile into something to pick instead of open: a label around a native checkbox (bind it with `wire:model` and a
     `value`, which go to the checkbox like `name` and `x-model`), with a ring and a check on the cover once ticked and the focus ring
     drawn on the cover. It links nowhere. Used where a reader chooses stories (onboarding).
+    Hover and keyboard focus do the same: the cover grows to 1.04 inside its frame (`lift`) and a border appears on the frame; a press gives a little.
     `reason` is the line under the title: 13px, up to three lines, muted. `reasonSubject` is the title or genre the reason names, white and Medium after it
     ("Because you read" **Dracula**); nothing else marks it, so it reads as a caption and never competes with the cover.
     `recommendation` (the id of the `recommendations` row) makes the tile report a click and a view (see `recommendationTiles`, which the page puts around the shelves).
@@ -56,8 +57,10 @@
         <input type="checkbox" class="peer sr-only" {{ $attributes->whereStartsWith($inputKeys) }}>
     @endif
 
-    <span @class([
+    <span data-cover-frame @class([
         'relative block aspect-[2/3] overflow-hidden rounded-card bg-surface-card',
+        'after:pointer-events-none after:absolute after:inset-0 after:rounded-card after:border after:border-transparent after:transition-colors',
+        'group-hover:after:border-ink-subtle group-focus-visible:after:border-ink-subtle',
         'ring-offset-2 ring-offset-canvas peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent-electric peer-checked:peer-focus-visible:ring-accent-electric' => $selectable,
     ])>
         @if ($media->cover_url)
@@ -69,10 +72,10 @@
                 height="{{ $height }}"
                 loading="lazy"
                 decoding="async"
-                class="size-full object-cover motion-safe:transition-transform motion-safe:duration-(--motion-fast) motion-safe:ease-out-bookflix motion-safe:group-hover:scale-105"
+                class="lift size-full object-cover"
             >
         @else
-            <x-cover-fallback :title="$media->title" />
+            <x-cover-fallback :title="$media->title" class="lift" />
         @endif
 
         @if ($badge)

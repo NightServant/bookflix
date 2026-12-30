@@ -10,13 +10,15 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use App\Livewire\SettingsSection;
 use Livewire\WithFileUploads;
 
 /*
  * Settings › Profile, a section of the settings page (pages::settings.index): the name and email on the account, and a reader's avatar, headline
  * and bio. Languages and reading length are in the Reading section (P4-R2); deactivation is in the Account section. Each form saves with its
- * own Save button and confirms with a toast and a line under the button.
+ * own Save button and confirms with a toast and a line under the button. The name, the email and the headline are checked when the reader leaves
+ * them: a green check, or the error, before anything is saved.
  */
 new class extends SettingsSection {
     use ProfileValidationRules, WithFileUploads;
@@ -29,6 +31,10 @@ new class extends SettingsSection {
     public string $bio = '';
 
     public $avatar = null;
+
+    /** @var array<string, bool> The fields that passed their check since the last save, by name. */
+    #[Locked]
+    public array $checked = [];
 
     /**
      * Mount the component.
@@ -49,6 +55,25 @@ new class extends SettingsSection {
     }
 
     /**
+     * The reader left one of the three fields that check themselves. An empty optional field passes, but there is nothing to confirm.
+     */
+    public function updated(string $property): void
+    {
+        $rules = [
+            ...Arr::only($this->profileRules((int) Auth::id()), ['name', 'email']),
+            ...(Gate::allows('use-reader-side') ? Arr::only($this->readingProfileRules(), 'headline') : []),
+        ];
+
+        if (! array_key_exists($property, $rules)) {
+            return;
+        }
+
+        unset($this->checked[$property]);
+        $this->validateOnly($property, $rules);
+        $this->checked[$property] = filled($this->{$property});
+    }
+
+    /**
      * Update the profile information for the currently authenticated user.
      */
     public function updateProfileInformation(): void
@@ -65,6 +90,7 @@ new class extends SettingsSection {
 
         $user->save();
 
+        unset($this->checked['name'], $this->checked['email']);
         $this->markSaved('profile');
 
         Flux::toast(variant: 'success', text: __('Profile updated.'));
@@ -110,6 +136,7 @@ new class extends SettingsSection {
 
         $this->reset('avatar');
 
+        unset($this->checked['headline']);
         $this->markSaved('readingProfile');
 
         Flux::toast(variant: 'success', text: __('Reading profile updated.'));
@@ -146,10 +173,14 @@ new class extends SettingsSection {
 <x-settings.card bare>
     <x-settings.group plain :title="__('Name and Email')" :description="__('How you appear on Bookflix, and where we reach you.')">
         <form wire:submit="updateProfileInformation" class="w-full max-w-md space-y-6">
-            <flux:input wire:model="name" :label="__('Name')" :description:trailing="$reader ? __('Shown on your profile and next to reviews you post.') : null" type="text" required autocomplete="name" />
+            <flux:input wire:model.live.blur="name" :label="__('Name')" :description:trailing="$reader ? __('Shown on your profile and next to reviews you post.') : null" type="text" required autocomplete="name">
+                <x-slot name="iconTrailing"><x-field-check field="name" :valid="$checked['name'] ?? false" /></x-slot>
+            </flux:input>
 
             <div>
-                <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                <flux:input wire:model.live.blur="email" :label="__('Email')" type="email" required autocomplete="email">
+                    <x-slot name="iconTrailing"><x-field-check field="email" :valid="$checked['email'] ?? false" /></x-slot>
+                </flux:input>
 
                 @if ($this->hasUnverifiedEmail)
                     <div>
@@ -197,7 +228,9 @@ new class extends SettingsSection {
                     </div>
                 </div>
 
-                <flux:input wire:model="headline" :label="__('Headline (optional)')" :description:trailing="__('Shown under your name on your profile and next to reviews you post. Up to 120 characters.')" maxlength="120" autocomplete="off" />
+                <flux:input wire:model.live.blur="headline" :label="__('Headline (optional)')" :description:trailing="__('Shown under your name on your profile and next to reviews you post. Up to 120 characters.')" maxlength="120" autocomplete="off">
+                    <x-slot name="iconTrailing"><x-field-check field="headline" :valid="$checked['headline'] ?? false" /></x-slot>
+                </flux:input>
 
                 <flux:textarea wire:model="bio" :label="__('Bio')" rows="3" maxlength="1000" />
 

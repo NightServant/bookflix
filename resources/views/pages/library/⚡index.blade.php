@@ -373,6 +373,8 @@ new #[Title('Library')] class extends Component {
 
 @php
     $entries = $this->entries;
+    // What changes the list, and so brings its skeleton. Marking a notice of a new episode as read does not.
+    $refreshes = 'status, type, favorites, sort, view, removeFilter, clearFilters, nextPage, previousPage';
     $tools = $entries->isNotEmpty() || ! $this->libraryIsEmpty;
     $counts = $this->statusCounts;
     // A bar on a tile only for a story under way: not one that is finished, and not one at 0.
@@ -479,7 +481,7 @@ new #[Title('Library')] class extends Component {
             </div>
         @endif
 
-        <div wire:loading.delay.shortest.class="opacity-60" class="motion-safe:transition-opacity">
+        <x-refreshing :target="$refreshes">
             @if ($entries->isNotEmpty())
                 @if ($view === 'list')
                     <ul data-view="list" class="mt-2 flex flex-col gap-4">
@@ -555,11 +557,16 @@ new #[Title('Library')] class extends Component {
                     </div>
                 </x-empty-state>
             @endif
-        </div>
+
+            <x-slot:skeleton>
+                <x-skeleton.shelf :layout="$view === 'list' ? 'list' : 'grid'" :count="12" status class="mt-2" />
+            </x-slot:skeleton>
+        </x-refreshing>
     </div>
 
     @if ($entries->isNotEmpty() && $view === 'shelves')
-        <div wire:loading.delay.shortest.class="opacity-60" class="mt-6 flex flex-col gap-4 motion-safe:transition-opacity">
+        <x-refreshing :target="$refreshes" class="mt-6">
+            <div class="flex flex-col gap-4">
             <x-class-shelves :shelves="$this->shelves" :links="false" />
 
             @if ($this->unshelved->isNotEmpty())
@@ -571,7 +578,12 @@ new #[Title('Library')] class extends Component {
                     @endforeach
                 </x-shelf>
             @endif
-        </div>
+            </div>
+
+            <x-slot:skeleton>
+                <x-skeleton.shelf class="px-gutter py-8 lg:py-12" />
+            </x-slot:skeleton>
+        </x-refreshing>
     @endif
 
     <x-pager :paginator="$entries" class="mt-8 px-gutter" />

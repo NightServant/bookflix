@@ -9,6 +9,8 @@ export default function versionChart(Alpine) {
 
         return {
             metric: initial,
+            // A skeleton stands in the canvas's box until this is true, whether or not the chunk could be fetched.
+            drawn: false,
 
             get plottable() {
                 return (series.values[this.metric] ?? []).filter((value) => value !== null).length >= 2;
@@ -19,9 +21,14 @@ export default function versionChart(Alpine) {
             },
 
             async init() {
-                const { drawVersionChart } = await import('./charts.js');
-                this.drawChart = drawVersionChart;
-                this.render();
+                try {
+                    const { drawVersionChart } = await import('./charts.js');
+                    this.drawChart = drawVersionChart;
+                    this.render();
+                } finally {
+                    this.drawn = true;
+                }
+
                 // Render after Alpine has shown the canvas (x-show), so Chart.js measures a visible box.
                 this.$watch('metric', () => this.$nextTick(() => this.render()));
             },

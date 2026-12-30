@@ -35,6 +35,9 @@ new class extends Component {
     #[Locked]
     public int $mediaId;
 
+    /** True only in the answer to the click that made this story a favorite, so the heart pops then and not on every page that shows it filled. */
+    protected bool $justFavorited = false;
+
     /** The name typed in the new collection dialog. */
     public string $newCollection = '';
 
@@ -140,6 +143,7 @@ new class extends Component {
 
         $entry = app(ToggleFavorite::class)->handle($user, $this->story($user));
         unset($this->entry);
+        $this->justFavorited = $entry->favorited_at !== null;
 
         Flux::toast(text: $entry->favorited_at === null ? __('Removed from your favorites.') : __('Added to your favorites.'));
     }
@@ -331,6 +335,7 @@ new class extends Component {
             variant="secondary"
             icon="heart"
             :icon:variant="$favorite ? 'solid' : 'outline'"
+            :icon:class="$this->justFavorited ? 'size-5 pop' : 'size-5'"
             wire:click="toggleFavorite"
             :aria-pressed="$favorite ? 'true' : 'false'"
             :aria-label="__('Favorite')"

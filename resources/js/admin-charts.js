@@ -15,6 +15,7 @@ import {
     PointElement,
     Tooltip,
 } from 'chart.js';
+import { MOTION, prefersReducedMotion } from './motion';
 
 Chart.register(BarController, BarElement, LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend);
 
@@ -39,7 +40,6 @@ function shortLabel(value) {
 export function drawAdminChart(canvas, { type, labels, datasets }) {
     const grid = token('--color-hairline', '#414141');
     const muted = token('--color-ink-subtle', '#b3b3b3');
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const stacked = datasets.some((dataset) => dataset.stack);
     const line = type === 'line';
 
@@ -68,7 +68,7 @@ export function drawAdminChart(canvas, { type, labels, datasets }) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            animation: reduced ? false : { duration: 250 },
+            animation: prefersReducedMotion() ? false : { duration: MOTION.base },
             interaction: { mode: 'index', intersect: false },
             plugins: {
                 legend: {

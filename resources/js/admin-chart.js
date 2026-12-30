@@ -8,15 +8,22 @@ export default function adminChart(Alpine) {
         let chart = null;
 
         return {
+            // A skeleton stands in the canvas's box until this is true. It ends if the chunk cannot be fetched, too: nothing more is coming.
+            drawn: false,
+
             async init() {
-                const { drawAdminChart } = await import('./admin-charts.js');
+                try {
+                    const { drawAdminChart } = await import('./admin-charts.js');
 
-                // The page may have moved on (wire:navigate) while the chunk loaded.
-                if (!this.$el.isConnected || !this.$refs.canvas) {
-                    return;
+                    // The page may have moved on (wire:navigate) while the chunk loaded.
+                    if (!this.$el.isConnected || !this.$refs.canvas) {
+                        return;
+                    }
+
+                    chart = drawAdminChart(this.$refs.canvas, config);
+                } finally {
+                    this.drawn = true;
                 }
-
-                chart = drawAdminChart(this.$refs.canvas, config);
             },
 
             destroy() {

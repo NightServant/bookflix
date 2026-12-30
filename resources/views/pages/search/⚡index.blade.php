@@ -438,7 +438,7 @@ new #[Title('Search')] class extends FilteredPage {
 
             @include('pages.search.chips')
 
-            <div wire:loading.delay.shortest.class="opacity-60" class="motion-safe:transition-opacity">
+            <x-refreshing>
             @if ($this->results->isNotEmpty())
                 {{-- Every story of one format makes the format badge noise: it is shown only when the page mixes formats. --}}
                 @php $mixed = collect($this->results->items())->pluck('media_type_id')->unique()->count() > 1; @endphp
@@ -494,7 +494,11 @@ new #[Title('Search')] class extends FilteredPage {
             @else
                 <p class="mt-12 max-w-prose text-body text-ink-subtle">{{ __('Search by title, author, series or subject. Type at least two letters, or pick a filter to browse.') }}</p>
             @endif
-            </div>
+
+            <x-slot:skeleton>
+                <x-skeleton.shelf :layout="$this->layout === 'list' ? 'list' : 'grid'" :count="12" class="mt-6" />
+            </x-slot:skeleton>
+            </x-refreshing>
         </div>
     </div>
 </section>

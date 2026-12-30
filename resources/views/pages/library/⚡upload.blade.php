@@ -642,7 +642,7 @@ new #[Title('Add your own file')] class extends Component {
                                     <x-combobox x-model="slug" :options="$this->stories" :label="__('New story for :title', ['title' => $title])" search="storySearch" :hide-label="true" :placeholder="__('Search the catalog')" />
                                     <div class="flex justify-end gap-3">
                                         <x-cta variant="secondary" type="button" x-on:click="moving = false">{{ __('Cancel') }}</x-cta>
-                                        <x-cta type="button" x-bind:disabled="! slug" x-on:click="$wire.rematch({{ $source->id }}, slug).then(() => { moving = false })">{{ __('Move') }}</x-cta>
+                                        <x-cta type="button" :loading="true" wire:target="rematch" x-bind:disabled="! slug" x-on:click="$wire.rematch({{ $source->id }}, slug).then(() => { moving = false })">{{ __('Move') }}</x-cta>
                                     </div>
                                     <p class="text-meta text-ink-subtle">{{ __('Your place in this story stays with it.') }}</p>
                                 </div>

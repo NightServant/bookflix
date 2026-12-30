@@ -103,6 +103,8 @@ new class extends SettingsSection {
                     variant="secondary"
                     class="w-full"
                     x-on:click="$store.passwordGate.run(() => $wire.regenerateRecoveryCodes())"
+                    :loading="true"
+                    wire:target="regenerateRecoveryCodes"
                     data-test="regenerate-recovery-codes"
                 >
                     {{ __('Regenerate codes') }}
@@ -114,6 +116,8 @@ new class extends SettingsSection {
                     icon="eye"
                     icon:variant="outline"
                     x-on:click="$store.passwordGate.run(() => $wire.showCodes())"
+                    :loading="true"
+                    wire:target="showCodes"
                     aria-expanded="false"
                     aria-controls="recovery-codes-section"
                     data-test="show-recovery-codes"
@@ -139,7 +143,7 @@ new class extends SettingsSection {
                             <div
                                 role="listitem"
                                 class="select-text"
-                                wire:loading.class="opacity-50 animate-pulse"
+                                wire:loading.class="opacity-60"
                             >
                                 {{ $code }}
                             </div>

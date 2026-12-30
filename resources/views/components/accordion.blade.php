@@ -2,7 +2,7 @@
 
 {{--
     A disclosure built on <details>. Give siblings the same `name` and only one stays open (native exclusive group).
-    The panel collapses with Alpine's x-collapse; with reduced motion it snaps.
+    The panel takes its room at once and fades in; closing, it fades out and then gives the room back. With reduced motion it does neither.
 --}}
 <details
     @if ($name) name="{{ $name }}" @endif
@@ -23,7 +23,15 @@
         />
     </summary>
 
-    <div x-show="expanded" x-collapse class="motion-reduce:transition-none! pb-4 text-body text-ink-subtle">
+    <div
+        data-accordion-panel
+        x-show="expanded"
+        x-transition:enter="transition-opacity duration-(--motion-base) ease-out-bookflix"
+        x-transition:enter-start="opacity-0"
+        x-transition:leave="transition-opacity duration-(--motion-fast) ease-out-bookflix"
+        x-transition:leave-end="opacity-0"
+        class="pb-4 text-body text-ink-subtle"
+    >
         {{ $slot }}
     </div>
 </details>

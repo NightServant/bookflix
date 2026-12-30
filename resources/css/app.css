@@ -86,10 +86,22 @@
     --shadow-overlay: 0 24px 48px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06); /* popovers, the palette, sheets */
     --shadow-glow-brand: 0 8px 32px -6px rgb(229 9 20 / 0.45); /* under the primary CTA, on hover only */
 
+    /*
+     * Motion (G). `fast` answers a hover, a press or a switch, `base` moves a piece of the page, `slow` a dialog or a whole page; nothing a reader
+     * starts runs longer. MOTION in resources/js/motion.js carries the same numbers, and tests/Unit/MotionTokensTest.php fails when they differ or
+     * when a literal duration turns up anywhere else. Ease out for whatever enters or answers; ease in-out only for a cross-fade.
+     */
     --motion-fast: 150ms;
     --motion-base: 250ms;
-    --motion-slow: 400ms;
+    --motion-slow: 300ms;
+    --motion-stagger: 40ms;
+    --skeleton-delay: 300ms;
+    --press-scale: 0.98;
+    --lift-scale: 1.04;
     --ease-out-bookflix: cubic-bezier(0.2, 0, 0, 1);
+    --ease-in-out-bookflix: cubic-bezier(0.4, 0, 0.2, 1);
+    --default-transition-duration: var(--motion-fast);
+    --default-transition-timing-function: var(--ease-out-bookflix);
 }
 
 /* flux.css resets the accent to white under `.dark`, and Bookflix is dark-only: keep the brand mapping above in force so `variant="primary"` is the red CTA. */
@@ -127,6 +139,23 @@
     ::backdrop,
     ::file-selector-button {
         border-color: var(--color-hairline);
+    }
+
+    /*
+     * Reduced motion: every change is instant, whoever wrote the animation (Flux's included). Important inside the first layer, so nothing in a later
+     * one wins over it. A delay on an animation is kept, because that is what holds a skeleton back (`skeleton`).
+     */
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after,
+        ::backdrop {
+            transition-duration: 0s !important;
+            transition-delay: 0s !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+        }
     }
 }
 
@@ -179,6 +208,85 @@
     @apply outline-hidden focus-visible:ring-2 focus-visible:ring-accent-electric focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
 }
 
+/* A mark that appears because of what the reader just did: a check, the filled heart. */
+@utility pop {
+    animation: pop var(--motion-fast) var(--ease-out-bookflix);
+}
+
+@keyframes pop {
+    from {
+        transform: scale(0.8);
+        opacity: 0;
+    }
+}
+
+/*
+ * A grey block standing in for what is on its way (<x-skeleton.*>). It is there from the start and invisible for `--skeleton-delay`, so a quick answer
+ * never flashes one; then it fades in and breathes. Under reduced motion it still waits, then simply appears.
+ */
+@utility skeleton {
+    background-color: var(--skeleton-color, var(--color-surface-card));
+    opacity: 0;
+    animation:
+        skeleton-in var(--motion-base) var(--ease-out-bookflix) var(--skeleton-delay) forwards,
+        skeleton-pulse 1.4s ease-in-out calc(var(--skeleton-delay) + var(--motion-base)) infinite alternate;
+}
+
+@keyframes skeleton-in {
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes skeleton-pulse {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0.6;
+    }
+}
+
+/* A button gives a little under the pointer, a finger or the space bar. Worn by every <x-cta>. */
+@utility press {
+    transition: transform var(--motion-fast) var(--ease-out-bookflix), background-color var(--motion-fast) var(--ease-out-bookflix);
+
+    &:active {
+        transform: scale(var(--press-scale));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transform: none !important;
+    }
+}
+
+/*
+ * The cover inside a tile (the tile is the `group`): it grows a little for a mouse and for the keyboard, and gives when the tile is pressed. The
+ * hover is for pointers that can hover, or a touch screen would leave it on after a tap.
+ */
+@utility lift {
+    transition: transform var(--motion-fast) var(--ease-out-bookflix);
+
+    @media (hover: hover) {
+        .group:hover & {
+            transform: scale(var(--lift-scale));
+        }
+    }
+
+    .group:is(:focus-visible, :has(> :focus-visible)) & {
+        transform: scale(var(--lift-scale));
+    }
+
+    .group:active & {
+        transform: scale(var(--press-scale));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transform: none !important;
+    }
+}
+
 /*
  * <x-hero> view transition (flag and names are set in resources/js/components.js): the chosen cover morphs into the
  * backdrop while the scrim and content, named so they paint above it, stay on top. Never started under reduced motion.
@@ -203,6 +311,45 @@ html[data-hero-transition]::view-transition-new(hero-cover) {
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+/*
+ * From one page to the next (`wire:transition.navigate` on a layout's content): the old content fades out where it stood on the screen, which
+ * `--page-offset` holds when it was scrolled (resources/js/motion.js), and the new one fades in. The group would slide between the two places, so it
+ * does not move, and the pointer reaches the new page at once. The header and the bar along the bottom of a phone (`site-header`, `bottom-bar`) stand
+ * still above both: without a layer of their own the content would be drawn over them until it has faded. Livewire starts none of this under reduced
+ * motion.
+ */
+::view-transition {
+    pointer-events: none;
+}
+
+::view-transition-group(livewire-navigate),
+::view-transition-group(site-header),
+::view-transition-group(bottom-bar),
+::view-transition-new(site-header),
+::view-transition-new(bottom-bar) {
+    animation: none;
+}
+
+::view-transition-group(site-header),
+::view-transition-group(bottom-bar) {
+    z-index: 1;
+}
+
+::view-transition-old(site-header),
+::view-transition-old(bottom-bar) {
+    display: none;
+}
+
+::view-transition-old(livewire-navigate),
+::view-transition-new(livewire-navigate) {
+    animation-duration: var(--motion-base);
+    animation-timing-function: var(--ease-in-out-bookflix);
+}
+
+::view-transition-old(livewire-navigate) {
+    translate: 0 var(--page-offset, 0);
 }
 
 /*
@@ -345,9 +492,33 @@ html[data-hero-transition]::view-transition-new(hero-cover) {
     color: var(--color-ink-subtle);
 }
 
-/* Flux modals and flyouts (<x-filter-sheet>): a scrim in the canvas colour instead of Flux's 10% black, and no transition under reduced motion. */
+/*
+ * Flux modals and flyouts (<x-filter-sheet>): a scrim in the canvas colour instead of Flux's 10% black, and no transition under reduced motion.
+ * Flux fades a dialog in, scaling it up or sliding it from its edge; the times and the curve are ours, it leaves faster than it came, and only what
+ * Flux moves is in the list (its own says `all`).
+ */
 [data-flux-modal] > dialog::backdrop {
     background-color: color-mix(in srgb, var(--color-canvas) 80%, transparent);
+}
+
+[data-flux-modal] > dialog,
+[data-flux-modal] > dialog[open],
+[data-flux-modal] > dialog::backdrop,
+[data-flux-modal] > dialog[open]::backdrop,
+[data-flux-modal-content],
+dialog[open] [data-flux-modal-content] {
+    transition-property: opacity, transform, overlay, display;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out-bookflix);
+}
+
+[data-flux-modal] > dialog[open],
+dialog[open] [data-flux-modal-content] {
+    transition-duration: var(--motion-slow);
+}
+
+[data-flux-modal] > dialog[open]::backdrop {
+    transition-duration: var(--motion-base);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -357,6 +528,71 @@ html[data-hero-transition]::view-transition-new(hero-cover) {
     [data-flux-modal] > dialog[open]::backdrop {
         transition: none;
     }
+}
+
+/*
+ * Busy: a plain control whose Livewire action is running (Livewire marks it with `data-loading`). It dims at once and takes no pointer; after
+ * `--skeleton-delay` its label gives way to a spinner in the same box, so nothing moves and a quick answer never flashes one. Flux's buttons bring
+ * their own spinner, a column heading only dims, and a menu item's menu has closed by then. The keyboard's half is resources/js/busy.js.
+ */
+:is(button, a, th, ui-menu-checkbox)[data-loading]:not([data-flux-button]) {
+    pointer-events: none;
+    opacity: 0.6;
+    transition: opacity var(--motion-fast) var(--ease-out-bookflix);
+}
+
+:where(button, a)[data-loading]:not([data-flux-button], [data-flux-menu-item]) {
+    animation: busy-text 0s var(--skeleton-delay) forwards;
+
+    > * {
+        animation: busy-hide 0s var(--skeleton-delay) forwards;
+    }
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 1rem;
+        height: 1rem;
+        margin: auto;
+        border: 2px solid var(--color-ink-muted);
+        border-top-color: transparent;
+        border-radius: 9999px;
+        opacity: 0;
+        animation:
+            busy-show 0s var(--skeleton-delay) forwards,
+            reader-spin 900ms linear infinite;
+    }
+}
+
+@layer base {
+    :where(button, a)[data-loading] {
+        position: relative;
+    }
+}
+
+@keyframes busy-text {
+    to {
+        color: transparent;
+    }
+}
+
+@keyframes busy-hide {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes busy-show {
+    to {
+        opacity: 1;
+    }
+}
+
+/* The list a skeleton stands in for (<x-refreshing>): dimmed at once, gone when the skeleton comes. */
+.is-refreshing {
+    opacity: 0.6;
+    animation: busy-hide var(--motion-base) var(--ease-out-bookflix) var(--skeleton-delay) forwards;
 }
 
 /* A Flux button with wire:click, or one that submits, carries a spinner that spins from the first paint, hidden until the request starts. It stays still under reduced motion. */
@@ -447,7 +683,7 @@ select:focus[data-flux-control] {
     inset: 0;
     transform-style: preserve-3d;
     transform: rotateX(calc(var(--pitch, -7deg) + var(--py) * -10deg)) rotateY(calc(var(--tilt, -18deg) + var(--px) * 10deg));
-    transition: transform 400ms var(--ease-out-bookflix);
+    transition: transform var(--motion-slow) var(--ease-out-bookflix);
 
     @media (prefers-reduced-motion: reduce) {
         transition: none;
@@ -473,7 +709,7 @@ select:focus[data-flux-control] {
     filter: blur(calc(var(--w) * 0.05));
     opacity: 0.8;
     transform: translateX(calc(var(--px) * var(--w) * 0.05)) rotate(calc(var(--tilt, -18deg) * -0.05));
-    transition: transform 400ms var(--ease-out-bookflix);
+    transition: transform var(--motion-slow) var(--ease-out-bookflix);
 
     @media (prefers-reduced-motion: reduce) {
         transition: none;
@@ -668,7 +904,7 @@ select:focus[data-flux-control] {
     height: 140%;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 400ms var(--ease-out-bookflix);
+    transition: opacity var(--motion-slow) var(--ease-out-bookflix);
 
     &[data-ready] {
         opacity: 1;
@@ -737,9 +973,9 @@ select:focus[data-flux-control] {
     box-shadow: 0 0 0 2px var(--color-canvas), 0 0 0 4px var(--color-accent-electric);
 }
 
-/* The chrome fades in 200ms; under reduced motion it shows and hides at once. */
+/* The chrome fades; under reduced motion it shows and hides at once. */
 .reader-chrome {
-    transition: opacity 200ms var(--ease-out-bookflix);
+    transition: opacity var(--motion-fast) var(--ease-out-bookflix);
 
     @media (prefers-reduced-motion: reduce) {
         transition: none;
@@ -784,11 +1020,11 @@ select:focus[data-flux-control] {
 }
 
 .assistant-dots > span:nth-child(2) {
-    animation-delay: 150ms;
+    animation-delay: var(--motion-fast);
 }
 
 .assistant-dots > span:nth-child(3) {
-    animation-delay: 300ms;
+    animation-delay: calc(2 * var(--motion-fast));
 }
 
 @keyframes assistant-dot {
@@ -808,7 +1044,7 @@ select:focus[data-flux-control] {
 /* The Usage page's meters fill in once from the left as the page opens; under reduced motion they show at their value. */
 .usage-fill {
     transform-origin: left;
-    animation: usage-fill 700ms var(--ease-out-bookflix) both;
+    animation: usage-fill var(--motion-slow) var(--ease-out-bookflix) both;
 
     @media (prefers-reduced-motion: reduce) {
         animation: none;

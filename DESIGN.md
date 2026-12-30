@@ -220,7 +220,8 @@ Standard controls at standard sizes, the same vocabulary on every screen. Every 
 - **Secondary:** `surface-input` fill, quiet.
 - **Danger:** outlined, red-400 label and border at 60%, hover tints 10%. A destructive action, never the red fill.
 - **Icon:** outline icons at `size-5`, 10px from the label; icon-only is a 44px square and requires an `aria-label`.
-- **Loading:** a Flux spinner shows once the request starts; still under reduced motion.
+- **Press:** every `<x-cta>` gives to 98% while it is pressed (`press`).
+- **Loading:** a Flux spinner shows once the request starts; still under reduced motion. A plain control (a filter tab, a pager arrow, a column heading) dims to 60% at once, and after 300ms (`--skeleton-delay`) its label gives way to a spinner in the same box. Neither takes a second click or key press while it waits, and neither loses the focus.
 
 ### Chips (`<x-chip>`)
 - **Style:** 36px pill, `text-meta`, `surface-input` fill, a touch target stretched to 44px by an `after` element.
@@ -233,7 +234,7 @@ Standard controls at standard sizes, the same vocabulary on every screen. Every 
 
 ### Cover tiles (`<x-cover-tile>`)
 - **Style:** 2:3 cover in an 8px frame on `surface-card`, widths 112, 160 and 224px; a designed fallback when there is no cover; title in `text-meta` clamped to 2 lines; optional reason line in `text-legal ink-subtle`.
-- **States:** image scales to 105% on hover (`--motion-fast`), progress is a 4px ink bar on `surface-input`, selectable tiles ring in ink once ticked and in electric blue on focus, a 44px overflow button appears on hover or focus and always on touch.
+- **States:** the image grows to 104% and a 1px ink-subtle border appears on hover and on keyboard focus (`--motion-fast`), progress is a 4px ink bar on `surface-input`, selectable tiles ring in ink once ticked and in electric blue on focus, a 44px overflow button appears on hover or focus and always on touch.
 
 ### Cards and settings groups (`<x-settings-card>`)
 - **Style:** `surface-card`, 8px radius, 20 to 24px padding, h2 in `text-lead`, help in `text-meta text-ink-subtle`. The danger group is a dashed hairline border with no fill.
@@ -242,6 +243,7 @@ Standard controls at standard sizes, the same vocabulary on every screen. Every 
 - **Style:** `surface-input` fill, `border-input` outline, 4px radius, 44px minimum height (Flux's 40px is overridden). Labels sit above at 8px.
 - **Focus:** the electric-blue 2px ring with a canvas offset. The search input is a single 640 to 720px field (`max-w-2xl`, 672px) and never full-bleed.
 - **Switch:** 24 x 40 pill with a 1px border in both states and an 18px knob inset 3px. Off is `surface-input` with an ink-subtle knob; on is white with a black knob. 150ms colour and slide, instant under reduced motion. Never red.
+- **Confirmations:** a green check (`success`) pops in once, 150ms, for a save that worked (with "Saved.") and for a field that passed its check when the reader left it. Both keep their room in the layout, and both say it in words to a screen reader. The favorite heart fills and pops the same way, only on the click that did it.
 - **Checkbox (filter-check):** 20px square; ink fill with a canvas tick when checked, a dash when mixed, outline with a quiet tick when only implied.
 
 ### Navigation
@@ -255,7 +257,7 @@ Standard controls at standard sizes, the same vocabulary on every screen. Every 
 
 ### Layout and motion
 - **Gutters:** 16px, 32px at 48rem, 64px at 64rem, 148px at 90rem (`px-gutter`). Bands span the full width; content aligns to the gutter.
-- **Motion:** tokens 150ms (fast), 250ms (base), 400ms (slow) with `cubic-bezier(0.2, 0, 0, 1)` (`ease-out-bookflix`). Used for state only: hover scale, fades, the hero cover morph (view transition), the book's lean. Every transition is removed under `prefers-reduced-motion`.
+- **Motion:** tokens 150ms (`--motion-fast`: hover, press, a switch), 250ms (`--motion-base`: something moving in the page) and 300ms (`--motion-slow`: dialogs and whole pages), with `cubic-bezier(0.2, 0, 0, 1)` (`ease-out-bookflix`), or `cubic-bezier(0.4, 0, 0.2, 1)` (`ease-in-out-bookflix`) for a cross-fade. `MOTION` in `resources/js/motion.js` holds the same numbers; a literal duration anywhere else fails `MotionTokensTest`. Used for state only: hover scale, fades, the hero cover morph (view transition), the book's lean. One rule in the base layer makes every change instant under `prefers-reduced-motion`. A dialog fades in at its slow step while it grows from 95% or slides from its edge, its scrim at the base step, and both leave at the fast one. From one page to the next the content cross-fades where it stands, under a header and a bottom bar that stay put; the reader is outside that. Nothing animates a size, a margin or a position in the layout. Two things reveal themselves on scroll, once and by 8px: a shelf and the landing's list of places. The landing's hero drifts 24px as it leaves. While something loads for more than 300ms a skeleton (`<x-skeleton.*>`) stands in its place, in its shape.
 
 ## 6. Do's and Don'ts
 

@@ -280,7 +280,7 @@ new class extends Component {
                             data-test="{{ $field }}"
                             class="focus-ring h-11 w-28 rounded-control border border-border-input bg-surface-input px-3 text-body tabular-nums text-ink"
                         >
-                        <x-cta type="submit" variant="secondary" icon="check" wire:target="setEpisode">{{ __('Save') }}<span class="sr-only"> {{ __('your place on :platform', ['platform' => $name]) }}</span></x-cta>
+                        <x-cta type="submit" variant="secondary" icon="check" wire:loading.attr="disabled" wire:target="setEpisode">{{ __('Save') }}<span class="sr-only"> {{ __('your place on :platform', ['platform' => $name]) }}</span></x-cta>
                     </div>
                     @error("episodes.{$follow->id}")
                         <p id="{{ $field }}-error" role="alert" class="mt-2 text-meta text-red-400">{{ $message }}</p>

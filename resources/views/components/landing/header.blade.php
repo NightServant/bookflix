@@ -14,6 +14,7 @@
 --}}
 <div x-data="landingMenu" @keydown.escape.window="open && close()">
     <header
+        wire:transition.navigate="site-header"
         x-data="{ scrolled: false }"
         x-init="scrolled = window.scrollY > 8"
         @scroll.window.passive="scrolled = window.scrollY > 8"
@@ -58,9 +59,9 @@
         x-cloak
         style="display: none"
         x-trap.inert.noscroll.noreturn="open"
-        x-transition:enter="transition-opacity duration-(--motion-base) ease-out motion-reduce:duration-0"
+        x-transition:enter="transition-opacity duration-(--motion-base) ease-out-bookflix motion-reduce:duration-0"
         x-transition:enter-start="opacity-0"
-        x-transition:leave="transition-opacity duration-(--motion-fast) ease-in motion-reduce:duration-0"
+        x-transition:leave="transition-opacity duration-(--motion-fast) ease-out-bookflix motion-reduce:duration-0"
         x-transition:leave-end="opacity-0"
         role="dialog"
         aria-modal="true"
@@ -71,9 +72,9 @@
 
         <div
             x-show="open"
-            x-transition:enter="transition-transform duration-(--motion-base) ease-out motion-reduce:duration-0"
+            x-transition:enter="transition-transform duration-(--motion-base) ease-out-bookflix motion-reduce:duration-0"
             x-transition:enter-start="translate-x-full"
-            x-transition:leave="transition-transform duration-(--motion-fast) ease-in motion-reduce:duration-0"
+            x-transition:leave="transition-transform duration-(--motion-fast) ease-out-bookflix motion-reduce:duration-0"
             x-transition:leave-end="translate-x-full"
             class="absolute inset-y-0 end-0 flex w-[min(20rem,100%)] flex-col gap-2 overflow-y-auto border-s border-hairline bg-surface-deep px-gutter pb-8"
         >

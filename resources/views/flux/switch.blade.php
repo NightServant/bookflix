@@ -27,7 +27,7 @@ $classes = Flux::classes()
     ->add('group focus-ring relative inline-flex h-6 w-10 min-w-10 shrink-0 cursor-pointer items-center rounded-full border')
     ->add('border-border-input bg-surface-input hover:border-ink-subtle')
     ->add('data-checked:border-ink data-checked:bg-ink')
-    ->add('motion-safe:transition-colors motion-safe:duration-150')
+    ->add('motion-safe:transition-colors motion-safe:duration-(--motion-fast)')
     ->add('[&[disabled]]:cursor-default [&[disabled]]:opacity-50 data-loading:pointer-events-none data-loading:opacity-50')
     ->add('[print-color-adjust:exact]')
     ;
@@ -36,7 +36,7 @@ $indicatorClasses = Flux::classes()
     ->add('size-4.5 rounded-full bg-ink-subtle')
     ->add('translate-x-0.5 rtl:-translate-x-0.5')
     ->add('group-data-checked:translate-x-4.5 rtl:group-data-checked:-translate-x-4.5 group-data-checked:bg-canvas')
-    ->add('motion-safe:transition-[translate,background-color] motion-safe:duration-150 motion-safe:ease-out');
+    ->add('motion-safe:transition-[translate,background-color] motion-safe:duration-(--motion-fast) motion-safe:ease-out-bookflix');
 @endphp
 
 <?php if ($align === 'left' || $align === 'start'): ?>

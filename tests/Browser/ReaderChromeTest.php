@@ -309,7 +309,7 @@ test('every control is at least 44 px', function (string $size) {
 test('with reduced motion the bars have no transition, and they hide at once', function () {
     $transition = 'getComputedStyle(document.querySelector("[data-reader=toolbar]")).transitionDuration';
 
-    visit(($this->read)(), $this->desktop)->waitForText('Chapter 1 of 2')->wait(0.4)->assertScript($transition, '0.2s');
+    visit(($this->read)(), $this->desktop)->waitForText('Chapter 1 of 2')->wait(0.4)->assertScript($transition, '0.15s');
 
     $page = visit(($this->read)(), $this->desktop + ['reducedMotion' => 'reduce'])->waitForText('Chapter 1 of 2')->wait(0.4)
         ->assertScript($transition, '0s')

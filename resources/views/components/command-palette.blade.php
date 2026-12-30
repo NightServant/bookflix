@@ -34,11 +34,21 @@
         style="display: none"
         class="fixed inset-0 z-50 flex items-start justify-center p-4 sm:pt-24"
     >
-        <div x-dialog:overlay class="fixed inset-0 bg-canvas/80"></div>
+        <div
+            x-dialog:overlay
+            x-transition:enter="transition-opacity duration-(--motion-base) ease-out-bookflix"
+            x-transition:enter-start="opacity-0"
+            x-transition:leave="transition-opacity duration-(--motion-fast) ease-out-bookflix"
+            x-transition:leave-end="opacity-0"
+            class="fixed inset-0 bg-canvas/80"
+        ></div>
 
         <div
             x-dialog:panel
-            x-motion-expand="open"
+            x-transition:enter="transition-[opacity,scale] duration-(--motion-slow) ease-out-bookflix"
+            x-transition:enter-start="scale-95 opacity-0"
+            x-transition:leave="transition-[opacity,scale] duration-(--motion-fast) ease-out-bookflix"
+            x-transition:leave-end="scale-95 opacity-0"
             data-palette-panel
             class="relative w-full max-w-2xl overflow-hidden rounded-card border border-hairline bg-surface-card shadow-overlay"
         >
