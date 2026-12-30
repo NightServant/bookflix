@@ -221,3 +221,51 @@ test('a call to action in flight takes no second press from the keyboard', funct
         ->assertScript(browserUntil("document.querySelector('{$heart}').getAttribute('aria-pressed') === 'true'"), true)
         ->assertScript("document.activeElement.matches('{$heart}')", true);
 });
+
+test('a skeleton waits 300ms, shows without moving the page, and a quick answer never shows it', function (string $kind) {
+    $options = $kind === 'reduced motion' ? $this->still : $this->desktop;
+    $this->actingAs($this->reader);
+    $this->stories->each(fn (Media $story) => LibraryEntry::factory()->for($this->reader)->for($story, 'media')->create());
+    $block = 'document.querySelector("[data-skeleton=grid] .skeleton")';
+    $opacity = "Number(getComputedStyle({$block}).opacity)";
+    // The highest opacity the skeleton reaches while the request is out.
+    $watch = "window.highest = 0; (function look() { if ({$block}?.checkVisibility()) { window.highest = Math.max(window.highest, {$opacity}); } requestAnimationFrame(look); })(); true";
+    $choose = 'const type = document.querySelector("#library-sort"); type.value = [...type.options].at(-1).value; type.dispatchEvent(new Event("change", { bubbles: true })); true';
+
+    $page = visit(route('library.index', absolute: false), $options)->wait(1);
+    $page->script($watch);
+    $page->script($choose);
+    $page->wait(1.5)->assertScript('window.highest', 0);
+
+    $page->script(SLOW_REQUESTS);
+    $height = $page->script('document.documentElement.scrollHeight');
+    $page->script(str_replace('.at(-1)', '[0]', $choose));
+    $page->wait(0.1)->assertScript("{$block}.checkVisibility()", true)->assertScript($opacity, 0)
+        ->wait(0.8)->assertScript("{$opacity} >= 0.6", true)
+        ->assertScript('Number(getComputedStyle(document.querySelector(".is-refreshing")).opacity)', 0)
+        ->assertScript('document.documentElement.scrollHeight', $height);
+
+    if ($kind === 'reduced motion') {
+        $page->assertScript($opacity, 1)->wait(0.4)->assertScript($opacity, 1);
+    }
+
+    $page->assertScript(browserUntil("! {$block}.checkVisibility()"), true)
+        ->assertScript('document.querySelector(".is-refreshing")', null)
+        ->assertNoJavaScriptErrors();
+})->with(['motion', 'reduced motion']);
+
+test('a skeleton tile is as tall as the cover it stands for', function () {
+    $this->actingAs($this->reader);
+    LibraryEntry::factory()->for($this->reader)->for($this->stories[0], 'media')->create();
+
+    $page = visit(route('library.index', absolute: false), $this->desktop)->wait(1);
+    $page->script('document.querySelector("[data-skeleton=grid]").closest(".absolute").style.display = "block"');
+    $difference = $page->script('Math.abs(document.querySelector("[data-view=grid] a.group").getBoundingClientRect().height - document.querySelector("[data-skeleton=grid] > *").getBoundingClientRect().height)');
+
+    expect($difference)->toBeLessThanOrEqual(8);
+});
+
+test('the bar on top of a page change is ink', function () {
+    motionPage('home', $this->desktop)
+        ->assertScript('getComputedStyle(document.documentElement).getPropertyValue("--livewire-progress-bar-color").trim()', '#fff');
+});

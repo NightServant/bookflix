@@ -13,7 +13,7 @@ use Symfony\Component\Finder\Finder;
 */
 
 /** Loops that run on their own and answer nothing the reader did, so the 350ms cap does not apply (P10-R2). Each is off under reduced motion. */
-const AMBIENT_LOOPS = ['landing-float', 'landing-drift', 'reader-spin', 'assistant-dot', 'assistant-caret'];
+const AMBIENT_LOOPS = ['landing-float', 'landing-drift', 'reader-spin', 'assistant-dot', 'assistant-caret', 'skeleton-pulse'];
 
 function projectFile(string $path): string
 {
@@ -147,4 +147,12 @@ test('what the Top 10 shows on hover also shows on a touch screen', function () 
     expect(stylesheet('resources/css/landing.css'))
         ->toMatch('/@media \(hover: none\) \{\s*\.landing-top__title \{\s*opacity: 1;/')
         ->toContain('scale(var(--lift-scale))');
+});
+
+test('a skeleton waits before it shows, and the wait is a token', function () {
+    preg_match('/@utility skeleton \{(.*?)\n\}/s', stylesheet('resources/css/app.css'), $utility);
+
+    expect($utility[1] ?? '')->toContain('opacity: 0;')
+        ->toMatch('/skeleton-in var\(--motion-base\) var\(--ease-out-bookflix\) var\(--skeleton-delay\) forwards/')
+        ->toMatch('/skeleton-pulse [\d.]+s ease-in-out calc\(var\(--skeleton-delay\) \+ var\(--motion-base\)\) infinite alternate/');
 });

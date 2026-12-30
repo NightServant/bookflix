@@ -210,6 +210,7 @@ new #[Title('Compare model versions')] class extends Component {
 
                 <div class="relative mt-6 h-64" x-show="plottable">
                     <canvas x-ref="canvas" role="img" x-bind:aria-label="label + @js(' '.__('by version, oldest to newest. The table below lists every value.'))"></canvas>
+                    <div x-show="! drawn" class="absolute inset-0"><x-skeleton.chart /></div>
                 </div>
                 <p x-show="! plottable" style="display: none" class="mt-6 text-meta text-ink-subtle">{{ __('Fewer than two versions have this metric, so there is no line to draw. The table below lists what there is.') }}</p>
 

@@ -77,7 +77,8 @@ new class extends Component {
 
     public function placeholder(): string
     {
-        return '<div class="py-8 text-meta text-ink-subtle" role="status">'.e(__('Loading reviews…')).'</div>';
+        // One root: Livewire hangs the request for the real thing on it.
+        return '<div><x-skeleton.story /></div>';
     }
 
     #[Computed]

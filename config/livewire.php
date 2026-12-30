@@ -194,7 +194,8 @@ return [
 
     'navigate' => [
         'show_progress_bar' => true,
-        'progress_bar_color' => '#2299dd',
+        // The ink token: red is for calls to action only, and blue is the focus ring.
+        'progress_bar_color' => 'var(--color-ink)',
     ],
 
     /*

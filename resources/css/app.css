@@ -219,6 +219,34 @@
     }
 }
 
+/*
+ * A grey block standing in for what is on its way (<x-skeleton.*>). It is there from the start and invisible for `--skeleton-delay`, so a quick answer
+ * never flashes one; then it fades in and breathes. Under reduced motion it still waits, then simply appears.
+ */
+@utility skeleton {
+    background-color: var(--skeleton-color, var(--color-surface-card));
+    opacity: 0;
+    animation:
+        skeleton-in var(--motion-base) var(--ease-out-bookflix) var(--skeleton-delay) forwards,
+        skeleton-pulse 1.4s ease-in-out calc(var(--skeleton-delay) + var(--motion-base)) infinite alternate;
+}
+
+@keyframes skeleton-in {
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes skeleton-pulse {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0.6;
+    }
+}
+
 /* A button gives a little under the pointer, a finger or the space bar. Worn by every <x-cta>. */
 @utility press {
     transition: transform var(--motion-fast) var(--ease-out-bookflix), background-color var(--motion-fast) var(--ease-out-bookflix);
@@ -495,6 +523,12 @@ html[data-hero-transition]::view-transition-new(hero-cover) {
     to {
         opacity: 1;
     }
+}
+
+/* The list a skeleton stands in for (<x-refreshing>): dimmed at once, gone when the skeleton comes. */
+.is-refreshing {
+    opacity: 0.6;
+    animation: busy-hide var(--motion-base) var(--ease-out-bookflix) var(--skeleton-delay) forwards;
 }
 
 /* A Flux button with wire:click, or one that submits, carries a spinner that spins from the first paint, hidden until the request starts. It stays still under reduced motion. */

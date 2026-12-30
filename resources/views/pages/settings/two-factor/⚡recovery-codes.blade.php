@@ -143,7 +143,7 @@ new class extends SettingsSection {
                             <div
                                 role="listitem"
                                 class="select-text"
-                                wire:loading.class="opacity-50 animate-pulse"
+                                wire:loading.class="opacity-60"
                             >
                                 {{ $code }}
                             </div>
