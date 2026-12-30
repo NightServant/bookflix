@@ -37,6 +37,7 @@
     --color-reader-sepia-ink: #e8dcc6;
     --color-reader-light: #f6f4ef;
     --color-reader-light-ink: #1c1c1c;
+    --color-reader-highlight: #e3b341; /* the reader's highlights, drawn under the words in every theme */
     --color-paper: #e9e4d8; /* the edges of pages (<x-book-3d>) only: never text, never a surface */
 
     /* Flux reads zinc + accent; map them onto Bookflix surfaces */

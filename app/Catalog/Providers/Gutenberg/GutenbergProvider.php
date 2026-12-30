@@ -41,7 +41,8 @@ class GutenbergProvider implements MetadataProvider, OffersContentFiles
     private const CSV = self::DIRECTORY.'/pg_catalog.csv';
 
     /**
-     * Hours a downloaded catalogue is reused. Gutenberg regenerates it daily, so a run always starts from a recent copy.
+     * Hours a downloaded catalogue is reused. Gutenberg regenerates it daily, so a walk always starts from a recent copy; a walk in progress
+     * keeps the copy its tokens point into, however old (see page()).
      */
     private const MAX_AGE_HOURS = 20;
 
@@ -67,11 +68,15 @@ class GutenbergProvider implements MetadataProvider, OffersContentFiles
      * catalogue was downloaded again, so its offsets moved), one without a signature (older runs left bare offsets), or one whose offset is not a
      * valid one (smaller than the header line, or past the end of the file) restarts the walk from the first row: re-importing books is
      * idempotent, so a run that was mid-flight only repeats work.
+     *
+     * A run reads `max_pages_per_run` pages and the next run (a day later) resumes the walk, so a token for the current copy keeps that copy
+     * however old it is: a fresh download would move every offset and send each day's run back to the first row.
      */
     public function page(?CarbonImmutable $since, ?string $pageToken): ProviderPage
     {
         $size = max(1, (int) config('bookflix.providers.gutenberg.page_size', 500));
-        $this->ensureCatalog();
+        $walking = $pageToken !== null && Storage::disk('local')->exists(self::CSV) && $this->offset($pageToken, $this->signature()) !== null;
+        $this->ensureCatalog(keepCopy: $walking);
 
         $records = [];
         $taken = 0;
@@ -173,17 +178,18 @@ class GutenbergProvider implements MetadataProvider, OffersContentFiles
     }
 
     /**
-     * Download the catalogue unless a copy younger than MAX_AGE_HOURS is on the private disk. It is streamed to a temporary file, unpacked beside
-     * it and both are moved into place (the compressed file last, since its age decides), so a failed download never replaces a good copy.
+     * Download the catalogue unless a copy younger than MAX_AGE_HOURS (or any copy, with `$keepCopy`) is on the private disk. It is streamed to a
+     * temporary file, unpacked beside it and both are moved into place (the compressed file last, since its age decides), so a failed download
+     * never replaces a good copy.
      *
      * @throws RateLimitedByProvider
      * @throws ProviderUnavailable
      */
-    private function ensureCatalog(): void
+    private function ensureCatalog(bool $keepCopy = false): void
     {
         $disk = Storage::disk('local');
 
-        if ($disk->exists(self::FILE) && $disk->exists(self::CSV) && $disk->lastModified(self::FILE) > now()->subHours(self::MAX_AGE_HOURS)->getTimestamp()) {
+        if ($disk->exists(self::FILE) && $disk->exists(self::CSV) && ($keepCopy || $disk->lastModified(self::FILE) > now()->subHours(self::MAX_AGE_HOURS)->getTimestamp())) {
             return;
         }
 
