@@ -175,7 +175,7 @@
                                 x-show="upcoming[{{ $slot }}]"
                                 @click="show(upcoming[{{ $slot }}].index)"
                                 :aria-label="@js(__('Show :title')).replace(':title', upcoming[{{ $slot }}]?.title ?? '')"
-                                class="group focus-ring absolute {{ $fan['class'] }} rounded-card brightness-[.62] saturate-[.8] motion-safe:transition-[filter,translate] motion-safe:duration-(--motion-base) motion-safe:ease-out-bookflix hover:-translate-y-2 hover:brightness-90 focus-visible:brightness-90"
+                                class="group focus-ring absolute {{ $fan['class'] }} rounded-card brightness-[.62] saturate-[.8] motion-safe:transition-[filter,translate] motion-safe:duration-(--motion-base) motion-safe:ease-out-bookflix hover:-translate-y-2 hover:brightness-90 focus-visible:-translate-y-2 focus-visible:brightness-90"
                             >
                                 <x-book-3d :src="$items->get($slot + 1)?->cover_url ?? $first->cover_url" :title="$items->get($slot + 1)?->title" :size="$fan['size']" tilt="28deg" lazy :bind="'upcoming['.$slot.']?.cover ?? \'\''" />
                             </button>

@@ -22,11 +22,14 @@ The cloud container's setup is the one in the Phase 9 ledger (PHP 8.4, Postgres 
 ## Rulings
 
 P10-R1 to P10-R12 are in the plan, with their costs. Rulings made while building follow, numbered on.
+- **P10-R13: the assistant's three dots and typing caret join P10-R2's list of ambient loops.** They came after the plan was written (PR #51). They show that an answer is on its way, answer nothing the reader did, and are still under reduced motion. Cost if wrong: none.
 
 ## Tasks
 
 | Task | Commit | Result |
 |---|---|---|
+| 10.1 Tokens, literals, reduced motion | `100d5d1` | DONE: `--motion-slow` is 300ms; new tokens for the stagger, the skeleton delay, the press and lift scales and the cross-fade easing. `MOTION` in `motion.js` is their twin, easings included. Every literal duration in the CSS, the views and the scripts now reads a token. One rule in the base layer makes every transition and animation instant under reduced motion. `MotionTokensTest` 7 (all failed before the change), `tests/Browser/MotionTest.php` 4 (the same); Components and Unit 523, LandingTest 44, HomeTest 14, ReaderChromeTest 24. |
 
 ### Task notes
 
+- **10.1** A bare `transition-*` class now runs on the tokens too, through Tailwind's `--default-transition-duration`. The reduced-motion rule sets the transition delay to zero as well, or a zero-length change would still wait for its delay; it leaves an animation's delay alone, because that is what holds a skeleton back in Task 10.5. The reader's bars fade in 150ms where they took 200ms, and `ReaderChromeTest` says so. The Usage page's meters fill in 300ms (they took 700ms). `DESIGN.md` names the new values.

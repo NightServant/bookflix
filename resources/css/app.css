@@ -207,6 +207,45 @@
     @apply outline-hidden focus-visible:ring-2 focus-visible:ring-accent-electric focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
 }
 
+/* A button gives a little under the pointer, a finger or the space bar. Worn by every <x-cta>. */
+@utility press {
+    transition: transform var(--motion-fast) var(--ease-out-bookflix), background-color var(--motion-fast) var(--ease-out-bookflix);
+
+    &:active {
+        transform: scale(var(--press-scale));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transform: none !important;
+    }
+}
+
+/*
+ * The cover inside a tile (the tile is the `group`): it grows a little for a mouse and for the keyboard, and gives when the tile is pressed. The
+ * hover is for pointers that can hover, or a touch screen would leave it on after a tap.
+ */
+@utility lift {
+    transition: transform var(--motion-fast) var(--ease-out-bookflix);
+
+    @media (hover: hover) {
+        .group:hover & {
+            transform: scale(var(--lift-scale));
+        }
+    }
+
+    .group:is(:focus-visible, :has(> :focus-visible)) & {
+        transform: scale(var(--lift-scale));
+    }
+
+    .group:active & {
+        transform: scale(var(--press-scale));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transform: none !important;
+    }
+}
+
 /*
  * <x-hero> view transition (flag and names are set in resources/js/components.js): the chosen cover morphs into the
  * backdrop while the scrim and content, named so they paint above it, stay on top. Never started under reduced motion.

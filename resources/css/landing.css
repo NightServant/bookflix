@@ -181,7 +181,7 @@
     }
 }
 
-/* The title, shown over the foot of the poster on hover. */
+/* The title, shown over the foot of the poster on hover, and always on a screen that cannot hover. */
 .landing-top__title {
     position: absolute;
     inset: auto 0 0;
@@ -205,8 +205,14 @@
         }
 
         img {
-            transform: scale(1.04);
+            transform: scale(var(--lift-scale));
         }
+    }
+}
+
+@media (hover: none) {
+    .landing-top__title {
+        opacity: 1;
     }
 }
 

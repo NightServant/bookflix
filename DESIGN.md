@@ -220,6 +220,7 @@ Standard controls at standard sizes, the same vocabulary on every screen. Every 
 - **Secondary:** `surface-input` fill, quiet.
 - **Danger:** outlined, red-400 label and border at 60%, hover tints 10%. A destructive action, never the red fill.
 - **Icon:** outline icons at `size-5`, 10px from the label; icon-only is a 44px square and requires an `aria-label`.
+- **Press:** every `<x-cta>` gives to 98% while it is pressed (`press`).
 - **Loading:** a Flux spinner shows once the request starts; still under reduced motion.
 
 ### Chips (`<x-chip>`)
@@ -233,7 +234,7 @@ Standard controls at standard sizes, the same vocabulary on every screen. Every 
 
 ### Cover tiles (`<x-cover-tile>`)
 - **Style:** 2:3 cover in an 8px frame on `surface-card`, widths 112, 160 and 224px; a designed fallback when there is no cover; title in `text-meta` clamped to 2 lines; optional reason line in `text-legal ink-subtle`.
-- **States:** image scales to 105% on hover (`--motion-fast`), progress is a 4px ink bar on `surface-input`, selectable tiles ring in ink once ticked and in electric blue on focus, a 44px overflow button appears on hover or focus and always on touch.
+- **States:** the image grows to 104% and a 1px ink-subtle border appears on hover and on keyboard focus (`--motion-fast`), progress is a 4px ink bar on `surface-input`, selectable tiles ring in ink once ticked and in electric blue on focus, a 44px overflow button appears on hover or focus and always on touch.
 
 ### Cards and settings groups (`<x-settings-card>`)
 - **Style:** `surface-card`, 8px radius, 20 to 24px padding, h2 in `text-lead`, help in `text-meta text-ink-subtle`. The danger group is a dashed hairline border with no fill.

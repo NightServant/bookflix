@@ -120,3 +120,31 @@ test('one rule stops every transition and animation under reduced motion', funct
         ->toContain('animation-iteration-count: 1 !important')
         ->toContain('scroll-behavior: auto !important');
 });
+
+/** The body of an `@utility` in app.css. */
+function utilityRule(string $name): string
+{
+    preg_match('/@utility '.preg_quote($name, '/').' \{(.*?)\n\}/s', stylesheet('resources/css/app.css'), $rule);
+
+    return $rule[1] ?? '';
+}
+
+test('a press and a lift read their scale from the tokens and stand still under reduced motion', function () {
+    expect(utilityRule('press'))
+        ->toMatch('/&:active \{\s*transform: scale\(var\(--press-scale\)\);/')
+        ->toMatch('/prefers-reduced-motion: reduce\) \{\s*transform: none !important;/');
+
+    expect(utilityRule('lift'))
+        ->toContain('scale(var(--lift-scale))')
+        ->toContain('scale(var(--press-scale))')
+        // The keyboard gets what the mouse gets; a hover that touch would leave stuck on is for real pointers only.
+        ->toContain(':focus-visible')
+        ->toContain('@media (hover: hover)')
+        ->toMatch('/prefers-reduced-motion: reduce\) \{\s*transform: none !important;/');
+});
+
+test('what the Top 10 shows on hover also shows on a touch screen', function () {
+    expect(stylesheet('resources/css/landing.css'))
+        ->toMatch('/@media \(hover: none\) \{\s*\.landing-top__title \{\s*opacity: 1;/')
+        ->toContain('scale(var(--lift-scale))');
+});

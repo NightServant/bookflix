@@ -69,10 +69,13 @@ test('progress is clamped to 0-100', function () {
         ->and(htmlQuery(renderTile($media, ':progress="-5"'), '//*[@role="progressbar"][@aria-valuenow="0"]')->length)->toBe(1);
 });
 
-test('the hover scale is motion-safe only', function () {
-    $html = renderTile(Media::factory()->create(['cover_url' => 'https://covers.test/a.jpg']));
+test('the cover grows through the lift utility, which stands still under reduced motion, and the stand-in for a missing cover does the same', function () {
+    foreach (['https://covers.test/a.jpg', null] as $cover) {
+        $html = renderTile(Media::factory()->create(['cover_url' => $cover]));
 
-    expect($html)->toContain('motion-safe:group-hover:scale-105')->not->toMatch('/(?<!motion-safe:)group-hover:scale/');
+        expect(htmlQuery($html, '//*[@data-cover-frame]/*[contains(concat(" ", @class, " "), " lift ")]')->length)->toBe(1)
+            ->and($html)->not->toMatch('/group-hover:scale|group-focus-visible:scale/');
+    }
 });
 
 test('the title is clamped to two lines, and the whole title stays in the link', function () {

@@ -23,7 +23,7 @@ test('hover scales the cover over the fast token', function () {
         ->assertScript('getComputedStyle(document.querySelector("img")).transitionDuration', '0.15s')
         ->hover('@tile-0')
         ->wait(0.4)
-        ->assertScript('getComputedStyle(document.querySelector("img")).scale', '1.05');
+        ->assertScript('new DOMMatrix(getComputedStyle(document.querySelector("img")).transform).a.toFixed(2)', '1.04');
 });
 
 test('reduced motion removes the hover animation', function () {
@@ -33,7 +33,7 @@ test('reduced motion removes the hover animation', function () {
         ->hover('@tile-0')
         ->wait(0.3)
         ->assertScript('getComputedStyle(document.querySelector("img")).transitionDuration', '0s')
-        ->assertScript('getComputedStyle(document.querySelector("img")).scale', 'none');
+        ->assertScript('getComputedStyle(document.querySelector("img")).transform', 'none');
 });
 
 test('the tile is at least 44px tall and the progress bar is exposed', function () {
