@@ -1,0 +1,95 @@
+name: gutenberg
+
+# Hourly Gutenberg job. Each run takes about 50 minutes:
+# - downloads verified public-domain book files to the reader bucket;
+# - continues the catalogue walk where it stopped;
+# - writes the counts to the run's summary page.
+# It needs the repository secrets named under jobs.hour.env, and does nothing after RUN_UNTIL (edit it to extend or end the window).
+# The repository is public, so the script prints counts only. GitHub hides secret values in logs, and the script masks the admin address.
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time; a run that is still going makes the next one wait (the database lock in the script is the second guard).
+concurrency:
+  group: gutenberg
+  cancel-in-progress: false
+
+env:
+  RUN_UNTIL: '2027-01-01T08:00:00Z'
+
+jobs:
+  hour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    # Real environment variables win over .env, so the secrets are never written to a file.
+    env:
+      DB_URL: ${{ secrets.DB_URL }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+      AWS_BUCKET: ${{ secrets.AWS_BUCKET }}
+      AWS_ENDPOINT: ${{ secrets.AWS_ENDPOINT }}
+      AWS_USE_PATH_STYLE_ENDPOINT: ${{ secrets.AWS_USE_PATH_STYLE_ENDPOINT }}
+      BOOKFLIX_READER_DISK: ${{ secrets.BOOKFLIX_READER_DISK }}
+      QUEUE_CONNECTION: redis
+      CACHE_STORE: redis
+      REDIS_HOST: 127.0.0.1
+      REDIS_QUEUE_RETRY_AFTER: '600'
+      BOOKFLIX_AI_ENABLED: 'false'
+
+    steps:
+      - name: Check the window
+        id: window
+        run: |
+          if [ "$(date -u +%s)" -ge "$(date -u -d "$RUN_UNTIL" +%s)" ]; then
+            echo "open=false" >> "$GITHUB_OUTPUT"
+            echo "The window ended at $RUN_UNTIL, so this run did nothing. Edit RUN_UNTIL in .github/workflows/gutenberg.yml to run again." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "open=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout code
+        if: steps.window.outputs.open == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        if: steps.window.outputs.open == 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install the app
+        if: steps.window.outputs.open == 'true'
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate --no-interaction
+          composer show laravel/framework | grep -q 'v13.49.0'
+          # Pages of 10 rows: a 500-row page outlasts the worker's time limit against Neon from far away (about 7 s a book).
+          sed -i "s/'page_size' => 500,/'page_size' => 10,/" config/bookflix.php
+          grep -q "'page_size' => 10," config/bookflix.php
+
+      - name: One hour of downloads and catalogue
+        if: steps.window.outputs.open == 'true'
+        run: bash .github/scripts/gutenberg-hour.sh
