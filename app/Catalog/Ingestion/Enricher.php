@@ -7,10 +7,12 @@ use App\Enums\AgeRating;
 use App\Enums\PublicationStatus;
 use App\Models\ExternalSource;
 use App\Models\Media;
-use App\Models\MediaType;
+use Closure;
 
 class Enricher
 {
+    public function __construct(private MediaTypeIds $types) {}
+
     /**
      * Fill a media's own columns from a provider record. The names double as the values admins can lock.
      *
@@ -21,15 +23,20 @@ class Enricher
      *
      * `$mappedRating` is the audience rating the taxonomy mapping found in the record's terms (an ecchi tag implies mature teen);
      * the stricter of it and the provider's own rating is stored.
+     *
+     * `$beforeSave` runs once the columns are set and before the media is saved: a media not stored yet is then inserted once, with
+     * everything the callback adds (the import's search text).
+     *
+     * @param  (Closure(Media): void)|null  $beforeSave
      */
-    public function apply(Media $media, NormalizedMedia $incoming, ExternalSource $source, ?AgeRating $mappedRating = null): void
+    public function apply(Media $media, NormalizedMedia $incoming, ExternalSource $source, ?AgeRating $mappedRating = null, ?Closure $beforeSave = null): void
     {
         $media->primary_external_source_id ??= $source->id;
         $authoritative = $media->primary_external_source_id === $source->id;
 
         $values = [
             // Only the media's own provider can change its type, and an admin can lock it: a re-sync with a better classifier corrects it.
-            'media_type_id' => MediaType::where('slug', $incoming->mediaTypeSlug)->value('id'),
+            'media_type_id' => $this->types->id($incoming->mediaTypeSlug),
             'title' => trim($incoming->title),
             'alternative_titles' => $incoming->alternativeTitles,
             'description' => $incoming->description,
@@ -55,11 +62,23 @@ class Enricher
             }
         }
 
+        if ($beforeSave !== null) {
+            $beforeSave($media);
+        }
+
+        $new = ! $media->exists;
         $media->save();
 
         // The other types the work also is follow its main type: its own provider sets them, and the type lock covers them too.
         if ($authoritative && ! in_array('media_type_id', $media->locked_fields, true) && $incoming->mediaTypeSlug !== '') {
-            $media->additionalTypes()->sync(MediaType::query()->whereIn('slug', array_diff($incoming->additionalMediaTypes, [$incoming->mediaTypeSlug]))->pluck('id')->all());
+            $types = $this->types->ids(array_values(array_diff($incoming->additionalMediaTypes, [$incoming->mediaTypeSlug])));
+
+            // A media this save inserted has no other types yet: syncing would only read that back, so they are added outright, if the record names any.
+            if (! $new) {
+                $media->additionalTypes()->sync($types);
+            } elseif ($types !== []) {
+                $media->additionalTypes()->attach($types);
+            }
         }
     }
 

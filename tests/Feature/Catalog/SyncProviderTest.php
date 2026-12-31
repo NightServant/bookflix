@@ -314,6 +314,19 @@ test('a sync leaves a run that is still in flight alone and reaps one that stopp
         ->and(IngestionRun::latest('id')->first()->status)->toBe(IngestionStatus::Succeeded);
 });
 
+test('a sync that reaps a stuck run goes on from the page that run reached, not from an older saved place', function () {
+    anilistSource()->update(['sync_cursor' => ['since' => null, 'resume' => ['mode' => 'incremental', 'page_token' => '2', 'max_updated_at' => null, 'walk_started_at' => '2026-10-23T10:00:00+00:00']]]);
+    $stuck = ingestionRun(['page_token' => '5']);
+    $this->travel(4)->hours();
+    Queue::fake();
+
+    (new SyncProvider('anilist'))->handle();
+
+    expect($stuck->fresh()->status)->toBe(IngestionStatus::Failed)
+        ->and(IngestionRun::latest('id')->first()->page_token)->toBe('5');
+    Queue::assertPushed(FetchProviderPage::class, fn (FetchProviderPage $job): bool => $job->pageToken === '5');
+});
+
 test('a page job is rate limited per provider, backs off 10 60 300 seconds, is capped by exceptions and retried for two hours', function () {
     $job = new FetchProviderPage(ingestionRun()->id);
     $sync = new SyncProvider('anilist');

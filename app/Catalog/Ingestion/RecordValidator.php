@@ -5,7 +5,6 @@ namespace App\Catalog\Ingestion;
 use App\Catalog\Data\NormalizedCreator;
 use App\Catalog\Data\NormalizedMedia;
 use App\Catalog\Data\ProviderRecord;
-use App\Models\MediaType;
 use Illuminate\Support\Str;
 
 class RecordValidator
@@ -14,6 +13,8 @@ class RecordValidator
      * The longest title, slug, creator or publisher name the string(255) columns take.
      */
     private const MAX_LENGTH = 255;
+
+    public function __construct(private MediaTypeIds $types) {}
 
     /**
      * Whether a record is fit to store: a title, an external id, a media type we know, not adult (Q15), no term that names sexual content
@@ -26,7 +27,7 @@ class RecordValidator
             && ! $media->isAdult
             && ! ProhibitedContent::inRecord($media)
             && $this->fitsColumns($media)
-            && MediaType::where('slug', $media->mediaTypeSlug)->exists();
+            && $this->types->id($media->mediaTypeSlug) !== null;
     }
 
     private function fitsColumns(NormalizedMedia $media): bool

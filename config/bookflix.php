@@ -703,7 +703,9 @@ return [
             // The catalogue is one CSV read from a local copy, so a page costs no request; the rate only paces the pages.
             'rate_per_minute' => 10,
             'max_pages_per_run' => 20,
-            'page_size' => 500,
+            // Rows a page job imports. One book takes about 22 queries to a database far away, so 25 books fit well inside the ingestion worker's
+            // 120-second limit (config/horizon.php); 500 never did.
+            'page_size' => 25,
             'allowed_hosts' => ['www.gutenberg.org', 'gutenberg.org', 'gutenberg.pglaf.org'],
             // Gutenberg's robot policy keeps automated downloads off www.gutenberg.org: book files and rights records come from the `cache/epub` tree
             // (one `<id>/` folder per book) on a mirror in its official list (www.gutenberg.org/MIRRORS.ALL). Old Dominion University's

@@ -49,6 +49,34 @@ test('monster the manga and an unrelated novel called monster never merge', func
         ->and(app(Deduplicator::class)->candidates($novel))->toBeEmpty();
 });
 
+test('match and candidates from one title search give what match and candidates give apart', function () {
+    $berserk = Media::factory()->manga()->create(['title' => 'Berserk', 'publication_year' => 1989]);
+    $berserk->creators()->attach(Creator::factory()->create(['name' => 'Kentaro Miura']), ['role' => 'author', 'position' => 0]);
+    $akira = Media::factory()->create(['title' => 'Akira', 'publication_year' => 1982]);
+    $akira->creators()->attach(Creator::factory()->create(['name' => 'Katsuhiro Otomo']), ['role' => 'author', 'position' => 0]);
+    $dune = Media::factory()->create(['title' => 'Dune']);
+    $dune->externalIds()->save(MediaExternalId::factory()->make(['external_source_id' => ExternalSource::factory()->create(['key' => 'isbn'])->id, 'external_id' => '9780441172719']));
+    $deduplicator = app(Deduplicator::class);
+    $ids = fn ($candidates) => $candidates?->map(fn (array $hit): array => [$hit['media']->id, $hit['score']])->all();
+
+    foreach ([
+        normalized(title: 'Berserk', type: 'manga', year: 1990, creators: ['Kentaro Miura']), // an auto merge
+        normalized(title: 'Akira', year: 2001, creators: ['Katsuhiro Otomo']), // a review candidate only
+        normalized(title: 'Nothing like it', year: 2001), // neither
+    ] as $incoming) {
+        [$match, $candidates] = $deduplicator->matchAndCandidates($incoming);
+
+        expect($match?->id)->toBe($deduplicator->match($incoming)?->id)
+            ->and($ids($candidates))->toBe($ids($deduplicator->candidates($incoming)));
+    }
+
+    // An external id match runs no title search, so it brings no candidates; candidates() is asked if that match is gone.
+    expect($deduplicator->matchAndCandidates(normalized(title: 'Dune (Deluxe Edition)', isbns: ['9780441172719'])))->sequence(
+        fn ($match) => $match->id->toBe($dune->id),
+        fn ($candidates) => $candidates->toBeNull(),
+    );
+});
+
 test('same title and creator but a different year beyond the window does not auto merge but becomes a review candidate (D-21)', function () {
     $existing = Media::factory()->create(['title' => 'Akira', 'publication_year' => 1982]);
     $existing->creators()->attach(Creator::factory()->create(['name' => 'Katsuhiro Otomo']), ['role' => 'author', 'position' => 0]);

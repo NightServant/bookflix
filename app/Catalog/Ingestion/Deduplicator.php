@@ -54,6 +54,29 @@ class Deduplicator
     }
 
     /**
+     * What match() and candidates() give, from one title search instead of two: the existing media this record is the same work as (or null),
+     * and the review candidates a new media would get. The candidates are null when an external id matched, as no title search ran then;
+     * ask candidates() if that match turns out to be gone.
+     *
+     * @return array{0: ?Media, 1: Collection<int, array{media: Media, score: float}>|null}
+     */
+    public function matchAndCandidates(NormalizedMedia $incoming): array
+    {
+        $byId = $this->matchByExternalId($incoming);
+
+        if ($byId !== null) {
+            return [$byId, null];
+        }
+
+        $similar = $this->similar($incoming);
+
+        return [
+            $similar->firstWhere('auto', true)['media'] ?? null,
+            $similar->where('auto', false)->map(fn (array $hit): array => ['media' => $hit['media'], 'score' => $hit['score']])->values(),
+        ];
+    }
+
+    /**
      * The form of the manga, manhwa or manhua this record is a translation or edition of: a near-identical title, a shared creator, an original no
      * younger than it, and an original from a provider that names the format (AniList, MangaDex, MangaUpdates). The pair stays a review candidate,
      * not a merge (D-21: a year gap never auto-merges), but the form is the work's in every language. `$except` is the record's own media,

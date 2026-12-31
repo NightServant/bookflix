@@ -86,9 +86,6 @@ jobs:
           composer install --no-interaction --prefer-dist --no-progress
           php artisan key:generate --no-interaction
           composer show laravel/framework | grep -q 'v13.49.0'
-          # Pages of 10 rows: a 500-row page outlasts the worker's time limit against Neon from far away (about 7 s a book).
-          sed -i "s/'page_size' => 500,/'page_size' => 10,/" config/bookflix.php
-          grep -q "'page_size' => 10," config/bookflix.php
 
       - name: One hour of downloads and catalogue
         if: steps.window.outputs.open == 'true'

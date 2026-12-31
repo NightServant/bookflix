@@ -207,6 +207,12 @@ class ClassificationService
     public function apply(Media $media, ?string $externalCode = null): void
     {
         $candidates = $this->classify($media, $externalCode);
+
+        // Nothing to write: the class and row lookups below would only read back nothing to compare against.
+        if ($candidates->isEmpty()) {
+            return;
+        }
+
         $classes = DeweyClass::whereIn('code', $candidates->pluck('code'))->get()->keyBy('code');
         $rows = $media->deweyClasses()->get();
         $live = $rows->where('review_status', '!=', ReviewStatus::Rejected);

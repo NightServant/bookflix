@@ -70,9 +70,15 @@ class SyncProvider implements ShouldBeUnique, ShouldQueue
 
         $source = ExternalSource::where('key', $this->providerKey)->firstOrFail();
 
-        IngestionRun::where('external_source_id', $source->id)->where('status', IngestionStatus::Running)
+        $stale = IngestionRun::where('external_source_id', $source->id)->where('status', IngestionStatus::Running)
             ->where('updated_at', '<', now()->subHours(self::STALE_AFTER_HOURS))
-            ->each(fn (IngestionRun $stale) => $stale->fail('The run stopped making progress.'));
+            ->get()
+            ->each(fn (IngestionRun $run) => $run->fail('The run stopped making progress.'));
+
+        // Closing a run stores its place on the source through its own copy, so this one is read again: the new run goes on from there.
+        if ($stale->isNotEmpty()) {
+            $source->refresh();
+        }
 
         if (IngestionRun::where('external_source_id', $source->id)->where('status', IngestionStatus::Running)->exists()) {
             return;
