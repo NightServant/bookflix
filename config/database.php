@@ -97,6 +97,12 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Each query is sent with its values in one round trip instead of a prepare, a run and a clean-up: a database far away (Neon) answers
+            // every trip, so this cuts a catalogue import's trips by about two thirds. pgsql_owner must match (AppRoleTest). PHP 8.4 names the
+            // constant on Pdo\Pgsql and PHP 8.5 deprecates the old name.
+            'options' => extension_loaded('pdo_pgsql') ? [
+                (defined('Pdo\Pgsql::ATTR_DISABLE_PREPARES') ? constant('Pdo\Pgsql::ATTR_DISABLE_PREPARES') : PDO::PGSQL_ATTR_DISABLE_PREPARES) => true,
+            ] : [],
         ],
 
         // The same database as `pgsql`, connected as its OWNER: for migrations only (`php artisan migrate --force --database=pgsql_owner`), because the web app's
@@ -134,6 +140,12 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Each query is sent with its values in one round trip instead of a prepare, a run and a clean-up: a database far away (Neon) answers
+            // every trip, so this cuts a catalogue import's trips by about two thirds. pgsql_owner must match (AppRoleTest). PHP 8.4 names the
+            // constant on Pdo\Pgsql and PHP 8.5 deprecates the old name.
+            'options' => extension_loaded('pdo_pgsql') ? [
+                (defined('Pdo\Pgsql::ATTR_DISABLE_PREPARES') ? constant('Pdo\Pgsql::ATTR_DISABLE_PREPARES') : PDO::PGSQL_ATTR_DISABLE_PREPARES) => true,
+            ] : [],
         ],
 
         'sqlsrv' => [

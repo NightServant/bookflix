@@ -96,7 +96,7 @@ class FetchProviderPage implements ShouldQueue
 
                 // The public-domain catalogues also offer a file: it is recorded unverified, once the media exists.
                 if ($provider instanceof OffersContentFiles && ($offer = $provider->contentFile($record)) !== null) {
-                    app(RecordContentFile::class)->handle($run->externalSource, $record, $offer);
+                    app(RecordContentFile::class)->handle($run->externalSource, $record, $offer, $pipeline->lastMediaId);
                 }
             } catch (Throwable $exception) {
                 report($exception);

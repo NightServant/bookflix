@@ -16,9 +16,12 @@ use App\Models\MediaExternalId;
  */
 class RecordContentFile
 {
-    public function handle(ExternalSource $source, ProviderRecord $record, ContentFileOffer $offer): ?ContentSource
+    /**
+     * `$mediaId` is the media the import just stored the record on, when the caller knows it (IngestionPipeline::\$lastMediaId); otherwise it is looked up.
+     */
+    public function handle(ExternalSource $source, ProviderRecord $record, ContentFileOffer $offer, ?int $mediaId = null): ?ContentSource
     {
-        $mediaId = MediaExternalId::where('external_source_id', $source->id)
+        $mediaId ??= MediaExternalId::where('external_source_id', $source->id)
             ->where('external_id', $record->externalId)
             ->value('media_id');
 

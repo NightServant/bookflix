@@ -154,7 +154,7 @@ test('a match merged away before the store step hands over to the winner', funct
     $winner = Media::factory()->manga()->create(['title' => 'Winner']);
     $loser->update(['merged_into_id' => $winner->id]);
     $loser->delete();
-    $this->partialMock(Deduplicator::class)->shouldReceive('match')->andReturn($loser);
+    $this->partialMock(Deduplicator::class)->shouldReceive('matchAndCandidates')->andReturn([$loser, collect()]);
     ExternalSource::factory()->create(['key' => 'mangadex']);
 
     $mangadex = Mockery::mock(MetadataProvider::class);

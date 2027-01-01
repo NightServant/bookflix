@@ -11,6 +11,7 @@ use App\Models\MediaType;
 use App\Models\Series;
 use Database\Seeders\MediaTypeSeeder;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 test('media types are seeded with family and reading mode', function () {
     $this->seed(MediaTypeSeeder::class);
@@ -39,6 +40,24 @@ test('media slugs are unique', function () {
     $b = Media::factory()->create(['title' => 'Berserk', 'slug' => null]);
 
     expect($a->slug)->not->toBe($b->slug);
+});
+
+test('a taken slug gets the year, then the first free number, in one query each', function () {
+    Media::factory()->create(['title' => 'Berserk', 'slug' => 'berserk']);
+    Media::factory()->create(['title' => 'Berserk', 'slug' => 'berserk-1989']);
+    Media::factory()->create(['title' => 'Berserk', 'slug' => 'berserk-1989-2'])->delete();
+    Media::factory()->create(['title' => 'Berserk Deluxe', 'slug' => 'berserk-deluxe']);
+    Media::factory()->create(['title' => '源氏物語', 'slug' => 'untitled']);
+    Media::factory()->create(['title' => '紅樓夢', 'slug' => 'untitled-2']);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    expect(Media::uniqueSlug('Berserk', 1989))->toBe('berserk-1989-3')
+        ->and(Media::uniqueSlug('Berserk'))->toBe('berserk-2')
+        ->and(Media::uniqueSlug('三國演義'))->toBe('untitled-3')
+        ->and(Media::uniqueSlug('Vagabond', 1998))->toBe('vagabond')
+        ->and(DB::getQueryLog())->toHaveCount(4);
 });
 
 test('a series position can be fractional', function () {

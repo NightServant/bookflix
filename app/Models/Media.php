@@ -244,27 +244,32 @@ class Media extends Model
 
     /**
      * A slug no media (soft-deleted included) uses yet: the title slug, then with the year, then numbered.
+     * One query reads every slug that could clash, so a title hundreds of media share (every title that slugs
+     * to "untitled") costs no more than a new one.
      */
     public static function uniqueSlug(string $title, ?int $year = null): string
     {
-        $slug = Str::slug($title) ?: 'untitled';
+        $base = Str::slug($title) ?: 'untitled';
 
-        if ($year !== null && static::slugIsTaken($slug)) {
+        // Str::slug leaves only letters, digits and dashes, so the pattern needs no LIKE escaping.
+        $taken = static::withTrashed()
+            ->where(fn (Builder $query) => $query->where('slug', $base)->orWhere('slug', 'like', "{$base}-%"))
+            ->pluck('slug')
+            ->flip();
+
+        $slug = $base;
+
+        if ($year !== null && $taken->has($slug)) {
             $slug .= "-{$year}";
         }
 
-        $base = $slug;
+        $prefix = $slug;
 
-        for ($number = 2; static::slugIsTaken($slug); $number++) {
-            $slug = "{$base}-{$number}";
+        for ($number = 2; $taken->has($slug); $number++) {
+            $slug = "{$prefix}-{$number}";
         }
 
         return $slug;
-    }
-
-    protected static function slugIsTaken(string $slug): bool
-    {
-        return static::withTrashed()->where('slug', $slug)->exists();
     }
 
     /**
